@@ -34,7 +34,7 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | --- | --- | --- |
 | `text` | one of the two | The question as text, max. 2000 characters |
 | `audio` | one of the two | Audio file in any format PyAV can decode (wav, mp3, webm/opus, mp4), max. 15 MB |
-| `language` | no | `de`, `fr`, `it` or `en`; detected from the audio if not given |
+| `language` | no | `de`, `fr`, `it` or `en`: the user's app language. Speech recognition then expects this language and gets its vocabulary prompt; detected from the audio if not given |
 | `session_id` | no | Links a follow-up answer to an earlier clarifying question |
 
 Header `X-API-Key` is required when `API_KEY` is set.

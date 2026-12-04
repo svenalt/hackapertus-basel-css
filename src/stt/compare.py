@@ -29,19 +29,28 @@ load_dotenv(REPO / ".env")
 
 import apertus_stt  # noqa: E402  (reads LLM_* from the environment loaded above)
 import hf_stt  # noqa: E402  (reads HF_TOKEN)
+import stt_prompts  # noqa: E402
 import whisper_stt  # noqa: E402
 
 DATA = REPO / "data"
 REPORT = REPO / "docs" / "stt_comparison.md"
 RESULTS = REPO / "docs" / "stt_comparison.json"
 
+# Each system gets the audio path and the language of the case ("de" or "fr"),
+# which in the app comes from the user's language setting.
 SYSTEMS = {
-    "whisper large-v3-turbo": lambda path: whisper_stt.transcribe(str(path), "large-v3-turbo"),
-    "whisper large-v3": lambda path: whisper_stt.transcribe(str(path), "large-v3"),
-    "whisper large-v3 (HF hf-inference)": lambda path: hf_stt.transcribe(path, "hf-inference"),
-    "whisper large-v3 (HF fal-ai)": lambda path: hf_stt.transcribe(path, "fal-ai"),
-    "apertus-v1-5-8b": lambda path: apertus_stt.transcribe(path, "apertus-v1-5-8b"),
-    "apertus-v1-5-70b": lambda path: apertus_stt.transcribe(path, "apertus-v1-5-70b"),
+    "whisper large-v3-turbo": lambda path, language: whisper_stt.transcribe(str(path), "large-v3-turbo"),
+    "whisper large-v3": lambda path, language: whisper_stt.transcribe(str(path), "large-v3"),
+    "whisper large-v3 (HF hf-inference)": lambda path, language: hf_stt.transcribe(path, "hf-inference"),
+    "whisper large-v3 (HF hf-inference, language)": lambda path, language: hf_stt.transcribe(
+        path, "hf-inference", language=language
+    ),
+    "whisper large-v3 (HF fal-ai)": lambda path, language: hf_stt.transcribe(path, "fal-ai"),
+    "whisper large-v3 (HF fal-ai, language + prompt)": lambda path, language: hf_stt.transcribe(
+        path, "fal-ai", language=language, prompt=stt_prompts.for_language(language)
+    ),
+    "apertus-v1-5-8b": lambda path, language: apertus_stt.transcribe(path, "apertus-v1-5-8b"),
+    "apertus-v1-5-70b": lambda path, language: apertus_stt.transcribe(path, "apertus-v1-5-70b"),
 }
 
 
@@ -56,7 +65,10 @@ def load_cases() -> list[dict]:
         reference = re.search(r"\*\*Kundenfrage(?: \(FR\))?:\*\* „(.+?)“", block).group(1)
         # The description names one file as .mp4; the audio in data/ is always .wav.
         audio = next(DATA.glob(f"{number:02d}_*.wav"))
-        cases.append({"file": audio.name, "title": title, "variety": variety, "reference": reference})
+        language = "fr" if variety == "Französisch" else "de"
+        cases.append(
+            {"file": audio.name, "title": title, "variety": variety, "language": language, "reference": reference}
+        )
     return cases
 
 
@@ -105,7 +117,7 @@ def run(only: str | None, redo: str | None) -> dict:
                 continue
             print(f"{system:24} {case['file']} ...", flush=True)
             try:
-                result = transcribe(DATA / case["file"])
+                result = transcribe(DATA / case["file"], case["language"])
                 result["wer"] = round(wer(case["reference"], result["text"]), 3)
             except Exception as error:
                 result = {"error": str(error)}
@@ -129,6 +141,10 @@ def write_report(results: dict) -> None:
         "customer question in `data/data_description.md` (lower is better). The speakers",
         "spoke dialect, the reference is Standard German, so the WER also counts",
         "legitimate rewordings and number formatting (`300` vs. `dreihundert`).",
+        "",
+        'Systems marked "language" got the language of the case (`de` or `fr`) instead of',
+        "detecting it, as the app sends the user's language setting. \"prompt\" adds the",
+        "vocabulary prompt for that language from `src/stt/stt_prompts.py`.",
         "",
         "## Word error rate",
         "",

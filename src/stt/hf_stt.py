@@ -5,8 +5,8 @@ laptop CPU: a few seconds per file instead of minutes. Needs HF_TOKEN (a
 fine-grained token with "Make calls to Inference Providers") in .env.
 
 Providers serving openai/whisper-large-v3 with the speech-recognition task:
-"hf-inference" (Hugging Face) and "fal-ai". Neither is a Swiss host, so this is
-for testing, not for the sovereign deployment.
+"hf-inference" (Hugging Face) and "fal-ai"; only fal-ai takes a prompt. Neither
+is a Swiss host, so this is for testing, not for the sovereign deployment.
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ from faster_whisper.audio import decode_audio
 from huggingface_hub import InferenceClient
 
 DEFAULT_MODEL = "openai/whisper-large-v3"
-DEFAULT_PROVIDER = os.environ.get("HF_STT_PROVIDER", "hf-inference")
+# fal-ai is the default because it is the provider that takes the prompt.
+DEFAULT_PROVIDER = os.environ.get("HF_STT_PROVIDER", "fal-ai")
 SAMPLING_RATE = 16000  # what Whisper works with internally
 
 
@@ -31,11 +32,15 @@ class ProviderError(Exception):
     """The inference provider failed (token, quota, outage), not the audio."""
 
 
-def _language_parameters(provider: str, language: str) -> dict:
-    """Each provider takes the forced language in a different place."""
+def _parameters(provider: str, language: str | None, prompt: str | None) -> dict | None:
+    """Each provider takes the forced language in a different place.
+
+    Only fal-ai takes a prompt; hf-inference has no parameter for one.
+    """
     if provider == "hf-inference":
-        return {"generation_parameters": {"language": language}}
-    return {"language": language}
+        return {"generation_parameters": {"language": language}} if language else None
+    parameters = {"language": language, "prompt": prompt}
+    return {key: value for key, value in parameters.items() if value} or None
 
 
 def _write_wav(path: str, samples: np.ndarray) -> None:
@@ -51,13 +56,19 @@ def transcribe(
     provider: str = DEFAULT_PROVIDER,
     model: str = DEFAULT_MODEL,
     language: str | None = None,
+    prompt: str | None = None,
 ) -> dict:
-    """Transcribe an audio file (path or file object, any format PyAV can decode)."""
+    """Transcribe an audio file (path or file object, any format PyAV can decode).
+
+    language forces the spoken language instead of detecting it; prompt is
+    vocabulary Whisper should lean towards (stt_prompts.py).
+    """
     token = os.environ.get("HF_TOKEN", "").strip()
     if not token:
         raise ProviderError("HF_TOKEN is not set (put it in .env at the repo root)")
 
     client = InferenceClient(provider=provider, api_key=token, timeout=180)
+    parameters = _parameters(provider, language, prompt)
     started = time.perf_counter()
     # Decoded locally into 16 kHz mono WAV, so browser uploads (webm/opus, mp4)
     # work with every provider and undecodable audio fails before the request.
@@ -70,7 +81,7 @@ def transcribe(
             output = client.automatic_speech_recognition(
                 wav.name,
                 model=model,
-                extra_body=_language_parameters(provider, language) if language else None,
+                extra_body=parameters,
             )
         except Exception as error:
             raise ProviderError(f"{provider}: {error}") from error
@@ -80,6 +91,7 @@ def transcribe(
         "language": language,
         "model": model,
         "provider": provider,
+        "prompted": bool(parameters and "prompt" in parameters),
         "audio_seconds": round(len(samples) / SAMPLING_RATE, 2),
         "processing_seconds": round(time.perf_counter() - started, 2),
     }
