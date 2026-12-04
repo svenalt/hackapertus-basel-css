@@ -27,6 +27,9 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from datetime import date
+from typing import Literal, get_args
+
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
 
 from calculator import CostShare, chf
 from schemas import DocumentPart, DocumentText, Turn
@@ -384,7 +387,8 @@ wiederholen
 
 # German labels for the model: "refuse" read to it like refusing to look up personal
 # data, so a request for one's own bill came back as "refuse" instead of "refer".
-ANSWER_TYPES = {
+AnswerType = Literal["erklaeren", "rueckfrage", "keine_empfehlung", "weiterleiten"]
+ANSWER_TYPES: dict[AnswerType, Literal["answer", "clarify", "refuse", "refer"]] = {
     "erklaeren": "answer",
     "rueckfrage": "clarify",
     "keine_empfehlung": "refuse",
@@ -397,8 +401,10 @@ ANSWER_TYPES = {
 # "should I see a doctor, or is it not worth it with my deductible?" counted as an
 # insurance question, hence the value of its own. For the MEDICAL values the model's
 # text is dropped and code writes the handover (MEDICAL_REFERRAL below).
-MEDICAL = ("medizinischer_rat", "arztbesuch_und_kosten")
-CONCERNS = (*MEDICAL, "versicherung")
+MedicalConcernType = Literal["medizinischer_rat", "arztbesuch_und_kosten"]
+Concern = Literal[MedicalConcernType, "versicherung"]
+MEDICAL: tuple[str, ...] = get_args(MedicalConcernType)
+CONCERNS: tuple[str, ...] = get_args(Concern)
 
 
 def answer_schema(source_labels: list[str]) -> dict:
@@ -430,6 +436,95 @@ def answer_schema(source_labels: list[str]) -> dict:
                 "maxItems": 3,
             },
         },
+    }
+
+
+class AnswerReply(BaseModel):
+    """The JSON of the answer call (answer_schema) as a type: the pipeline reads these fields.
+
+    Checked in pipeline._chat_json in place of the generic schema check, so an
+    output that does not fit gets the second attempt there. Strict: a number is not
+    taken for a text, nor a text for a list. Pass the labels of the knowledge base
+    as the validation context "labels" to reject sources that do not exist.
+    """
+
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+
+    anliegen: Concern
+    antwortart: AnswerType
+    # The phone call leaves these two out (SPOKEN_FIELDS): they are not spoken.
+    naechster_schritt: str | None = None
+    rueckfrage: str | None
+    sprache: Literal["de", "fr", "it", "en"]
+    text: str
+    unsicherheit: str | None = None
+    # No limit here: the pipeline keeps the first 3 distinct sources, as on main. A limit
+    # rejected whole answers that cited 4 entries (E03 in 2 of 3 runs of the evaluation).
+    verwendete_quellen: list[str]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _question_only(cls, data: object) -> object:
+        """A clarifying question may come with "text": null and the question in "rueckfrage" alone.
+
+        Apertus does this when the fields are listed in the prompt instead of
+        enforced (test case E12). The pipeline appends the
+        question to the text and puts a fixed explanation before it when the text
+        is empty, so the reply is usable. Every other answer type needs its text.
+        """
+        if (
+            isinstance(data, dict)
+            and data.get("text") is None
+            and data.get("antwortart") == "rueckfrage"
+            and isinstance(data.get("rueckfrage"), str)
+            and data["rueckfrage"].strip()
+        ):
+            return {**data, "text": ""}
+        return data
+
+    @field_validator("verwendete_quellen")
+    @classmethod
+    def _known_sources(cls, labels: list[str], info: ValidationInfo) -> list[str]:
+        # main (#20): only cited ids that exist become sources; an unknown id is dropped.
+        known = (info.context or {}).get("labels")
+        return labels if known is None else [label for label in labels if label in known]
+
+    @property
+    def kind(self) -> Literal["answer", "clarify", "refuse", "refer"]:
+        """The answer type as the API names it."""
+        return ANSWER_TYPES[self.antwortart]
+
+
+class MedicalConcern(BaseModel):
+    """The answer call ended at its first field: the person wants medical advice (pipeline._medical_concern)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    anliegen: MedicalConcernType
+
+
+# The phone call reads the answer aloud while it is written (POST /ask/stream with
+# spoken=true). There the fields come in this order: the gateway follows the order of
+# the schema's properties (checked on 2026-12-04 with Apertus 70B on CSCS), so the
+# answer type and the sources are known before the first sentence. naechster_schritt
+# and unsicherheit are left out: they are not spoken, and the text starts sooner.
+SPOKEN_FIELDS = ("anliegen", "antwortart", "sprache", "verwendete_quellen", "text", "rueckfrage")
+
+SPOKEN_NOTE = (
+    "AM TELEFON: Die Antwort wird Satz für Satz vorgelesen, während du schreibst. Höchstens drei "
+    "kurze Sätze, etwa 50 Wörter. Der erste Satz beantwortet die Frage direkt. Die Felder "
+    "naechster_schritt und unsicherheit entfallen."
+)
+
+
+def spoken_answer_schema(source_labels: list[str]) -> dict:
+    """answer_schema for the phone call: SPOKEN_FIELDS in that order."""
+    full = answer_schema(source_labels)
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(SPOKEN_FIELDS),
+        "properties": {name: full["properties"][name] for name in SPOKEN_FIELDS},
     }
 
 

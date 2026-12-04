@@ -111,6 +111,7 @@ class Asked:
     document_name: str | None
     session_id: str | None
     turns: list[Turn]
+    spoken: bool = False  # the phone call: the short format, read aloud while it is written
     started: float = field(default_factory=time.perf_counter)
 
 
@@ -124,6 +125,7 @@ async def read_question(
     ] = None,
     session_id: Annotated[str | None, Form(max_length=100)] = None,
     history: Annotated[str | None, Form(max_length=MAX_HISTORY_CHARS)] = None,
+    spoken: Annotated[bool, Form()] = False,
 ) -> Asked:
     """The question of POST /ask and POST /ask/stream; a field that is wrong ends the request here."""
     started = time.perf_counter()
@@ -157,6 +159,7 @@ async def read_question(
         document_name=document.filename if document else None,
         session_id=session_id,
         turns=turns,
+        spoken=spoken,
         started=started,
     )
 
@@ -216,7 +219,13 @@ async def _turn(asked: Asked, emit: Callable[[AskEvent], None] | None = None) ->
             result = demo.answer(question, with_document=read is not None)
         else:
             result = await pipeline.answer(
-                question, language, asked.session_id, turns, read, **({"preview": preview} if emit else {})
+                question,
+                language,
+                asked.session_id,
+                turns,
+                read,
+                **({"preview": preview} if emit else {}),
+                **({"spoken": True} if asked.spoken else {}),
             )
     except pipeline.LLMError as error:
         raise HTTPException(502, f"language model failed: {error}") from error

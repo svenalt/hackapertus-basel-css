@@ -1,0 +1,4 @@
+# Installed by the Inference Endpoint on top of its PyTorch/CUDA image.
+qwen-tts==0.1.1
+soundfile>=0.12
+numpy>=1.26

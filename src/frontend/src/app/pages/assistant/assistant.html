@@ -1,4 +1,4 @@
-<header class="header">
+<header class="header" [class.has-call]="!inCall()">
   <button mat-icon-button class="back" [attr.aria-label]="t('assistant.back')" (click)="goBack()">
     <mat-icon>arrow_back_ios_new</mat-icon>
   </button>
@@ -15,15 +15,36 @@
   >
     <mat-icon>{{ cues.sound() ? 'volume_up' : 'volume_off' }}</mat-icon>
   </button>
+  @if (!inCall()) {
+    <button
+      mat-icon-button
+      class="call-start"
+      [attr.aria-label]="t('call.start')"
+      [title]="t('call.start')"
+      (click)="startCall()"
+    >
+      <mat-icon>headset_mic</mat-icon>
+    </button>
+  }
 </header>
 
 <!-- A tap in the chat while typing closes the keyboard (iOS keeps it open otherwise). -->
 <div class="body" (pointerdown)="closeKeyboard()">
-  @if (empty()) {
+  @if (empty() && inCall()) {
+    <div class="empty fade">
+      <app-salus-glyph class="hero"></app-salus-glyph>
+      <h2>{{ t('call.title') }}</h2>
+      <p>{{ t('call.intro') }}</p>
+    </div>
+  } @else if (empty()) {
     <div class="empty fade">
       <app-salus-glyph class="hero"></app-salus-glyph>
       <h2>{{ t('status.idle.title') }}</h2>
       <p>{{ t('assistant.emptyText') }}</p>
+      <button mat-stroked-button class="ka-pill call-pill" (click)="startCall()">
+        <mat-icon>headset_mic</mat-icon>
+        {{ t('call.start') }}
+      </button>
     </div>
   }
 
@@ -103,11 +124,7 @@
             }
             @case ('ai') {
               <div class="ai ai-in">
-                <div
-                  class="avatar"
-                  aria-hidden="true"
-                  [class.glow]="!written(m)"
-                >
+                <div class="avatar" aria-hidden="true" [class.glow]="!written(m)">
                   <app-salus-glyph></app-salus-glyph>
                 </div>
                 @if (m.working) {
@@ -123,6 +140,34 @@
                         <span class="caret"></span>
                       }
                     </p>
+                    @if (written(m)) {
+                      <button
+                        mat-button
+                        type="button"
+                        class="ka-read-aloud pop"
+                        [class.active]="reading()?.id === m.id"
+                        [disabled]="inCall()"
+                        [attr.aria-busy]="reading()?.id === m.id && reading()!.loading"
+                        (click)="toggleRead(m)"
+                      >
+                        <mat-icon>{{
+                          reading()?.id === m.id
+                            ? reading()!.loading
+                              ? 'hourglass_top'
+                              : 'stop_circle'
+                            : 'volume_up'
+                        }}</mat-icon>
+                        {{
+                          t(
+                            reading()?.id === m.id
+                              ? reading()!.loading
+                                ? 'read.loading'
+                                : 'read.stop'
+                              : 'read.aloud'
+                          )
+                        }}
+                      </button>
+                    }
                     @if (m.sources.length && written(m)) {
                       <ul class="sources pop" [attr.aria-label]="t('chat.sources')">
                         @for (s of m.sources; track s.url) {
@@ -192,257 +237,267 @@
   }
 </div>
 
-<!-- Dock: the big microphone, always here, bottom centre, always the same height.
+<!-- During a call, the call bar takes the dock's place. -->
+@if (inCall()) {
+  <app-call-bar
+    [state]="conversation.state()"
+    [levels]="conversation.levels()"
+    (done)="conversation.endTurn()"
+    (hangUp)="hangUp()"
+  />
+} @else {
+  <!-- Dock: the big microphone, always here, bottom centre, always the same height.
      Typing is the row above it; while typing, that row is all there is. -->
-<div class="dock" [class.is-rec]="recording()" [class.is-typing]="typing()">
-  <!-- Over the chat, just above the dock, so the dock keeps its height:
+  <div class="dock" [class.is-rec]="recording()" [class.is-typing]="typing()">
+    <!-- Over the chat, just above the dock, so the dock keeps its height:
        files waiting to be sent, and notices that come with buttons. -->
-  <div class="dock-float">
-    @if (attachments().length && !recording()) {
-      <ng-container *ngTemplateOutlet="pendingFiles"></ng-container>
-    }
-    @if (!typing() && actionNotice()) {
-      <ng-container *ngTemplateOutlet="feedback"></ng-container>
-    }
-  </div>
-
-  <div class="dock-inner">
-    <!-- Text row, live waveform or recording, and the line about the microphone. -->
-    <div class="stage">
-      @if (!voice() && rec() === 'idle') {
-        <!-- While the field has focus: + · field with camera · microphone or send, nothing below. -->
-        <div
-          class="text-row fade"
-          [class.is-typing]="typing()"
-          (focusin)="typingFocus.set(true)"
-          (focusout)="onRowFocusOut($event)"
-          (mousedown)="keepFieldFocus($event)"
-        >
-          @if (typing()) {
-            <button
-              #attachTrigger="matMenuTrigger"
-              class="ka-round is-quiet row-btn pop"
-              matRipple
-              [attr.aria-label]="t('files.attach')"
-              [matMenuTriggerFor]="attachMenu"
-              (pointerdown)="$event.preventDefault()"
-              (menuClosed)="refocusDraft()"
-            >
-              <mat-icon>add</mat-icon>
-            </button>
-          }
-          <div class="field">
-            <label for="ka-draft" class="ka-sr-only">{{ t('text.label') }}</label>
-            <input
-              #draftInput
-              id="ka-draft"
-              type="text"
-              [placeholder]="t('text.placeholder')"
-              autocomplete="off"
-              enterkeyhint="send"
-              [value]="draft()"
-              (input)="draft.set($any($event.target).value)"
-              (keydown.enter)="$event.preventDefault(); sendText()"
-            />
-            @if (typing()) {
-              <button
-                class="field-btn pop"
-                matRipple
-                [attr.aria-label]="t('files.camera')"
-                (pointerdown)="$event.preventDefault()"
-                (click)="cameraInput.click()"
-              >
-                <mat-icon>photo_camera</mat-icon>
-              </button>
-            }
-          </div>
-          @if (typing() && !canSend()) {
-            <button
-              class="ka-round is-primary row-btn to-voice pop"
-              matRipple
-              [attr.aria-label]="t('text.toVoice')"
-              (pointerdown)="$event.preventDefault()"
-              (click)="toVoice()"
-            >
-              <mat-icon>mic</mat-icon>
-            </button>
-          } @else {
-            <button
-              class="ka-round is-primary send"
-              matRipple
-              [attr.aria-label]="t('text.send')"
-              [class.is-disabled]="!canSend()"
-              (pointerdown)="$event.preventDefault()"
-              (click)="sendText()"
-            >
-              <mat-icon>arrow_upward</mat-icon>
-            </button>
-          }
-        </div>
+    <div class="dock-float">
+      @if (attachments().length && !recording()) {
+        <ng-container *ngTemplateOutlet="pendingFiles"></ng-container>
       }
-
-      @if (recording()) {
-        <div class="meter fade" aria-hidden="true">
-          <span class="rec-dot"></span>
-          <span class="rec-time">{{ elapsed() }}</span>
-          <div class="live">
-            @for (b of liveBars(); track $index) {
-              <span [style.height.px]="b.h" [style.background]="b.c"></span>
-            }
-          </div>
-        </div>
-      } @else if (rec() === 'review') {
-        @if (review(); as clip) {
-          <div class="meter clip pop">
-            <button
-              class="ka-round play"
-              matRipple
-              [attr.aria-label]="
-                t(playing()?.id === 'review' ? 'chat.pause' : 'rec.listenRecording')
-              "
-              (click)="togglePlay('review', clip)"
-            >
-              <mat-icon>{{ playing()?.id === 'review' ? 'pause' : 'play_arrow' }}</mat-icon>
-            </button>
-            <div class="clip-wave" aria-hidden="true">
-              @for (b of reviewBars(); track $index) {
-                <span [style.height.px]="b.h" [class.lit]="b.lit"></span>
-              }
-            </div>
-            <span class="clip-time">{{ formatDuration(clip.durationMs) }}</span>
-          </div>
-        }
-      }
-
-      @if (!typing() && !actionNotice()) {
+      @if (!typing() && actionNotice()) {
         <ng-container *ngTemplateOutlet="feedback"></ng-container>
       }
     </div>
 
-    @if (!typing()) {
-      <div class="controls">
-        <!-- Left: type instead, or delete the recording -->
-        <div class="control">
-          @switch (rec()) {
-            @case ('idle') {
+    <div class="dock-inner">
+      <!-- Text row, live waveform or recording, and the line about the microphone. -->
+      <div class="stage">
+        @if (!voice() && rec() === 'idle') {
+          <!-- While the field has focus: + · field with camera · microphone or send, nothing below. -->
+          <div
+            class="text-row fade"
+            [class.is-typing]="typing()"
+            (focusin)="typingFocus.set(true)"
+            (focusout)="onRowFocusOut($event)"
+            (mousedown)="keepFieldFocus($event)"
+          >
+            @if (typing()) {
               <button
-                class="ka-round is-quiet"
+                #attachTrigger="matMenuTrigger"
+                class="ka-round is-quiet row-btn pop"
                 matRipple
-                [class.is-on]="!voice()"
-                [attr.aria-label]="t(voice() ? 'text.toText' : 'text.toVoice')"
-                [attr.aria-expanded]="!voice()"
-                (click)="toggleText()"
+                [attr.aria-label]="t('files.attach')"
+                [matMenuTriggerFor]="attachMenu"
+                (pointerdown)="$event.preventDefault()"
+                (menuClosed)="refocusDraft()"
               >
-                <mat-icon>{{ voice() ? 'keyboard' : 'keyboard_hide' }}</mat-icon>
+                <mat-icon>add</mat-icon>
               </button>
-              <span>{{ t('assistant.type') }}</span>
             }
-            @case ('press') {
-              <div
-                class="ka-round bin-hint"
-                aria-hidden="true"
-                [style.opacity]="0.35 + swipe() * 0.65"
-                [style.transform]="'scale(' + (0.9 + swipe() * 0.25) + ')'"
-              >
-                <mat-icon>delete</mat-icon>
-              </div>
-              <span>{{ t('rec.swipeShort') }}</span>
-            }
-            @default {
-              <button
-                class="ka-round is-quiet"
-                matRipple
-                [attr.aria-label]="t('rec.delete')"
-                (click)="trash()"
-              >
-                <mat-icon>delete</mat-icon>
-              </button>
-              <span>{{ t('rec.deleteShort') }}</span>
-            }
-          }
-        </div>
-
-        <!-- Centre: the microphone; send while reviewing -->
-        <div class="mic-wrap">
-          @if (recording() && !starting()) {
-            <div class="ring"></div>
-            <div class="ring ring-2"></div>
-          }
-          @if (rec() === 'review') {
-            <button
-              class="big-mic is-send pop"
-              matRipple
-              [attr.aria-label]="t('rec.sendVoice')"
-              (click)="sendVoice()"
-            >
-              <mat-icon>arrow_upward</mat-icon>
-            </button>
-          } @else {
-            <button
-              class="big-mic"
-              [class.is-rec]="recording()"
-              [class.is-starting]="starting()"
-              [style.transform]="
-                rec() === 'press' ? 'translateX(' + dx() * 0.4 + 'px) scale(1.08)' : null
-              "
-              [attr.aria-label]="t(rec() === 'locked' ? 'rec.end' : 'rec.hold')"
-              (pointerdown)="onMicDown($event)"
-              (pointerup)="onMicUp()"
-              (pointermove)="onMicMove($event)"
-              (pointercancel)="onMicCancel()"
-              (keydown.enter)="onMicKey($event)"
-              (keydown.space)="onMicKey($event)"
-              (contextmenu)="$event.preventDefault()"
-            >
-              @if (rec() === 'locked' && !starting()) {
-                <mat-icon class="filled pop">stop</mat-icon>
-              } @else {
-                <app-mic-glyph />
+            <div class="field">
+              <label for="ka-draft" class="ka-sr-only">{{ t('text.label') }}</label>
+              <input
+                #draftInput
+                id="ka-draft"
+                type="text"
+                [placeholder]="t('text.placeholder')"
+                autocomplete="off"
+                enterkeyhint="send"
+                [value]="draft()"
+                (input)="draft.set($any($event.target).value)"
+                (keydown.enter)="$event.preventDefault(); sendText()"
+              />
+              @if (typing()) {
+                <button
+                  class="field-btn pop"
+                  matRipple
+                  [attr.aria-label]="t('files.camera')"
+                  (pointerdown)="$event.preventDefault()"
+                  (click)="cameraInput.click()"
+                >
+                  <mat-icon>photo_camera</mat-icon>
+                </button>
               }
-            </button>
-          }
-        </div>
-
-        <!-- Right: attach a file, or send at once while hands-free -->
-        <div class="control">
-          @switch (rec()) {
-            @case ('locked') {
+            </div>
+            @if (typing() && !canSend()) {
               <button
-                class="ka-round is-primary"
+                class="ka-round is-primary row-btn to-voice pop"
                 matRipple
-                [attr.aria-label]="t('rec.sendNow')"
+                [attr.aria-label]="t('text.toVoice')"
+                (pointerdown)="$event.preventDefault()"
+                (click)="toVoice()"
+              >
+                <mat-icon>mic</mat-icon>
+              </button>
+            } @else {
+              <button
+                class="ka-round is-primary send"
+                matRipple
+                [attr.aria-label]="t('text.send')"
+                [class.is-disabled]="!canSend()"
+                (pointerdown)="$event.preventDefault()"
+                (click)="sendText()"
+              >
+                <mat-icon>arrow_upward</mat-icon>
+              </button>
+            }
+          </div>
+        }
+
+        @if (recording()) {
+          <div class="meter fade" aria-hidden="true">
+            <span class="rec-dot"></span>
+            <span class="rec-time">{{ elapsed() }}</span>
+            <div class="live">
+              @for (b of liveBars(); track $index) {
+                <span [style.height.px]="b.h" [style.background]="b.c"></span>
+              }
+            </div>
+          </div>
+        } @else if (rec() === 'review') {
+          @if (review(); as clip) {
+            <div class="meter clip pop">
+              <button
+                class="ka-round play"
+                matRipple
+                [attr.aria-label]="
+                  t(playing()?.id === 'review' ? 'chat.pause' : 'rec.listenRecording')
+                "
+                (click)="togglePlay('review', clip)"
+              >
+                <mat-icon>{{ playing()?.id === 'review' ? 'pause' : 'play_arrow' }}</mat-icon>
+              </button>
+              <div class="clip-wave" aria-hidden="true">
+                @for (b of reviewBars(); track $index) {
+                  <span [style.height.px]="b.h" [class.lit]="b.lit"></span>
+                }
+              </div>
+              <span class="clip-time">{{ formatDuration(clip.durationMs) }}</span>
+            </div>
+          }
+        }
+
+        @if (!typing() && !actionNotice()) {
+          <ng-container *ngTemplateOutlet="feedback"></ng-container>
+        }
+      </div>
+
+      @if (!typing()) {
+        <div class="controls">
+          <!-- Left: type instead, or delete the recording -->
+          <div class="control">
+            @switch (rec()) {
+              @case ('idle') {
+                <button
+                  class="ka-round is-quiet"
+                  matRipple
+                  [class.is-on]="!voice()"
+                  [attr.aria-label]="t(voice() ? 'text.toText' : 'text.toVoice')"
+                  [attr.aria-expanded]="!voice()"
+                  (click)="toggleText()"
+                >
+                  <mat-icon>{{ voice() ? 'keyboard' : 'keyboard_hide' }}</mat-icon>
+                </button>
+                <span>{{ t('assistant.type') }}</span>
+              }
+              @case ('press') {
+                <div
+                  class="ka-round bin-hint"
+                  aria-hidden="true"
+                  [style.opacity]="0.35 + swipe() * 0.65"
+                  [style.transform]="'scale(' + (0.9 + swipe() * 0.25) + ')'"
+                >
+                  <mat-icon>delete</mat-icon>
+                </div>
+                <span>{{ t('rec.swipeShort') }}</span>
+              }
+              @default {
+                <button
+                  class="ka-round is-quiet"
+                  matRipple
+                  [attr.aria-label]="t('rec.delete')"
+                  (click)="trash()"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+                <span>{{ t('rec.deleteShort') }}</span>
+              }
+            }
+          </div>
+
+          <!-- Centre: the microphone; send while reviewing -->
+          <div class="mic-wrap">
+            @if (recording() && !starting()) {
+              <div class="ring"></div>
+              <div class="ring ring-2"></div>
+            }
+            @if (rec() === 'review') {
+              <button
+                class="big-mic is-send pop"
+                matRipple
+                [attr.aria-label]="t('rec.sendVoice')"
                 (click)="sendVoice()"
               >
                 <mat-icon>arrow_upward</mat-icon>
               </button>
-              <span>{{ t('rec.sendShort') }}</span>
-            }
-            @case ('press') {
-              <span class="ka-round placeholder" aria-hidden="true"></span>
-              <span aria-hidden="true">&nbsp;</span>
-            }
-            @default {
+            } @else {
               <button
-                class="ka-round is-quiet"
-                matRipple
-                [attr.aria-label]="t('files.attach')"
-                [matMenuTriggerFor]="attachMenu"
+                class="big-mic"
+                [class.is-rec]="recording()"
+                [class.is-starting]="starting()"
+                [style.transform]="
+                  rec() === 'press' ? 'translateX(' + dx() * 0.4 + 'px) scale(1.08)' : null
+                "
+                [attr.aria-label]="t(rec() === 'locked' ? 'rec.end' : 'rec.hold')"
+                (pointerdown)="onMicDown($event)"
+                (pointerup)="onMicUp()"
+                (pointermove)="onMicMove($event)"
+                (pointercancel)="onMicCancel()"
+                (keydown.enter)="onMicKey($event)"
+                (keydown.space)="onMicKey($event)"
+                (contextmenu)="$event.preventDefault()"
               >
-                <mat-icon>attach_file</mat-icon>
+                @if (rec() === 'locked' && !starting()) {
+                  <mat-icon class="filled pop">stop</mat-icon>
+                } @else {
+                  <app-mic-glyph />
+                }
               </button>
-              <span>{{ t('assistant.file') }}</span>
             }
-          }
-        </div>
-      </div>
+          </div>
 
-      <!-- Kept as a blank line after the first message, so the microphone never moves. -->
-      <p class="note" [class.is-gone]="!empty()">
-        {{ t('assistant.disclaimer') }}
-      </p>
-    }
+          <!-- Right: attach a file, or send at once while hands-free -->
+          <div class="control">
+            @switch (rec()) {
+              @case ('locked') {
+                <button
+                  class="ka-round is-primary"
+                  matRipple
+                  [attr.aria-label]="t('rec.sendNow')"
+                  (click)="sendVoice()"
+                >
+                  <mat-icon>arrow_upward</mat-icon>
+                </button>
+                <span>{{ t('rec.sendShort') }}</span>
+              }
+              @case ('press') {
+                <span class="ka-round placeholder" aria-hidden="true"></span>
+                <span aria-hidden="true">&nbsp;</span>
+              }
+              @default {
+                <button
+                  class="ka-round is-quiet"
+                  matRipple
+                  [attr.aria-label]="t('files.attach')"
+                  [matMenuTriggerFor]="attachMenu"
+                >
+                  <mat-icon>attach_file</mat-icon>
+                </button>
+                <span>{{ t('assistant.file') }}</span>
+              }
+            }
+          </div>
+        </div>
+
+        <!-- Kept as a blank line after the first message, so the microphone never moves. -->
+        <p class="note" [class.is-gone]="!empty()">
+          {{ t('assistant.disclaimer') }}
+        </p>
+      }
+    </div>
   </div>
-</div>
+}
 
 <mat-menu #attachMenu="matMenu" class="ka-menu" xPosition="before" yPosition="above">
   <button mat-menu-item (click)="docInput.click()">

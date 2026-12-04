@@ -237,6 +237,19 @@ def test_stream_sends_the_text_while_it_is_written(monkeypatch):
     assert 0 <= timings["first_text_seconds"] <= timings["total_seconds"]
 
 
+
+def test_stream_asks_for_the_spoken_format_for_the_phone_call(monkeypatch):
+    asked = []
+
+    async def answer(question, language, session_id, history, document=None, preview=None, spoken=False):
+        asked.append(spoken)
+        return Answer(text="ok", type="answer", language="de")
+
+    monkeypatch.setattr(app_module.pipeline, "answer", answer)
+    stream({"text": "Was ist die Franchise?", "spoken": "true"})
+    stream({"text": "Was ist die Franchise?"})
+    assert asked == [True, False]
+
 def test_ask_asks_for_no_preview(monkeypatch):
     calls = _record_answer_calls(monkeypatch)  # its answer step takes no preview
     assert "first_text_seconds" not in post({"text": "Frage"}).json()["timings"]

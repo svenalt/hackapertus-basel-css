@@ -1,4 +1,4 @@
-# Evaluation run 20261205-000309
+# Evaluation run 20261205-000359
 
 - Bot: `(rescored 20261204-234545M_text_official+bill+extended+capabilities)`  |  mode: **text**  |  suite: official+bill+extended+capabilities  |  runs per case: 3
 - Judge: Claude subagents, blind, with knowledge base  |  fact threshold: 0.8 (CSS facts only)
