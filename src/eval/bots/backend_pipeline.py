@@ -34,10 +34,10 @@ def _import_pipeline():
 pipeline = _import_pipeline()
 
 
-def respond(text=None, audio_path=None):
+def respond(text=None, audio_path=None, language=None):
     if audio_path and not text:
         raise RuntimeError("backend_pipeline.py is text only; use bots/backend_api.py for audio")
-    answer = asyncio.run(pipeline.answer(text, None, None))
+    answer = asyncio.run(pipeline.answer(text, language, None))
     shown = answer.text
     if answer.uncertainty:
         shown += f"\n\n{answer.uncertainty}"

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import inspect
 import json
 import os
 import statistics
@@ -85,6 +86,9 @@ def call_bot(bot, case: dict, mode: str) -> tuple[dict, float, str | None]:
         kwargs = {"audio_path": str(REPO / "data" / case["audio"])}
     else:
         kwargs = {"text": case["reference_text"]}
+    # The app always sends the user's app language; bots that take it get the case's language.
+    if "language" in inspect.signature(bot).parameters and case.get("language"):
+        kwargs["language"] = case["language"]
     t0 = time.perf_counter()
     try:
         resp, err = bot(**kwargs) or {}, None

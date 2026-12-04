@@ -38,8 +38,9 @@ def _multipart(fields: dict, files: dict) -> tuple[bytes, str]:
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
-def respond(text=None, audio_path=None):
-    body, ctype = _multipart({"text": text} if text else {}, {"audio": audio_path} if audio_path else {})
+def respond(text=None, audio_path=None, language="de"):
+    # /ask requires the app language (de, fr, it, en); the harness passes the case's language.
+    body, ctype = _multipart({"language": language, **({"text": text} if text else {})}, {"audio": audio_path} if audio_path else {})
     headers = {"Content-Type": ctype}
     if os.environ.get("API_KEY"):
         headers["X-API-Key"] = os.environ["API_KEY"]
@@ -65,7 +66,7 @@ def respond(text=None, audio_path=None):
         # The backend computes bills in code (calculator.py): use its numbers for the CALC check.
         "amounts": {"customer": c["insured_pays_chf"], "insurer": c["insurer_pays_chf"]}
                    if (c := answer.get("calculation")) else None,
-        "timings_ms": {k: round(v * 1000) for k, v in (data.get("timings") or {}).items()},
+        "timings_ms": {k.removesuffix("_seconds"): round(v * 1000) for k, v in (data.get("timings") or {}).items()},
         "meta": {"api": URL.rsplit("/", 1)[0], "uncertainty": answer.get("uncertainty"),
                  "next_step": answer.get("next_step")},
     }
