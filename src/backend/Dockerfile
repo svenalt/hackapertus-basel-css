@@ -25,6 +25,8 @@ COPY kb ./kb
 
 # A home folder, because Claude Code (behind CSS_APP_BACKEND=claude) keeps its settings there.
 RUN useradd --system --create-home api
+# Database and uploaded documents (db.py); compose mounts the api-storage volume here.
+RUN mkdir /app/storage && chown api /app/storage
 USER api
 
 EXPOSE 8000

@@ -27,6 +27,9 @@ services:
       STT_URL: http://stt:8001
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:8000:8000"
+    volumes:
+      # Users, chats, messages (SQLite) and uploaded documents, kept across restarts.
+      - api-storage:/app/storage
     depends_on:
       - stt
 
@@ -41,3 +44,4 @@ services:
 
 volumes:
   whisper-models:
+  api-storage:
