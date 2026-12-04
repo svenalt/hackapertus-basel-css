@@ -1,0 +1,95 @@
+"""Voicebot API: one endpoint for questions as text or audio.
+
+Run from src/backend:
+    uv run uvicorn app:app --reload --port 8000
+
+    curl -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask
+    curl -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import time
+from typing import Annotated
+
+import httpx
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+
+load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
+
+import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
+from schemas import AskResponse, Language  # noqa: E402
+
+MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
+MAX_TEXT_CHARS = 2000
+
+app = FastAPI(title="CSS Voicebot API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin.strip() for origin in os.environ.get("CORS_ORIGINS", "*").split(",")],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+
+def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
+    """Protects the endpoint (and the gateway quota behind it) when API_KEY is set."""
+    expected = os.environ.get("API_KEY")
+    if expected and not (x_api_key and secrets.compare_digest(x_api_key.encode(), expected.encode())):
+        raise HTTPException(401, "missing or wrong X-API-Key header")
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.post("/ask", response_model=AskResponse, dependencies=[Depends(require_api_key)])
+async def ask(
+    text: Annotated[str | None, Form(max_length=MAX_TEXT_CHARS)] = None,
+    audio: Annotated[UploadFile | None, File()] = None,
+    language: Annotated[Language | None, Form()] = None,
+    session_id: Annotated[str | None, Form(max_length=100)] = None,
+) -> AskResponse:
+    started = time.perf_counter()
+    question = text.strip() if text else ""
+    # Browsers send an empty file part when no file was chosen, so empty audio counts as absent.
+    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else b""
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, f"audio is larger than {MAX_AUDIO_BYTES // (1024 * 1024)} MB")
+    if bool(question) == bool(audio_bytes):
+        raise HTTPException(422, "send exactly one of the form fields 'text' or 'audio'")
+
+    timings: dict[str, float] = {}
+    transcript = None
+    if audio_bytes:
+        step = time.perf_counter()
+        try:
+            transcript = await pipeline.transcribe(
+                audio_bytes, audio.filename or "audio", audio.content_type, language
+            )
+        except pipeline.InvalidAudio as error:
+            raise HTTPException(422, f"could not transcribe audio: {error}") from error
+        except httpx.HTTPError as error:
+            raise HTTPException(502, f"speech-to-text service failed: {error!r}") from error
+        timings["stt_seconds"] = round(time.perf_counter() - step, 3)
+        question = transcript.text.strip()
+        if not question:
+            raise HTTPException(422, "no speech recognised in the audio")
+        language = language or transcript.language
+
+    step = time.perf_counter()
+    result = await pipeline.answer(question, language, session_id)
+    timings["answer_seconds"] = round(time.perf_counter() - step, 3)
+    timings["total_seconds"] = round(time.perf_counter() - started, 3)
+
+    return AskResponse(
+        input_type="audio" if transcript else "text",
+        transcript=transcript,
+        answer=result,
+        timings=timings,
+    )
