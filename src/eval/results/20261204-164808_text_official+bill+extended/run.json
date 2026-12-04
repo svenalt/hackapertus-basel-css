@@ -1,0 +1,13 @@
+{
+  "run_datetime": "2026-12-04 16:48",
+  "label": "v2 backend harness (70B, KB + calculator)",
+  "bot": "src/eval/bots/backend_pipeline.py",
+  "mode": "text",
+  "suites": "official+bill+extended",
+  "runs": 1,
+  "run_dir": "20261204-164808_text_official+bill+extended",
+  "commit": "2191307",
+  "max_tokens": "default",
+  "model": "backend pipeline: apertus-v1-5-70b",
+  "finished": "2026-12-04 16:59"
+}

@@ -77,6 +77,9 @@ def respond(text=None, audio_path=None, language=None):
         "behavior": answer.get("type"),
         # The backend's checks in code that changed the model's answer (schemas.py Guardrail).
         "guardrails": answer.get("guardrails") or [],
+        # The backend computes bills in code (calculator.py): use its numbers for the CALC check.
+        "amounts": {"customer": c["insured_pays_chf"], "insurer": c["insurer_pays_chf"]}
+                   if (c := answer.get("calculation")) else None,
         "timings_ms": {k.removesuffix("_seconds"): round(v * 1000) for k, v in (data.get("timings") or {}).items()},
         "meta": {"api": URL.rsplit("/", 1)[0], "uncertainty": answer.get("uncertainty"),
                  "next_step": answer.get("next_step")},

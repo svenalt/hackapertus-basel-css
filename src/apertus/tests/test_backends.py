@@ -94,6 +94,18 @@ def test_remote_generate_reads_text_and_tool_calls(monkeypatch):
     assert sent["body"]["temperature"] == 0
 
 
+def test_remote_generate_omits_empty_tools(monkeypatch):
+    sent = {}
+
+    def fake_urlopen(request, timeout):
+        sent["body"] = json.loads(request.data)
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": "OK"}}]}).encode())
+
+    monkeypatch.setattr(backends.urllib.request, "urlopen", fake_urlopen)
+    RemoteBackend("https://example.test/v1", "secret", "apertus").generate([{"role": "user", "content": "x"}], [])
+    assert "tools" not in sent["body"]
+
+
 @pytest.mark.parametrize("raw, expected", [
     ("<|inner_prefix|>Okay, the user wants...<|inner_suffix|>The answer.", "The answer."),
     ("Before. <|inner_prefix|>thinking<|inner_suffix|>After.", "Before. After."),
