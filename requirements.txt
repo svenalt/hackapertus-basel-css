@@ -1,0 +1,5 @@
+# Apertus locally on Apple Silicon (mlx-lm also installs transformers and huggingface_hub).
+# Not needed for the remote backend (gateway), which uses only the Python standard library.
+mlx-lm==0.32.2
+# Tests of the Apertus harness
+pytest
