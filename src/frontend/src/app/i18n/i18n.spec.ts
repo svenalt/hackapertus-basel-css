@@ -3,13 +3,15 @@ import { deviceLang, I18n } from './i18n';
 import { de } from './messages/de';
 import { en } from './messages/en';
 import { fr } from './messages/fr';
+import { it as italian } from './messages/it';
 
 describe('I18n', () => {
-  it('has every message in all three languages', () => {
+  it('has every message in all four languages', () => {
     const keys = Object.keys(de).sort();
     expect(Object.keys(fr).sort()).toEqual(keys);
+    expect(Object.keys(italian).sort()).toEqual(keys);
     expect(Object.keys(en).sort()).toEqual(keys);
-    for (const messages of [de, fr, en]) {
+    for (const messages of [de, fr, italian, en]) {
       for (const text of Object.values(messages)) expect(text.trim()).not.toBe('');
     }
   });
@@ -20,15 +22,19 @@ describe('I18n', () => {
     expect(i18n.t('files.remove', { name: 'a.pdf' })).toBe('a.pdf entfernen');
     i18n.lang.set('fr');
     expect(i18n.t('files.remove', { name: 'a.pdf' })).toBe('Retirer a.pdf');
+    i18n.lang.set('it');
+    expect(i18n.t('files.remove', { name: 'a.pdf' })).toBe('Rimuovere a.pdf');
     i18n.lang.set('en');
     expect(i18n.t('welcome.title')).toBe('Welcome back');
   });
 
   it('takes the first supported language from the phone settings', () => {
     expect(deviceLang(['fr-CH', 'de-CH'])).toBe('fr');
-    expect(deviceLang(['it-CH', 'en-GB', 'de'])).toBe('en');
+    expect(deviceLang(['it-CH', 'en-GB', 'de'])).toBe('it');
+    expect(deviceLang(['rm-CH', 'en-GB', 'de'])).toBe('en');
     expect(deviceLang(['gsw-CH'])).toBe('de');
-    expect(deviceLang(['it-IT'])).toBe('de');
+    expect(deviceLang(['it-IT'])).toBe('it');
+    expect(deviceLang(['rm-CH'])).toBe('de');
     expect(deviceLang([])).toBe('de');
   });
 

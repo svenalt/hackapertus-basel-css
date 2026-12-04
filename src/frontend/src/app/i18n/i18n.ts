@@ -2,15 +2,16 @@ import { DestroyRef, DOCUMENT, effect, inject, Injectable, signal } from '@angul
 import { de, Messages } from './messages/de';
 import { en } from './messages/en';
 import { fr } from './messages/fr';
+import { it } from './messages/it';
 
-export const LANGS = ['de', 'fr', 'en'] as const;
+export const LANGS = ['de', 'fr', 'it', 'en'] as const;
 export type Lang = (typeof LANGS)[number];
 export type MessageKey = keyof Messages;
 
-const MESSAGES: Record<Lang, Messages> = { de, en, fr };
+const MESSAGES: Record<Lang, Messages> = { de, en, fr, it };
 
 /**
- * The interface language: German, French or English.
+ * The interface language: German, French, Italian or English.
  *
  * The phone's language settings decide: the first language in the device's list that
  * the app has (navigator.languages; Swiss German counts as German), else German. A

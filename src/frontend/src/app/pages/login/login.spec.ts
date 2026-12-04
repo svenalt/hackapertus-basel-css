@@ -67,13 +67,13 @@ describe('Login', () => {
   });
 
   it('follows the interface language', async () => {
-    TestBed.inject(I18n).lang.set('fr');
+    TestBed.inject(I18n).lang.set('it');
     const harness = await RouterTestingHarness.create('/login');
     expect((harness.routeNativeElement as HTMLElement).querySelector('h1')?.textContent).toContain(
-      'Connexion',
+      'Login',
     );
     expect((harness.routeNativeElement as HTMLElement).textContent).toContain(
-      'Numéro d’assuré',
+      'Numero d’assicurato',
     );
   });
 });

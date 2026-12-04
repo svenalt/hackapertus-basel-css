@@ -1,5 +1,5 @@
 /**
- * German messages, the source language. en.ts and fr.ts have the same keys (the
+ * German messages, the source language. en.ts, fr.ts and it.ts have the same keys (the
  * Messages type checks it). {name} marks a placeholder that I18n.t() fills in.
  */
 export const de = {

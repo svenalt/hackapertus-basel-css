@@ -35,7 +35,7 @@ describe('Register', () => {
   }
 
   it('has no language field and sends the interface language', async () => {
-    TestBed.inject(I18n).lang.set('fr');
+    TestBed.inject(I18n).lang.set('it');
     register.mockResolvedValue(undefined);
     const harness = await RouterTestingHarness.create('/registrieren');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -46,7 +46,7 @@ describe('Register', () => {
       first_name: 'Anna',
       last_name: 'Demo',
       email: 'anna@example.ch',
-      preferred_language: 'fr',
+      preferred_language: 'it',
       password: 'geheim-123',
     });
     expect(navigate).toHaveBeenCalledWith('/konto', { replaceUrl: true });
