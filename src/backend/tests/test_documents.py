@@ -497,7 +497,7 @@ def document_check(monkeypatch, expected: bool | None, language="de") -> list[st
     """Answers the check for a missing document (None: the call fails); returns the names of the calls made."""
     names = []
 
-    async def chat_json(system, user, schema, name, max_tokens, model):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
         names.append(name)
         if name != "dokument":
             return reply("Der Selbstbehalt beträgt 10 Prozent.")
