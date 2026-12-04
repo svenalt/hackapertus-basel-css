@@ -218,7 +218,8 @@ documents only (challenge rule on external services).
    user really said it.
 2. **Deductible check in code.** A deductible that the ordinance does not
    provide (adults: CHF 300, 500, 1000, 1500, 2000, 2500; children: CHF 0 to
-   600 in steps of 100) is not calculated with. The reply is a fixed clarifying
+   600 in steps of 100) is not calculated with. Only a deductible the person
+   names counts, not an amount next to "Franchise" on a document. The reply is a fixed clarifying
    question that names the possible levels, without a second model call.
 3. **Calculation in code.** [calculator.py](calculator.py) splits the bill:
    deductible first, then 10 % co-payment up to the annual cap. Apertus alone
@@ -255,7 +256,11 @@ documents only (challenge rule on external services).
      federal premium calculator, and the invitation to contact the CSS
      customer service centre for personal advice. The rules are below.
 
-All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`).
+All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`), unless `LLM_NAME_SMALL`
+is set. Then the small model copies the numbers of a first question that came
+without a document, about five times faster. In follow-up turns, with a
+document, for the check for a missing document and for the answer, the large
+model stays: see "Small model for the numbers" below.
 
 ### Rules against recommendations
 
@@ -282,6 +287,40 @@ replace the whole answer: with a finding, nothing of the model's text is kept.
 
 The knowledge base, its sources and the rules for new entries are described in
 [kb/README.md](kb/README.md).
+
+### Small model for the numbers
+
+`uv run python eval_small_model.py` compares the configuration with
+`LLM_NAME_SMALL` with the large model alone, on what the pipeline makes of the
+copied numbers: the cost share, a deductible that does not exist, or no
+calculation. The 72 cases are 28 hand-written ones
+([eval_small_model_cases.json](eval_small_model_cases.json): dialect, four
+languages, children, used-up deductibles, digits that are no amounts,
+follow-up turns, documents), the 14 cases of [src/eval](../eval) with digits
+in the question, and 30 generated calculation questions. It exits with 1 if
+the small model costs a case. Run on 4 December 2026 on the CSCS inference
+service, `swiss-ai/Apertus-v1.5-8B` against `swiss-ai/Apertus-v1.5-70B`:
+
+| | 70B alone | with 8B |
+| --- | --- | --- |
+| Cases right | 72 of 72 | 72 of 72 |
+| Median time of the call, on the 66 cases the small model answers | 4.8 to 6.5 s in three runs | 0.9 s |
+| The 10 test questions through the whole pipeline | 10 of 10 | 10 of 10 |
+
+The test found one case that was wrong with both models: on a statement sent
+as a document, the amount deducted as deductible (CHF 150) was taken for the
+level of the deductible, and the reply asked about a deductible that does not
+exist. Since then the level of the deductible only counts if the person names
+it; an amount of the bill may still come from the document.
+
+`--all` gives the small model every case, and the check for a missing
+document as well. That is where it was worse, which is why the pipeline does
+not use it there:
+
+| Task | 70B | 8B |
+| --- | --- | --- |
+| Numbers, all 72 cases | 72 | 70: a bare "500" was not taken as the reply to the question about the deductible, and the bill amount was lost when the person corrected the deductible |
+| Missing document, 16 questions | 14 | 13: two questions about a document "im Anhang" were not recognised |
 
 ### Results on the test set
 
@@ -369,6 +408,7 @@ Known limits:
 | `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus: the Keera gateway (`https://gateway.keera.ch/api/v1`) or the CSCS inference service (`https://api.inference.cscs.ch/v1`) |
 | `LLM_API_KEY` | none | Key for that endpoint; each endpoint has its own |
 | `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer. The default is the name on the Keera gateway; on CSCS the model is `swiss-ai/Apertus-v1.5-70B` |
+| `LLM_NAME_SMALL` | unset: `LLM_NAME` | Smaller model on the same endpoint that copies the numbers of a first question: `apertus-v1-5-8b` on the Keera gateway, `swiss-ai/Apertus-v1.5-8B` on CSCS |
 | `LLM_TIMEOUT_SECONDS` | `90` | Timeout per model call |
 | `KB_DIR` | `kb` next to the code | Folder with the knowledge base entries |
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |

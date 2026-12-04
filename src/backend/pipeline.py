@@ -311,19 +311,22 @@ def _invented_numbers(text: str, question: str, bill: tuple[CostShare, list[str]
     return sorted(f"{number:f}" for number in _numbers_in(text) if number >= 10 and number not in known)
 
 
-def _impossible_deductible(numbers: dict, question: str) -> Decimal | None:
+def _impossible_deductible(numbers: dict, own: str) -> Decimal | None:
     """The deductible the person named, if the ordinance provides no such one, else None.
 
     Adults have 300, 500, 1000, 1500, 2000 or 2500 francs, children 0 to 600 in
     steps of 100 (calculator.py). Without a word on the age, the adult levels
-    apply. The amount must occur in what the person said, next to a word for
-    the deductible, so that a bill amount the model mislabelled is not rejected.
+    apply. The amount must occur in own, the person's own words, next to a word
+    for the deductible, so that a bill amount the model mislabelled is not
+    rejected. A document does not count: a statement shows the part of a bill
+    that went to the deductible ("Franchise -150.00"), and both models took
+    that for its level.
     """
-    if numbers.get("franchise_chf") is None or not re.search(r"franchi|deductible", question, re.IGNORECASE):
+    if numbers.get("franchise_chf") is None or not re.search(r"franchi|deductible", own, re.IGNORECASE):
         return None
     deductible = Decimal(str(numbers["franchise_chf"]))
     levels = DEDUCTIBLES_CHILD if numbers.get("kind") is True else DEDUCTIBLES_ADULT
-    return deductible if deductible in _numbers_in(question) and deductible not in levels else None
+    return deductible if deductible in _numbers_in(own) and deductible not in levels else None
 
 
 def _by_id(ids: Sequence[str]) -> list[knowledge.Entry]:
@@ -339,18 +342,23 @@ def _sources(entries: Sequence[knowledge.Entry], language: str) -> list[Source]:
     ]
 
 
-def _split_bill(numbers: dict, question: str) -> tuple[CostShare, list[str]] | None:
-    """The cost share when the question names a bill and a deductible, else None.
+def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[str]] | None:
+    """The cost share when the person names a bill and a deductible, else None.
 
-    An amount counts only if it occurs in the question: the small model sometimes
-    invents a deductible or writes 0 for a missing one.
+    An amount counts only if it occurs in given, what the person said or showed
+    in a document: the small model sometimes invents a deductible or writes 0
+    for a missing one. The level of the deductible must be in own, the person's
+    own words: on a statement, the amount next to "Franchise" is the part of
+    that bill that went to the deductible, not its level.
     """
-    stated = _numbers_in(question)
+    stated = _numbers_in(given)
     amounts = {
         field: Decimal(str(numbers[field]))
         for field in prompts.NUMBER_FIELDS
         if numbers.get(field) is not None and Decimal(str(numbers[field])) in stated
     }
+    if amounts.get("franchise_chf") not in _numbers_in(own):
+        amounts.pop("franchise_chf", None)
     child = numbers.get("kind") is True
     invoice, deductible = amounts.get("rechnung_chf"), amounts.get("franchise_chf")
     if not invoice or deductible is None or (deductible == 0 and not child):
@@ -363,6 +371,22 @@ def _split_bill(numbers: dict, question: str) -> tuple[CostShare, list[str]] | N
     if numbers.get("kind") is None:
         assumptions.append("adult")
     return cost_share(invoice, deductible, deductible_paid, copay_paid, child=child), assumptions
+
+
+def _numbers_model(stated: Sequence[str], document: str | None) -> str:
+    """The model that copies the amounts out of what the person said.
+
+    LLM_NAME_SMALL for a first question without a document, if it is set; LLM_NAME
+    otherwise. On 66 such questions Apertus 8B led to the same result as 70B in
+    every case, in about a second instead of 4 to 10. In follow-up turns it was
+    worse: it did not take a bare "500" as the reply to the question about the
+    deductible, and lost the bill amount when the person corrected the deductible.
+    eval_small_model.py repeats the comparison.
+    """
+    large = os.environ.get("LLM_NAME", "apertus-v1-5-70b")
+    if len(stated) == 1 and not document:
+        return os.environ.get("LLM_NAME_SMALL") or large
+    return large
 
 
 def _mentions(text: str, amount: Decimal) -> bool:
@@ -470,6 +494,7 @@ async def answer(
                     guardrails=["missing_document"],
                 )
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
+    own = "\n".join(stated)  # the person's own words
     given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
     said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
     bill = None
@@ -483,12 +508,12 @@ async def answer(
                 prompts.NUMBERS_SCHEMA,
                 "zahlen",
                 max_tokens=150,
-                model=model,
+                model=_numbers_model(stated, document),
             )
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
         else:
-            impossible = _impossible_deductible(numbers, given)
+            impossible = _impossible_deductible(numbers, own)
             if impossible is not None:
                 # No answer call: the reply is fixed, so it comes after one short model call.
                 child = numbers.get("kind") is True
@@ -511,7 +536,7 @@ async def answer(
                     uncertainty=prompts.DEFAULT_UNCERTAINTY[lang],
                     guardrails=["impossible_deductible"],
                 )
-            bill = _split_bill(numbers, given)
+            bill = _split_bill(numbers, given, own)
 
     sources = knowledge.labels()
 
