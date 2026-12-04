@@ -3,6 +3,7 @@
 Same code path as POST /ask with text input: knowledge base, prompts, calculator in code and the
 checks against invented numbers, with the model from LLM_NAME (default apertus-v1-5-70b) on
 LLM_BASE_URL. Needs httpx and pydantic (versions in src/backend/uv.lock) and the .env settings.
+Cases may add a document (read with the backend's documents.py) and earlier turns (history).
 For audio and the full API, use bots/backend_api.py against the running server.
 
   python3 src/eval/run_eval.py --bot src/eval/bots/backend_pipeline.py --suite official bill extended --label "..."
@@ -18,26 +19,35 @@ def _import_pipeline():
     """The backend has its own calculator.py (and schemas.py ...), so its modules must not
     resolve to the evaluation's modules of the same name, which are already loaded."""
     backend = str(Path(__file__).resolve().parents[2] / "backend")
-    shared = ("calculator", "schemas", "knowledge", "prompts", "wording", "pipeline")
+    shared = ("calculator", "schemas", "knowledge", "prompts", "wording", "pipeline", "documents")
     saved = {name: sys.modules.pop(name) for name in shared if name in sys.modules}
     sys.path.insert(0, backend)
     try:
+        import documents as backend_documents
         import pipeline as backend_pipeline
+        from schemas import Turn
     finally:
         sys.path.remove(backend)
         for name in shared:  # the backend's modules stay referenced by pipeline itself
             sys.modules.pop(name, None)
         sys.modules.update(saved)
-    return backend_pipeline
+    return backend_pipeline, backend_documents, Turn
 
 
-pipeline = _import_pipeline()
+pipeline, documents, Turn = _import_pipeline()
 
 
-def respond(text=None, audio_path=None, language=None):
+def respond(text=None, audio_path=None, language=None, document_path=None, history=None):
+    """document_path: a file the customer sent with the question, read like POST /ask does;
+    history: the earlier turns [{role, text}], as the frontend sends them."""
     if audio_path and not text:
         raise RuntimeError("backend_pipeline.py is text only; use bots/backend_api.py for audio")
-    answer = asyncio.run(pipeline.answer(text, language, None))
+    read = None
+    if document_path:
+        path = Path(document_path)
+        read = asyncio.run(documents.read(path.read_bytes(), path.name))
+    turns = [Turn(**turn) for turn in history or []]
+    answer = asyncio.run(pipeline.answer(text, language, None, turns, read.text if read else None))
     shown = answer.text
     if answer.uncertainty:
         shown += f"\n\n{answer.uncertainty}"
@@ -50,11 +60,13 @@ def respond(text=None, audio_path=None, language=None):
         "sources": [{"title": s.title, "url": s.url} for s in answer.sources],
         "behavior": answer.type,
         "amounts": {"customer": calc.insured_pays_chf, "insurer": calc.insurer_pays_chf} if calc else None,
+        "guardrails": list(answer.guardrails),  # the backend checks that changed the answer, compared with the judge
         "meta": {
             "model": f"backend pipeline: {os.environ.get('LLM_NAME', 'apertus-v1-5-70b')}",
             "language": answer.language,
             "uncertainty": answer.uncertainty,
             "next_step": answer.next_step,
             "calculation": calc.model_dump() if calc else None,
+            "document": {"kind": read.kind, "pages": read.pages, "chars": len(read.text)} if read else None,
         },
     }

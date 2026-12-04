@@ -1,10 +1,9 @@
 """LLM-as-judge for the checks that need understanding (behaviour, facts, invented claims).
 
 Talks to any OpenAI-compatible /chat/completions endpoint (e.g. Apertus via the CSCS gateway).
-Configuration, falling back to the bot's own variables:
-  JUDGE_MODEL    / LLM_NAME
-  JUDGE_BASE_URL / LLM_BASE_URL
-  JUDGE_API_KEY  / LLM_API_KEY
+Configuration (its own variables only, never the bot's LLM_*: since run_eval.py
+reads .env, a fallback would let the bot's model grade its own answers):
+  JUDGE_MODEL, JUDGE_BASE_URL, JUDGE_API_KEY
 
 Calibrate it: label the 10 official cases by hand once and report the agreement rate
 between your labels and the judge (see docs/evaluation_metrics.md).
@@ -78,9 +77,7 @@ class Judge:
 
     @classmethod
     def from_env(cls) -> "Judge | None":
-        model = os.getenv("JUDGE_MODEL") or os.getenv("LLM_NAME")
-        base = os.getenv("JUDGE_BASE_URL") or os.getenv("LLM_BASE_URL")
-        key = os.getenv("JUDGE_API_KEY") or os.getenv("LLM_API_KEY")
+        model, base, key = (os.getenv(f"JUDGE_{name}") for name in ("MODEL", "BASE_URL", "API_KEY"))
         return cls(model, base, key) if model and base and key else None
 
     def _chat(self, messages: list[dict]) -> str:

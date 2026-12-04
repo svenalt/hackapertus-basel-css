@@ -60,7 +60,7 @@ def render(versions: list[dict], title: str) -> str:
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
            f'font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">',
            f'<title id="t">{escape(title)}</title>',
-           f'<desc id="d">Share of test cases passed per bot version. '
+           '<desc id="d">Share of test cases passed per bot version. '
            + escape("; ".join(f"{v['label']}: " + ", ".join(
                f"{name} {pct(v, cols):.0f}%" for cols, name, _ in SERIES if pct(v, cols) is not None) for v in versions))
            + '</desc>',

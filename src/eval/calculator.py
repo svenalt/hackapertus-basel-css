@@ -57,15 +57,6 @@ class Split:
     def customer(self) -> Decimal:
         return self.franchise + self.selbstbehalt
 
-    def as_dict(self) -> dict:
-        return {
-            "amount": float(self.amount),
-            "franchise": float(self.franchise),
-            "selbstbehalt": float(self.selbstbehalt),
-            "customer": float(self.customer),
-            "insurer": float(self.insurer),
-        }
-
 
 def split_amount(amount, year: Year) -> Split:
     """Split one invoice line and update the year's state in place."""
