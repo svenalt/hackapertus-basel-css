@@ -515,7 +515,7 @@ def rescore(run_dir: Path, review_file: Path, fact_threshold: float) -> list[dic
     """Recompute checks from saved records with judgements from a review file:
     {"reviewer": "...", "reviews": {"Q01": {<judge fields>}, "Q02#2": {... run 2 only}}}"""
     review = json.loads(review_file.read_text())
-    cases = {c["id"]: c for c in load_cases("all", 1000, 42, None)}
+    cases = {c["id"]: c for c in load_cases(SUITES, 1000, 42, None)}
     records = [json.loads(l) for l in (run_dir / "records.jsonl").read_text().splitlines() if l.strip()]
     for r in records:
         j = review["reviews"].get(f"{r['case_id']}#{r['run']}") or review["reviews"].get(r["case_id"])
