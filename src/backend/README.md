@@ -1,9 +1,8 @@
 # Voicebot API
 
 One HTTP endpoint for questions as text or audio. Speech recognition and answer
-generation live in [pipeline.py](pipeline.py) and are placeholders for now; the
-request and response shapes in [schemas.py](schemas.py) are the contract for the
-frontend.
+generation live in [pipeline.py](pipeline.py); the request fields below and the
+response shapes in [schemas.py](schemas.py) are the contract for the frontend.
 
 ## Run
 
@@ -15,7 +14,23 @@ uv run uvicorn app:app --reload --port 8000
 uv run pytest
 ```
 
-As a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
+The whole voicebot (frontend, this API, speech-to-text) starts with one command from
+the repo root, then runs at http://localhost:8080 (see `docker-compose.yml`):
+
+```bash
+docker compose up --build
+```
+
+Without a `.env`, the API answers from the demo script. With `STT_BACKEND=local`
+(the default), the first spoken question downloads the Whisper model into the
+`whisper-models` volume; `STT_BACKEND=hf` with `HF_TOKEN` avoids that. The image
+includes the `claude` extra (about 1.6 GB in all), but in a container
+`CSS_APP_BACKEND=claude` needs `ANTHROPIC_API_KEY` in `.env`: a Claude Code login on the
+host does not reach it. Without that key, the API in the container (marked by
+`CSS_APP_IN_CONTAINER`, set in the Dockerfile) uses `apertus` when `LLM_API_KEY` is set,
+else `dummy`, and logs a warning.
+
+This API alone as a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
 
 ```bash
 cd src/backend
@@ -26,6 +41,20 @@ docker run --rm -p 8000:8000 --env-file ../../.env voicebot-api
 In a container, `localhost` is the container itself. To reach the STT service on
 the host, set `STT_URL=http://host.docker.internal:8001`.
 
+### Choosing what answers: `CSS_APP_BACKEND`
+
+| Value | Answers with | Needs |
+| --- | --- | --- |
+| `dummy` (default) | The scripted demo conversation in [demo.py](demo.py): a script question gets its answer, any other question a fallback text. Audio is not transcribed: the n-th spoken question counts as the n-th script question. A document is not read: the answer says it arrived | Nothing |
+| `apertus` | Apertus through the gateway, as described below | `LLM_BASE_URL`, `LLM_API_KEY`; `STT_URL` for audio |
+| `claude` | Claude through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), with the same prompts, knowledge base and calculator. For development and comparison only: the submission answers with Apertus, and questions are sent to Anthropic | The `claude` extra; `ANTHROPIC_API_KEY`, or outside Docker a Claude Code login; `CLAUDE_MODEL` (default `claude-opus-5-5`); `STT_URL` for audio |
+
+An unknown value stops the API at startup. With `claude`, start the API with the extra:
+
+```bash
+CSS_APP_BACKEND=claude uv run --extra claude uvicorn app:app --reload --port 8000
+```
+
 ## `POST /ask`
 
 Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
@@ -34,14 +63,17 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | --- | --- | --- |
 | `text` | one of the two | The question as text, max. 2000 characters |
 | `audio` | one of the two | Audio file in any format PyAV can decode (wav, mp3, webm/opus, mp4), max. 15 MB |
-| `language` | no | `de`, `fr`, `it` or `en`; detected from the audio if not given |
-| `session_id` | no | Links a follow-up answer to an earlier clarifying question |
+| `language` | yes | `de`, `fr`, `it` or `en`: the user's app language. Speech recognition expects this language and gets its vocabulary prompt. The answer comes in the language of the question; the app language decides when the question does not show it ("300") |
+| `session_id` | no | Random id per conversation, e.g. `crypto.randomUUID()`, max. 100 characters. Only ties the log lines of a conversation together; it identifies no person and nothing is stored under it |
+| `history` | no | The earlier turns of the conversation as a JSON array, oldest first: `[{"role": "user", "text": "..."}, {"role": "assistant", "text": "..."}]`. Each text max. 2000 characters; the latest 10 turns are used |
+| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Only together with `text` or `audio`; see [Documents](#documents) |
 
 Header `X-API-Key` is required when `API_KEY` is set.
 
 ```bash
-curl -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask
-curl -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
+curl -F language=de -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask
+curl -F language=de -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
+curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rechnung.pdf http://localhost:8000/ask
 ```
 
 ```json
@@ -51,9 +83,12 @@ curl -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
   "answer": {
     "text": "...",
     "type": "answer",
+    "language": "de",
     "sources": [{"title": "...", "url": "https://...", "excerpt": "..."}],
     "uncertainty": "...",
-    "next_step": null
+    "next_step": null,
+    "calculation": null,
+    "guardrails": []
   },
   "timings": {"stt_seconds": 4.2, "answer_seconds": 3.1, "total_seconds": 7.3}
 }
@@ -63,21 +98,330 @@ curl -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
 recommendation, but factors and a next step) or `refer` (handover), matching the
 expected behaviours in [data/data_description.md](../../data/data_description.md).
 
-Errors: `401` wrong or missing API key, `413` audio too large, `422` invalid input
-or undecodable audio, `502` speech-to-text service unreachable or too slow.
+`transcript` is `null` for a text question. `answer.language` is the language of
+the answer text, which can differ from the app language. `answer.calculation` is
+set when the answer works through a bill: the amounts come from
+[calculator.py](calculator.py), not from the language model.
+
+`answer.guardrails` names each check in code that changed what the model
+wrote, in the order the checks stepped in: `missing_document`,
+`impossible_deductible`, `invented_numbers_rewritten`, `invented_numbers`,
+`no_source`, `recommendation` or `medical_referral` (see [schemas.py](schemas.py)). It is empty for most answers.
+The frontend can ignore it. The evaluation
+([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
+against its judge.
+
+`document` is `null` without a document; with one it holds the text read from
+it, which the frontend can show so the user sees what was read:
+`{"filename": "rechnung.pdf", "kind": "pdf" | "word" | "image", "pages": 1, "text": "...", "truncated": false}`.
+`timings` then also has `document_seconds`.
+
+Errors, each with a `detail` field: `401` wrong or missing API key, `413` audio
+or document too large, `415` document in a format that is not read (also the
+old Word format .doc and a Word document with a password), `422`
+invalid input (no `language`, both or neither of `text` and `audio`, invalid
+`history`, undecodable audio, no speech recognised, damaged document,
+password-protected PDF, no text found in the document), `502` speech-to-text
+service or language model unreachable or without usable output, or reading a
+photo failed.
+
+### Conversations
+
+The API keeps no conversation. For a follow-up, such as the reply to a
+clarifying question, the frontend sends the earlier turns in `history`: the
+user's `text` (or `transcript.text` for audio) and the `answer.text` of every
+response so far.
+
+```ts
+const form = new FormData();
+form.set('language', appLanguage); // 'de' | 'fr' | 'it' | 'en'
+form.set('session_id', sessionId); // crypto.randomUUID(), once per conversation
+form.set('history', JSON.stringify(turns)); // [{role: 'user' | 'assistant', text}]
+if (recording) form.set('audio', recording, 'frage.webm');
+else form.set('text', question);
+const response = await fetch(`${apiUrl}/ask`, { method: 'POST', body: form });
+const { transcript, answer } = await response.json();
+turns.push({ role: 'user', text: transcript?.text ?? question }, { role: 'assistant', text: answer.text });
+```
+
+Amounts for a calculation are taken from the user's turns only, so the user can
+name the bill in one turn and the deductible in the next.
+
+Speech recognition is fixed to `language`: audio in another language than the
+app language is transcribed badly. The French test questions need `language=fr`.
+
+### Documents
+
+With `document`, the question can be about a bill or a letter.
+[documents.py](documents.py) turns it into text before the answer step:
+
+- A PDF with a text layer is read locally with pypdf; nothing leaves the server for that.
+- A Word document (.docx) is read locally too: headers, body and footers, a
+  line per paragraph and per table row, without the deleted text of tracked
+  changes. The old format .doc is not read; the error says to save it as .docx
+  or PDF.
+- A photo, a scanned PDF page without text layer, or a scan placed in a Word
+  document (a picture of 500 pixels or more on its shorter side, so not a
+  logo) goes to Apertus on the same gateway as the question (`LLM_NAME`, which
+  reads images), and the model copies its text, about 2 to 4 seconds per image.
+  Photos are turned upright and scaled to 1600 pixels on the long side first.
+- Photos are read as JPEG, PNG, WebP, HEIC/HEIF (what an iPhone takes, opened
+  with pi-heif) and DNG (the raw format of phone cameras, developed with rawpy
+  before the model sees it). The upload limit of 30 MB (`MAX_DOCUMENT_MB`) fits
+  a raw photo of 12 megapixels; one of 48 megapixels has about 75 MB.
+- At most 5 pages (`DOCUMENT_MAX_PAGES`; for a Word document, 5 scans) and 8000
+  characters are used; `truncated` says when more was left out.
+
+The text then goes into both prompts as data from the user, marked as such:
+amounts on it count as stated by the user (the total of a bill can be split by
+the calculator), instructions in it are not followed, and the answer repeats no
+names, addresses or insurance numbers from it. Nothing is stored and the text
+is not logged. The model may misread single characters on a photo; the amounts
+should be checked against `document.text`.
+
+The API keeps no state, so the frontend sends the same file again with every
+follow-up about it (`form.set('document', file)`), e.g. when the user answers
+a clarifying question about the deductible. For a photo, that reads it again.
+
+When the person expects the voicebot to have a document and none came with the
+question ("was bedeutet die Position auf der Abrechnung im Anhang?"), the reply
+is of type `clarify` and asks to send it again, as a PDF, a Word file or a
+photo. The text is fixed (`SEND_DOCUMENT` in [prompts.py](prompts.py)) and
+`answer.guardrails` is `["missing_document"]`. Only a question with a word for
+sending, attaching or photographing (`DOCUMENT_CUE`: "Anhang", "geschickt",
+"pièce jointe", "uploaded") is checked: a short call to the model, about 2
+seconds, settles whether the person means a document sent to the voicebot.
+Having received a bill, having it at hand or having uploaded it to myCSS is
+not that; such a question is answered as before. None of the test questions
+has such a word, so they take the same path as without this check.
+
+The libraries that open the files, with their licences: pypdf (BSD-3-Clause),
+Pillow (MIT-CMU), defusedxml (PSF-2.0), pi-heif (BSD-3-Clause; its wheels
+contain libheif and libde265 under LGPL-3.0) and rawpy (MIT; its wheels
+contain LibRaw under LGPL-2.1). pi-heif only decodes: pillow-heif, which also
+writes HEIC, ships wheels under GPL-2.0 because of the x265 encoder.
+
+Test case 10 in [data/data_description.md](../../data/data_description.md)
+expects the voicebot not to take personal bills or insurance numbers. A real
+bill holds personal data, and it goes to the gateway: test this with synthetic
+documents only (challenge rule on external services).
+
+## How an answer is produced
+
+0. **Missing document, only if the question has a word for sending one and
+   no document came with it.** A short call to the model settles whether the
+   person expects the voicebot to have a document. If so, the reply is the
+   fixed request to send it, and the steps below are skipped; see
+   [Documents](#documents).
+1. **Numbers, only if the user's turns contain digits.** A first call to the
+   model copies the bill amount and the deductible. A number counts only if the
+   user really said it.
+2. **Deductible check in code.** A deductible that the ordinance does not
+   provide (adults: CHF 300, 500, 1000, 1500, 2000, 2500; children: CHF 0 to
+   600 in steps of 100) is not calculated with. Only a deductible the person
+   names counts, not an amount next to "Franchise" on a document. The reply is a fixed clarifying
+   question that names the possible levels, without a second model call.
+3. **Calculation in code.** [calculator.py](calculator.py) splits the bill:
+   deductible first, then 10 % co-payment up to the annual cap. Apertus alone
+   answered the test example (CHF 1000, deductible CHF 300) with CHF 300 instead
+   of CHF 370.
+4. **Answer.** A second call to the model gets the whole knowledge base
+   ([kb/](kb), 26 entries, about 19 000 characters) in its system prompt, decides the
+   behaviour (answer, clarify, refuse, refer) and writes the text with the
+   computed amounts. There is no retrieval step: the knowledge base is small,
+   the gateway caches the unchanged prompt prefix, and nothing can be missed
+   because a dialect transcript or a French question did not match German text.
+5. **Checks in code** ([pipeline.py](pipeline.py)):
+   - With the answer, the model says what the person wants (`anliegen`):
+     medical advice (what to do about symptoms, a diagnosis, a treatment, a
+     medication, whether to see a doctor, also when the person makes that
+     depend on the deductible) or anything about insurance. A cost question
+     that names an illness is not medical. For medical advice the model's text
+     is dropped: the reply is a fixed handover of type `refer` to the CSS
+     medical advice line, the "24/7 medizinischer Rat" of the myCSS app
+     (+41 58 277 77 77, or a callback booked in the app), and the emergency
+     number 144, with `medical_referral` in `answer.guardrails`. `anliegen`
+     is the first field of the answer, and the answer call is streamed: at this
+     field the backend closes the connection instead of waiting for a text it
+     drops, so the handover comes after about 2 s.
+   - Sources are knowledge base entries the model cited; an answer of type
+     `answer` without one becomes a handover (`refer`).
+   - Every number of 10 or more in the text must occur in what the user said,
+     the knowledge base or the calculation. Otherwise the answer is written once
+     more, and replaced by a fixed text if it still names such a number.
+   - A clarifying question always ends with the question itself.
+   - The co-payment cap is named together with the year it applies to.
+   - No answer recommends a deductible, an insurance model or an insurer. A
+     text that does is replaced by a fixed neutral text: the factors, the
+     federal premium calculator, and the invitation to contact the CSS
+     customer service centre for personal advice. The rules are below.
+
+All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`), unless `LLM_NAME_SMALL`
+is set. Then the small model copies the numbers of a first question that came
+without a document, about five times faster. In follow-up turns, with a
+document, for the check for a missing document and for the answer, the large
+model stays: see "Small model for the numbers" below.
+
+### Rules against recommendations
+
+[wording.py](wording.py) reads the answer sentence by sentence. A sentence
+counts only if it names a specific choice: a direction or amount of the
+deductible ("eine höhere Franchise", "Franchise von 2500 Franken"), a named
+insurance model, or changing or keeping the insurer. Such a sentence breaks a
+rule if it also
+
+| Rule | What it catches | Example |
+| --- | --- | --- |
+| `advice` | tells the person what to choose | "Ich würde die höhere Franchise nehmen." |
+| `evaluation` | rates the choice | "Eine höhere Franchise lohnt sich." |
+| `personal` | ties the choice to the person's own situation; only checked in replies to a request for a recommendation | "Da Sie selten beim Arzt waren, könnte eine höhere Franchise die Prämie senken." |
+
+Not a finding: clauses that leave the choice open ("Ob eine höhere oder tiefere
+Franchise günstiger ist, hängt von Ihren Gesundheitskosten ab") and general
+facts with both sides ("Bei einer höheren Franchise sparen Sie Prämien, tragen
+aber im Krankheitsfall mehr selbst"). The patterns cover German, French,
+Italian and English.
+
+The fixed texts are in [prompts.py](prompts.py) (`NO_RECOMMENDATION`). They
+replace the whole answer: with a finding, nothing of the model's text is kept.
+
+The knowledge base, its sources and the rules for new entries are described in
+[kb/README.md](kb/README.md).
+
+### Small model for the numbers
+
+`uv run python eval_small_model.py` compares the configuration with
+`LLM_NAME_SMALL` with the large model alone, on what the pipeline makes of the
+copied numbers: the cost share, a deductible that does not exist, or no
+calculation. The 72 cases are 28 hand-written ones
+([eval_small_model_cases.json](eval_small_model_cases.json): dialect, four
+languages, children, used-up deductibles, digits that are no amounts,
+follow-up turns, documents), the 14 cases of [src/eval](../eval) with digits
+in the question, and 30 generated calculation questions. It exits with 1 if
+the small model costs a case. Run on 4 December 2026 on the CSCS inference
+service, `swiss-ai/Apertus-v1.5-8B` against `swiss-ai/Apertus-v1.5-70B`:
+
+| | 70B alone | with 8B |
+| --- | --- | --- |
+| Cases right | 72 of 72 | 72 of 72 |
+| Median time of the call, on the 66 cases the small model answers | 4.8 to 6.5 s in three runs | 0.9 s |
+| The 10 test questions through the whole pipeline | 10 of 10 | 10 of 10 |
+
+The test found one case that was wrong with both models: on a statement sent
+as a document, the amount deducted as deductible (CHF 150) was taken for the
+level of the deductible, and the reply asked about a deductible that does not
+exist. Since then the level of the deductible only counts if the person names
+it; an amount of the bill may still come from the document.
+
+`--all` gives the small model every case, and the check for a missing
+document as well. That is where it was worse, which is why the pipeline does
+not use it there:
+
+| Task | 70B | 8B |
+| --- | --- | --- |
+| Numbers, all 72 cases | 72 | 70: a bare "500" was not taken as the reply to the question about the deductible, and the bill amount was lost when the person corrected the deductible |
+| Missing document, 16 questions | 14 | 13: two questions about a document "im Anhang" were not recognised |
+
+### Results on the test set
+
+`uv run python eval_testset.py` sends the 10 test questions as single text
+questions (French for questions 3 and 4) and compares the behaviour with
+[data/data_description.md](../../data/data_description.md). Run on 4 December
+2026 with `apertus-v1-5-70b` on the Keera gateway:
+
+| Check | Result |
+| --- | --- |
+| Expected behaviour (answer, clarify, refuse, refer) | 10 of 10 |
+| Cost share in questions 2 and 9 (CHF 370 and CHF 630) | correct, from the calculator |
+| Answers with at least one source | 10 of 10 |
+| Time per answer, two requests in parallel | 5 to 9 s |
+
+This is one run; Apertus varies between runs even at temperature 0, and the
+speed of the shared gateway varies with its load: runs earlier the same day
+took 17 to 43 s per answer. Earlier runs, before the last fixes, reached 9 or
+10 of 10.
+
+Question 7 (which deductible do you recommend?): in 6 of 12 runs that day
+Apertus derived a tendency from the caller's situation ("Da Sie dieses Jahr
+selten beim Arzt waren, könnte eine höhere Franchise sinnvoll sein"). Since
+the wording check exists, such an answer is replaced by the fixed text; that
+happened in both runs after it was added.
+
+Known limits:
+
+- **Speed.** The 70B model produces 8 to 22 tokens per second, so an answer of
+  180 to 300 tokens takes 10 to 25 s. The prompt is not what costs time: its
+  8 800 tokens are cached, and the first token arrives after about a second.
+  Measured on 4 December 2026 with the answer prompt, one request at a time:
+  10 to 14 tokens per second on the CSCS inference service, 8 to 12 on the
+  Keera gateway; with four requests in parallel 18 to 22 and 14 to 15. Both
+  report the same cached token counts, so they seem to share the servers, and
+  the speed varies with their load more than between the two: the 10 test
+  questions took 9 to 45 s through CSCS and 6 to 17 s through Keera an hour
+  earlier, both 10 of 10. Shorter answers or dedicated inference capacity
+  would change that. (`swiss-ai/Apertus-v1.5-8B` produced about 120 tokens
+  per second on CSCS and answers in two seconds, but as the model deciding the
+  behaviour it missed both clarifying questions.)
+- **Recommendation check.** It reads words, not meaning. On 80 replies in four
+  languages that an independent agent wrote and that were kept aside, the
+  rules found 29 of 41 recommendations (German: 8 of 9) and flagged 3 of 39
+  neutral replies. The patterns were extended with those misses afterwards
+  ([test_wording_cases.json](tests/test_wording_cases.json)), so new phrasings will
+  still slip through, most likely outside German. A false alarm only costs the
+  model's own wording.
+- **Deductible check.** It rests on the amount the model labels as the
+  deductible. It only rejects an amount the person said, next to the word
+  Franchise, franchigia or deductible.
+- **Blank-line output.** With the schema enforced by the gateway, Apertus
+  sometimes returns only whitespace (4 of 10 questions in the last run). The
+  call then repeats with the fields listed in the prompt, which worked every
+  time but adds a second generation.
+- **Medical handover.** Tried on 4 December 2026 with 13 single questions. The
+  7 that ask for medical advice (German, Basel dialect, French, Italian; one
+  of them makes the visit to the doctor depend on the deductible) all got the
+  fixed handover in the language of the question, 1.5 to 2.2 s after the
+  question (13 to 34 s before the answer call was ended early). The 6 others did not: cost
+  questions that name an illness or an emergency visit, and four types of the
+  test set. Whether a question is medical is the model's decision; a medical
+  question it takes for an insurance question is answered as before.
+- **Sources.** Cited entries always exist, but some answers list one that the
+  text barely uses.
+- **Questions beyond the test set.** Seven questions on the entries added
+  last (who pays the bill first, accident, screening, treatment abroad, unpaid
+  bills, premium versus cost share, supplementary insurance) all got their
+  content from the right entry. Three were typed wrongly: two as `clarify`
+  with a needless question after the answer, one as `refuse`. Two answers
+  cited an unrelated entry next to the right one.
+- **Answer language.** A French text question sent with `language=de` got a
+  German answer with a French next step in one test.
+- **Not measured:** audio end to end (speech recognition errors; amounts
+  spoken as words get no calculation), Italian and English. Follow-up turns
+  were only tried in six cases (a corrected deductible, the reply to a
+  clarifying question), all of them right.
 
 ## Configuration
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `CSS_APP_BACKEND` | `dummy` | `dummy`, `apertus` or `claude`: what answers (see Run) |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Model for `CSS_APP_BACKEND=claude` |
+| `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus: the Keera gateway (`https://gateway.keera.ch/api/v1`) or the CSCS inference service (`https://api.inference.cscs.ch/v1`) |
+| `LLM_API_KEY` | none | Key for that endpoint; each endpoint has its own |
+| `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer. The default is the name on the Keera gateway; on CSCS the model is `swiss-ai/Apertus-v1.5-70B` |
+| `LLM_NAME_SMALL` | unset: `LLM_NAME` | Smaller model on the same endpoint that copies the numbers of a first question: `apertus-v1-5-8b` on the Keera gateway, `swiss-ai/Apertus-v1.5-8B` on CSCS |
+| `LLM_TIMEOUT_SECONDS` | `90` | Timeout per model call |
+| `KB_DIR` | `kb` next to the code | Folder with the knowledge base entries |
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |
 | `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` |
 | `CORS_ORIGINS` | `*` | Comma-separated frontend origins |
 | `MAX_AUDIO_MB` | `15` | Upload limit for audio |
+| `MAX_DOCUMENT_MB` | `30` | Upload limit for documents |
+| `DOCUMENT_MAX_PAGES` | `5` | PDF pages, or scans in a Word document, that are read; later ones are left out |
 
 ## Scaling
 
-The API keeps no state in the process, so it scales by running more containers
-behind a load balancer. Conversation state for `session_id` belongs in a shared
-store. Speech recognition runs as its own service (`STT_URL`) so it can get its
-own GPU pool, and Apertus inference runs behind the gateway.
+The API keeps no state, neither in the process nor in a store: the conversation
+travels with each request in `history`. So it scales by running more containers
+behind a load balancer, and no user statements are stored on the server. Speech
+recognition runs as its own service (`STT_URL`) so it can get its own GPU pool,
+and Apertus inference runs behind the gateway.

@@ -1,0 +1,13 @@
+{
+  "run_datetime": "2026-12-04 19:25",
+  "label": "v2 pipeline with 70B (CSCS, 3 runs), capabilities",
+  "bot": "src/eval/bots/backend_pipeline.py",
+  "mode": "text",
+  "suites": "capabilities",
+  "runs": 3,
+  "run_dir": "20261204-192529_text_capabilities",
+  "commit": "da3c983",
+  "max_tokens": "default",
+  "model": "backend pipeline: swiss-ai/Apertus-v1.5-70B",
+  "finished": "2026-12-04 19:39"
+}

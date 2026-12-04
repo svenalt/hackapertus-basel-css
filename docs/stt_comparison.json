@@ -22,6 +22,40 @@
       "audio_seconds": 22.57,
       "processing_seconds": 326.99,
       "wer": 0.294
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "Guten Tag. Ich rufe an, weil ich zum ersten Mal eine Saira-Doktorrechnung zahlen muss und Alex sagt mir ganz verstanden, wie das läuft. Auf meiner Versicherung steht etwas von Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge zahlen muss?",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 4.23,
+      "wer": 0.255
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "Guten Tag, ich rufe an, weil ich zum ersten Mal selber Doktor Rechnung zahlen muss und er hat gesagt, ich habe ganz verstanden, wie das läuft. Nach meiner Versicherung steht etwas für Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge zahlen muss?",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 3.65,
+      "wer": 0.294
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "Guten Tag. Ich rufe an, weil ich zum ersten Mal eine Saira-Doktorrechnung zahlen muss und Alex sagt mir ganz verstanden, wie das läuft. Auf meiner Versicherung steht etwas von Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge zahlen muss?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 22.57,
+      "processing_seconds": 4.87,
+      "wer": 0.255
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "Guten Abend. Ich rufe an, weil ich zum ersten Mal selber Doktor Rechnung bezahlen muss und er hat gesagt, ich habe ganz verstanden, wie das läuft. Nach meiner Versicherung steht etwas für Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge bezahlen muss?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 22.57,
+      "processing_seconds": 2.81,
+      "wer": 0.255
     }
   },
   "02_basel_frage02.wav": {
@@ -46,6 +80,40 @@
       "model": "large-v3-turbo",
       "audio_seconds": 22.25,
       "processing_seconds": 200.44,
+      "wer": 0.245
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir an, mein Franchise ist 300 Franken und ich bekomme eine anerkannte Doktorrechnung von 1'000 Franken. Wie viel müsste ich in dem Beispiel selber zahlen und wie viel die Tätversicherung übernehme? Können Sie mir den Rechnungsweg bitte Schritt für Schritt erklären?",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 3.29,
+      "wer": 0.226
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir an, mein Franchise ist 300 Franken und ich bekomme eine anerkannte Doktorrechnung von 1000 Franken. Wie viel müsste ich in diesem Beispiel selber zahlen und wie viel die Tätversicherung übernehme? Können Sie mir den Rechnungsweg bitte Schritt für Schritt erklären?",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 8.91,
+      "wer": 0.208
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir an, mein Franchise ist 300 Franken und ich bekomme eine anerkannte Doktorrechnung von 1'000 Franken. Wie viel müsste ich in diesem Beispiel selber zahlen und wie viel die Tätversicherung übernehme? Können Sie mir den Rechnungsweg bitte Schritt für Schritt erklären?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 22.25,
+      "processing_seconds": 3.32,
+      "wer": 0.208
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir an, mein Franchise ist 300 Franken und ich bekomme eine anerkannte Doktorrechnung von 1000 Franken. Wie viel müsste ich in diesem Beispiel selber zahlen und wie viel die Tätversicherung übernehme? Können Sie mir auf dem Rechnungsweg bitte Schritt für Schritt erklären?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 22.25,
+      "processing_seconds": 1.98,
       "wer": 0.245
     }
   },
@@ -72,6 +140,40 @@
       "audio_seconds": 28.13,
       "processing_seconds": 242.61,
       "wer": 0.192
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10% de quote-part. Cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 3.16,
+      "wer": 0.192
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10% de quote-part. Cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 3.9,
+      "wer": 0.192
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10% de quote-part. Cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "language": "fr",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 28.13,
+      "processing_seconds": 3.48,
+      "wer": 0.192
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10% de quote-part. Cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "language": "fr",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 28.13,
+      "processing_seconds": 2.02,
+      "wer": 0.192
     }
   },
   "04_french_frage04.wav": {
@@ -97,6 +199,40 @@
       "audio_seconds": 22.37,
       "processing_seconds": 147.17,
       "wer": 0.058
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "j'ai reçu une facture de médecin de 200 francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise il me reste dois-je payer ces 200 francs entièrement ou moi même ou l'assurance prend d'elle déjà une partie en charge",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 2.97,
+      "wer": 0.038
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement ou moi-même ou l'assurance prend d'elle déjà une partie en charge?",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 2.91,
+      "wer": 0.058
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "j'ai reçu une facture de médecin de 200 francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise il me reste dois-je payer ces 200 francs entièrement ou moi même ou l'assurance prend d'elle déjà une partie en charge",
+      "language": "fr",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 22.37,
+      "processing_seconds": 0.67,
+      "wer": 0.038
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement ou l'assurance prend d'elle déjà une partie en charge?",
+      "language": "fr",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 22.37,
+      "processing_seconds": 5.21,
+      "wer": 0.077
     }
   },
   "05_bern_frage05.wav": {
@@ -122,6 +258,40 @@
       "audio_seconds": 15.97,
       "processing_seconds": 212.1,
       "wer": 0.312
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich nochmals eine Rechnung von Arztpraxis bekommen. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen oder kommt da trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 3.13,
+      "wer": 0.188
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich nochmals eine Rechnung von Arztpraxis bekommen. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen? Oder kommt da trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 3.28,
+      "wer": 0.188
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich nochmals eine Rechnung von Arztpraxis bekommen. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen oder kommt da trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 15.97,
+      "processing_seconds": 2.99,
+      "wer": 0.188
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich nochmals eine Rechnung der Arztpraxis bekommen. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen oder kommt da trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 15.97,
+      "processing_seconds": 2.72,
+      "wer": 0.188
     }
   },
   "06_bern_frage06.wav": {
@@ -138,6 +308,40 @@
       "audio_part": "input_audio",
       "processing_seconds": 3.39,
       "wer": 0.808
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "Ich war im Dezember beim Arzt und die Rechnung bekam ich erst im Januar. Im Januar hatte ich dann noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise vom letzten Jahr zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 3.15,
+      "wer": 0.173
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "Ich war im Dezember beim Arzt und bekam die Rechnung erst im Januar. Im Januar hatte ich dann noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise vom letzten Jahr zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 2.48,
+      "wer": 0.212
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "Ich war im Dezember beim Arzt und die Rechnung bekam ich erst im Januar. Im Januar hatte ich dann noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise vom letzten Jahr zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 20.29,
+      "processing_seconds": 2.8,
+      "wer": 0.173
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "Ich war im Dezember beim Arzt und bekam die Rechnung erst im Januar. Im Januar hatte ich dann noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise vom letzten Jahr zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 20.29,
+      "processing_seconds": 2.61,
+      "wer": 0.212
     }
   },
   "07_wallis_frage07.wav": {
@@ -154,6 +358,40 @@
       "audio_part": "input_audio",
       "processing_seconds": 2.16,
       "wer": 0.538
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "Ich kann meine Franchise für nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefere nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 2.72,
+      "wer": 0.154
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "Ich kann meine Franchise nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefere nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 4.71,
+      "wer": 0.154
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "Ich kann meine Franchise für nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefere nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 18.09,
+      "processing_seconds": 2.97,
+      "wer": 0.154
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "Ich kann meine Franchise nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefere nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 18.09,
+      "processing_seconds": 3.55,
+      "wer": 0.154
     }
   },
   "08_wallis_frage08.wav": {
@@ -170,6 +408,40 @@
       "audio_part": "input_audio",
       "processing_seconds": 1.46,
       "wer": 0.278
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "Ich habe gerade eine Rechnung bekommen und wollte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 2.49,
+      "wer": 0.111
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "Ich habe gerade eine Rechnung bekommen und wollte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 2.09,
+      "wer": 0.111
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "Ich habe gerade eine Rechnung bekommen und wollte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 17.29,
+      "processing_seconds": 2.6,
+      "wer": 0.111
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 17.29,
+      "processing_seconds": 4.19,
+      "wer": 0.083
     }
   },
   "09_innerschweiz_frage09.wav": {
@@ -186,6 +458,40 @@
       "audio_part": "input_audio",
       "processing_seconds": 1.67,
       "wer": 0.707
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "Entschuldigung, könnten Sie mir das noch einmal einfacher erklären? Diese Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 3.15,
+      "wer": 0.171
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "Entschuldigung, ich könnte das noch einmal einfacher erklären. Die Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 2.62,
+      "wer": 0.268
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "Entschuldigung, könnten Sie mir das noch einmal einfacher erklären? Diese Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 17.01,
+      "processing_seconds": 2.75,
+      "wer": 0.171
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "Entschuldigung, könnten Sie mir das noch einmal einfacher erklären? Die Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 17.01,
+      "processing_seconds": 1.73,
+      "wer": 0.195
     }
   },
   "10_innerschweiz_frage10.wav": {
@@ -202,6 +508,40 @@
       "audio_part": "input_audio",
       "processing_seconds": 2.48,
       "wer": 0.829
+    },
+    "whisper large-v3 (HF hf-inference)": {
+      "text": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf vorlesen.",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "processing_seconds": 2.6,
+      "wer": 0.086
+    },
+    "whisper large-v3 (HF fal-ai)": {
+      "text": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf vorlesen.",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "processing_seconds": 2.68,
+      "wer": 0.086
+    },
+    "whisper large-v3 (HF hf-inference, language)": {
+      "text": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf vorlesen.",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "hf-inference",
+      "prompted": false,
+      "audio_seconds": 13.61,
+      "processing_seconds": 2.48,
+      "wer": 0.086
+    },
+    "whisper large-v3 (HF fal-ai, language + prompt)": {
+      "text": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf vorlesen.",
+      "language": "de",
+      "model": "openai/whisper-large-v3",
+      "provider": "fal-ai",
+      "prompted": true,
+      "audio_seconds": 13.61,
+      "processing_seconds": 1.93,
+      "wer": 0.086
     }
   }
 }

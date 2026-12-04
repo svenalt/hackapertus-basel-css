@@ -34,13 +34,22 @@ def load_model(name: str = DEFAULT_MODEL) -> WhisperModel:
     return WhisperModel(name, device=DEVICE, compute_type=COMPUTE_TYPE)
 
 
-def transcribe(audio: str | BinaryIO, model: str = DEFAULT_MODEL, language: str | None = None) -> dict:
-    """Transcribe an audio file (path or file object, any format PyAV can decode)."""
+def transcribe(
+    audio: str | BinaryIO,
+    model: str = DEFAULT_MODEL,
+    language: str | None = None,
+    prompt: str | None = None,
+) -> dict:
+    """Transcribe an audio file (path or file object, any format PyAV can decode).
+
+    language forces the spoken language instead of detecting it; prompt is
+    vocabulary Whisper should lean towards (stt_prompts.py).
+    """
     whisper = load_model(model)
     started = time.perf_counter()
     samples = decode_audio(audio, sampling_rate=16000)
 
-    segments, info = whisper.transcribe(samples, language=language, beam_size=5)
+    segments, info = whisper.transcribe(samples, language=language, beam_size=5, initial_prompt=prompt)
     if info.language not in ALLOWED_LANGUAGES:
         probs = dict(info.all_language_probs or [])
         best = max(ALLOWED_LANGUAGES, key=lambda lang: probs.get(lang, 0.0))
@@ -52,6 +61,7 @@ def transcribe(audio: str | BinaryIO, model: str = DEFAULT_MODEL, language: str 
         "language": info.language,
         "language_probability": round(info.language_probability, 3),
         "model": model,
+        "prompted": bool(prompt),
         "audio_seconds": round(info.duration, 2),
         "processing_seconds": round(elapsed, 2),
     }

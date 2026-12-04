@@ -1,0 +1,13 @@
+{
+  "run_datetime": "2026-12-04 17:05",
+  "label": "v2 backend, audio (Whisper large-v3 via HF)",
+  "bot": "src/eval/bots/backend_api.py",
+  "mode": "audio",
+  "suites": "official",
+  "runs": 1,
+  "run_dir": "20261204-170508_audio_official",
+  "commit": "cdbe5ec",
+  "max_tokens": "default",
+  "model": "",
+  "finished": "2026-12-04 17:08"
+}
