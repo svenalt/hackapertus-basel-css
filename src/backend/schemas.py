@@ -100,3 +100,4 @@ class AskResponse(BaseModel):
     document: DocumentText | None = Field(None, description="Only set when a document was sent: the text read from it")
     answer: Answer
     timings: dict[str, float] = Field(description="Seconds per processing step")
+    chat_id: str | None = Field(None, description="Only set when logged in: the chat the exchange was stored in")

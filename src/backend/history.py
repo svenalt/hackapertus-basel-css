@@ -1,0 +1,233 @@
+"""A logged-in user's chats, messages and documents: storing them and the endpoints to read them.
+
+POST /ask (app.py) calls start_chat, chat_turns and save_exchange; the routes below let
+the frontend list chats, reopen one, delete one and download documents. A user only
+ever sees their own: anything else answers 404, as if it did not exist.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException, Response
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlmodel import Session, col, select
+
+import db
+from auth import CurrentUser
+from db import SessionDep
+from models import Chat, Document, Message, User, now
+from schemas import Answer, DocumentText, Language, Turn
+
+TITLE_CHARS = 80
+
+router = APIRouter(tags=["history"])
+
+
+class ChatOut(BaseModel):
+    id: str
+    title: str
+    language: Language
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocumentOut(BaseModel):
+    id: int
+    filename: str
+    content_type: str
+    size_bytes: int
+    chat_id: str | None
+    chat_title: str | None
+    created_at: datetime
+
+
+class MessageOut(BaseModel):
+    id: int
+    role: str
+    text: str
+    input_type: str | None
+    answer: Answer | None
+    document: DocumentOut | None
+    created_at: datetime
+
+
+# --- Storing, for POST /ask ----------------------------------------------------
+
+
+def start_chat(session: Session, user: User, chat_id: str, question: str, language: str) -> Chat:
+    """The user's chat with this id, created when it is new; 404 when it is someone else's."""
+    chat = session.get(Chat, chat_id)
+    if chat is None:
+        chat = Chat(id=chat_id, user_id=user.id, title=question[:TITLE_CHARS], language=language)
+        session.add(chat)
+        session.commit()
+        session.refresh(chat)
+    elif chat.user_id != user.id:
+        raise HTTPException(404, "chat not found")
+    return chat
+
+
+def chat_turns(session: Session, chat: Chat, limit: int) -> list[Turn]:
+    """The latest turns of the chat, oldest first, as the answer step expects them."""
+    messages = session.exec(
+        select(Message).where(Message.chat_id == chat.id).order_by(col(Message.id).desc()).limit(limit)
+    ).all()
+    return [Turn(role=message.role, text=message.text[:2000]) for message in reversed(messages) if message.text]
+
+
+def save_exchange(
+    session: Session,
+    user: User,
+    chat: Chat,
+    *,
+    question: str,
+    input_type: str,
+    language: str,
+    answer: Answer,
+    document_bytes: bytes = b"",
+    document_name: str | None = None,
+    document_type: str | None = None,
+    read: DocumentText | None = None,
+) -> None:
+    """Stores the question (with its document, if any) and the answer."""
+    document = None
+    if document_bytes:
+        name = Path(document_name or "dokument").name or "dokument"
+        relative = Path(str(user.id)) / f"{uuid.uuid4().hex}{Path(name).suffix.lower()[:10]}"
+        path = db.documents_dir() / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(document_bytes)
+        document = Document(
+            user_id=user.id,
+            chat_id=chat.id,
+            filename=name,
+            content_type=document_type or "application/octet-stream",
+            size_bytes=len(document_bytes),
+            storage_path=relative.as_posix(),
+            extracted_text=read.text if read else None,
+        )
+        session.add(document)
+        session.flush()
+    session.add(
+        Message(
+            chat_id=chat.id,
+            user_id=user.id,
+            role="user",
+            text=question,
+            language=language,
+            input_type=input_type,
+            document_id=document.id if document else None,
+        )
+    )
+    session.add(
+        Message(
+            chat_id=chat.id,
+            user_id=user.id,
+            role="assistant",
+            text=answer.text,
+            language=answer.language,
+            answer_json=answer.model_dump_json(),
+        )
+    )
+    chat.updated_at = now()
+    session.add(chat)
+    session.commit()
+
+
+# --- Reading, for the frontend --------------------------------------------------
+
+
+def _own_chat(session: Session, user: User, chat_id: str) -> Chat:
+    chat = session.get(Chat, chat_id)
+    if chat is None or chat.user_id != user.id:
+        raise HTTPException(404, "chat not found")
+    return chat
+
+
+def _document_out(document: Document, chat: Chat | None) -> DocumentOut:
+    return DocumentOut(
+        id=document.id,
+        filename=document.filename,
+        content_type=document.content_type,
+        size_bytes=document.size_bytes,
+        chat_id=document.chat_id,
+        chat_title=chat.title if chat else None,
+        created_at=document.created_at,
+    )
+
+
+@router.get("/chats", response_model=list[ChatOut])
+def list_chats(user: CurrentUser, session: SessionDep) -> list[Chat]:
+    """The user's chats, the most recently used first."""
+    return session.exec(select(Chat).where(Chat.user_id == user.id).order_by(col(Chat.updated_at).desc())).all()
+
+
+@router.get("/chats/{chat_id}/messages", response_model=list[MessageOut])
+def list_messages(chat_id: str, user: CurrentUser, session: SessionDep) -> list[MessageOut]:
+    chat = _own_chat(session, user, chat_id)
+    rows = session.exec(
+        select(Message, Document)
+        .join(Document, col(Message.document_id) == col(Document.id), isouter=True)
+        .where(Message.chat_id == chat.id)
+        .order_by(col(Message.id))
+    ).all()
+    return [
+        MessageOut(
+            id=message.id,
+            role=message.role,
+            text=message.text,
+            input_type=message.input_type,
+            answer=Answer.model_validate_json(message.answer_json) if message.answer_json else None,
+            document=_document_out(document, chat) if document else None,
+            created_at=message.created_at,
+        )
+        for message, document in rows
+    ]
+
+
+@router.delete("/chats/{chat_id}", status_code=204)
+def delete_chat(chat_id: str, user: CurrentUser, session: SessionDep) -> Response:
+    """Deletes the chat and its messages; its documents stay, without a chat."""
+    chat = _own_chat(session, user, chat_id)
+    for message in session.exec(select(Message).where(Message.chat_id == chat.id)).all():
+        session.delete(message)
+    for document in session.exec(select(Document).where(Document.chat_id == chat.id)).all():
+        document.chat_id = None
+        session.add(document)
+    session.flush()
+    session.delete(chat)
+    session.commit()
+    return Response(status_code=204)
+
+
+@router.get("/documents", response_model=list[DocumentOut])
+def list_documents(user: CurrentUser, session: SessionDep) -> list[DocumentOut]:
+    """The user's documents, the newest first."""
+    rows = session.exec(
+        select(Document, Chat)
+        .join(Chat, col(Document.chat_id) == col(Chat.id), isouter=True)
+        .where(Document.user_id == user.id)
+        .order_by(col(Document.id).desc())
+    ).all()
+    return [_document_out(document, chat) for document, chat in rows]
+
+
+@router.get("/documents/{document_id}/file")
+def download_document(document_id: int, user: CurrentUser, session: SessionDep) -> FileResponse:
+    document = session.get(Document, document_id)
+    if document is None or document.user_id != user.id:
+        raise HTTPException(404, "document not found")
+    path = db.documents_dir() / document.storage_path
+    if not path.is_file():
+        raise HTTPException(404, "document file is missing")
+    # Always a download, never shown inline: the content type came from the uploader.
+    return FileResponse(
+        path,
+        media_type=document.content_type,
+        filename=document.filename,
+        headers={"X-Content-Type-Options": "nosniff"},
+    )

@@ -7,8 +7,10 @@ Run from src/backend:
     curl -F language=de -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
     curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rechnung.pdf http://localhost:8000/ask
 
-The API keeps no conversation: the frontend sends the earlier turns in the
-`history` field with every request. README.md describes the fields.
+Without a login the API keeps no conversation: the frontend sends the earlier turns
+in the `history` field with every request. With a login (Authorization: Bearer, see
+auth.py) the question, its document and the answer are stored in the user's chat
+(history.py), and the earlier turns come from there. README.md describes the fields.
 """
 
 from __future__ import annotations
@@ -16,6 +18,8 @@ from __future__ import annotations
 import os
 import secrets
 import time
+import uuid
+from contextlib import ExitStack
 from typing import Annotated
 
 import httpx
@@ -23,12 +27,17 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import TypeAdapter, ValidationError
+from sqlmodel import Session
 
 load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
 
+import auth  # noqa: E402
+import db  # noqa: E402
 import demo  # noqa: E402
 import documents  # noqa: E402
+import history as chat_history  # noqa: E402
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
+from models import Chat  # noqa: E402
 from schemas import AskResponse, Language, Transcript, Turn  # noqa: E402
 
 pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
@@ -44,9 +53,11 @@ app = FastAPI(title="CSS Voicebot API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.environ.get("CORS_ORIGINS", "*").split(",")],
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
+app.include_router(auth.router)
+app.include_router(chat_history.router)
 
 
 def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
@@ -72,10 +83,41 @@ async def ask(
     ] = None,
     session_id: Annotated[str | None, Form(max_length=100)] = None,
     history: Annotated[str | None, Form(max_length=MAX_HISTORY_CHARS)] = None,
+    chat_id: Annotated[str | None, Form(max_length=100)] = None,
+    token: Annotated[str | None, Depends(auth.oauth2_scheme)] = None,
+) -> AskResponse:
+    with ExitStack() as stack:
+        session = stack.enter_context(Session(db.engine())) if token else None
+        return await _ask(language, text, audio, document, session_id, history, chat_id, token, session)
+
+
+async def _ask(
+    language: Language,
+    text: str | None,
+    audio: UploadFile | None,
+    document: UploadFile | None,
+    session_id: str | None,
+    history: str | None,
+    chat_id: str | None,
+    token: str | None,
+    session: Session | None,
 ) -> AskResponse:
     started = time.perf_counter()
+    # Logged in: the chat is stored, and its earlier turns replace the history field.
+    user = auth.user_from_token(session, token) if session and token else None
+    chat = None
+    if user:
+        chat_id = chat_id or str(uuid.uuid4())
+        chat = session.get(Chat, chat_id)
+        if chat is not None and chat.user_id != user.id:
+            raise HTTPException(404, "chat not found")
     try:
-        turns = HISTORY.validate_json(history)[-MAX_HISTORY_TURNS:] if history else []
+        if chat is not None:
+            turns = chat_history.chat_turns(session, chat, MAX_HISTORY_TURNS)
+        elif user:
+            turns = []
+        else:
+            turns = HISTORY.validate_json(history)[-MAX_HISTORY_TURNS:] if history else []
     except ValidationError as error:
         problems = "; ".join(
             f"{'.'.join(str(part) for part in problem['loc']) or 'history'}: {problem['msg']}"
@@ -132,6 +174,10 @@ async def ask(
         if not question:
             raise HTTPException(422, "no speech recognised in the audio")
 
+    if user:
+        chat = chat_history.start_chat(session, user, chat_id, question, language)
+        session_id = chat.id
+
     step = time.perf_counter()
     try:
         if dummy:
@@ -141,6 +187,20 @@ async def ask(
     except pipeline.LLMError as error:
         raise HTTPException(502, f"language model failed: {error}") from error
     timings["answer_seconds"] = round(time.perf_counter() - step, 3)
+    if user:
+        chat_history.save_exchange(
+            session,
+            user,
+            chat,
+            question=question,
+            input_type="audio" if transcript else "text",
+            language=language,
+            answer=result,
+            document_bytes=document_bytes,
+            document_name=document.filename if document else None,
+            document_type=document.content_type if document else None,
+            read=read,
+        )
     timings["total_seconds"] = round(time.perf_counter() - started, 3)
 
     return AskResponse(
@@ -149,4 +209,5 @@ async def ask(
         document=read,
         answer=result,
         timings=timings,
+        chat_id=chat.id if chat else None,
     )
