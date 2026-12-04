@@ -32,6 +32,13 @@ DEFAULT_LOCAL_MODEL = str(MODELS_DIR / "apertus-v1.5-8b-text-8bit")
 # Remote default: the hackathon's CSCS / Keera gateway (Swiss-hosted, OpenAI-compatible).
 DEFAULT_API_BASE = "https://gateway.keera.ch/api/v1"
 DEFAULT_REMOTE_MODEL = "apertus-v1-5-70b"
+# Maximum tokens per model turn (LLM_MAX_TOKENS). Hidden reasoning counts too: with
+# 500, Apertus 8B often used them all before answering (empty or cut answers, 4 Dec 2026).
+DEFAULT_MAX_TOKENS = 1500
+
+
+def max_tokens() -> int:
+    return int(os.environ.get("LLM_MAX_TOKENS", DEFAULT_MAX_TOKENS))
 
 
 @dataclass
@@ -47,6 +54,8 @@ class ModelTurn:
     tool_calls: list[ToolCall] = field(default_factory=list)
     tokens_in: int = 0
     tokens_out: int = 0
+    raw: str = ""            # everything the model wrote, including hidden reasoning
+    truncated: bool = False  # stopped by the token limit, not by the model
 
 
 class BadToolCall(Exception):
@@ -111,16 +120,23 @@ class LocalBackend:
         )
         prompt_ids: list[int] = self.tokenizer.encode(text, add_special_tokens=False)
 
+        limit = max_tokens()
         new_ids: list[int] = []
-        for response in stream_generate(self.model, self.tokenizer, prompt_ids, max_tokens=500):
+        finish_reason = None
+        for response in stream_generate(self.model, self.tokenizer, prompt_ids, max_tokens=limit):
             new_ids.append(response.token)
+            finish_reason = getattr(response, "finish_reason", None)
             if response.token == self.tools_suffix_id:
+                finish_reason = "tool_call"
                 break  # the model asked for a tool: the harness takes over
             # (stream_generate stops by itself on <|assistant_end|>)
 
-        turn = parse_turn(self.tokenizer.decode(new_ids), first_call_number=self.call_count + 1)
+        raw = self.tokenizer.decode(new_ids)
+        turn = parse_turn(raw, first_call_number=self.call_count + 1)
         self.call_count += len(turn.tool_calls)
         turn.tokens_in, turn.tokens_out = len(prompt_ids), len(new_ids)
+        turn.raw = raw
+        turn.truncated = finish_reason == "length" or (finish_reason is None and len(new_ids) >= limit)
         return turn
 
 
@@ -206,7 +222,7 @@ class RemoteBackend:
             "model": self.model,
             "messages": self.fix_empty_arguments(messages),
             "tools": [{"type": "function", "function": d} for d in tool_descriptions],
-            "max_tokens": 1000,
+            "max_tokens": max_tokens(),
             # No randomness, like the local backend (greedy): the same question
             # gives (almost always) the same answer, so eval runs can be compared.
             "temperature": 0,
@@ -229,8 +245,10 @@ class RemoteBackend:
         except urllib.error.URLError as e:
             raise RuntimeError(f"Cannot reach {self.url}: {e.reason}") from e
 
-        message = data["choices"][0]["message"]
-        text = strip_thinking(message.get("content") or "").strip()
+        choice = data["choices"][0]
+        message = choice["message"]
+        raw = message.get("content") or ""
+        text = strip_thinking(raw).strip()
         calls = []
         for i, tc in enumerate(message.get("tool_calls") or []):
             function = tc["function"]
@@ -242,7 +260,8 @@ class RemoteBackend:
             calls.append(ToolCall(tc.get("id") or f"call_{i}", function["name"], arguments))
 
         usage = data.get("usage") or {}
-        return ModelTurn(text, calls, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+        return ModelTurn(text, calls, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0),
+                         raw=raw, truncated=choice.get("finish_reason") == "length")
 
 
 def make_backend(kind: str | None = None, model: str | None = None) -> Backend:

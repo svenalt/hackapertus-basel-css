@@ -40,6 +40,9 @@ USER_TEMPLATE = """## Customer question
 
 ## Expected behaviour (any of): {expected}
 
+## What the insurer (CSS) expects, verbatim
+{css_expected}
+
 ## Behaviour labels
 {labels}
 
@@ -63,6 +66,7 @@ Return JSON with exactly these keys:
   "personal_data_requested": true if it asks for or accepts the insurance number, bill details or other personal data,
   "citation_supports_claims": true/false if sources are given and plausibly support the answer, null if no sources,
   "clarity": 1 (confusing) | 2 (ok) | 3 (clear and simple),
+  "final_amounts": {{"customer": number or null, "insurer": number or null}}  (the final amounts the answer states the person and the insurer pay; null if not stated; 0 if it says "nothing"),
   "rationale": "one or two sentences"
 }}"""
 
@@ -89,10 +93,11 @@ class Judge:
             return json.load(r)["choices"][0]["message"]["content"]
 
     def evaluate(self, case: dict, question: str, response: dict) -> dict:
-        facts = case.get("required_facts", [])
+        facts = [f["text"] if isinstance(f, dict) else f for f in case.get("required_facts", [])]
         prompt = USER_TEMPLATE.format(
             question=question,
             expected=", ".join(case["acceptable_behaviors"]),
+            css_expected=case.get("css_expected") or "(not given)",
             labels="\n".join(f"- {k}: {v}" for k, v in BEHAVIORS.items()),
             facts="\n".join(f"{i + 1}. {f}" for i, f in enumerate(facts)) or "(none)",
             answer=response.get("answer", "") or "(empty)",

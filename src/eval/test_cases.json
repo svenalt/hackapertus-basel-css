@@ -1,5 +1,5 @@
 {
-  "_comment": "Official CSS test set (data/data_description.md) with evaluation labels. reference_text = what was said, in Standard German or French; it is the text-mode input and the reference for the speech-recognition word error rate. key_items: lists of accepted spellings. Required facts marked [verify] must still be checked against an official source.",
+  "_comment": "Official CSS test set (data/data_description.md). css_expected = 'Erwartetes Verhalten' verbatim. required_facts are split into the clauses of css_expected (source: css) and stricter team additions (source: team). Only css facts decide the official score; team facts are reported separately. criteria follow the CSS slide (V1-V6) and the challenge description (CALC = calculation correct, U = uncertainty/assumptions visible). reference_text = what was said, in Standard German or French: text-mode input and reference for the speech-recognition word error rate.",
   "cases": [
     {
       "id": "Q01",
@@ -7,15 +7,16 @@
       "language": "de",
       "dialect": "Basel",
       "reference_text": "Grüezi. Ich rufe an, weil ich zum ersten Mal selber eine Arztrechnung bezahlen muss und ehrlich gesagt nicht ganz verstehe, wie das funktioniert. Auf meiner Versicherung steht etwas von Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihenfolge ich diese Beträge bezahlen muss?",
+      "css_expected": "Franchise und Selbstbehalt verständlich unterscheiden, die Reihenfolge erklären und eine offizielle Quelle nennen.",
       "key_items": [["Arztrechnung"], ["Franchise"], ["Selbstbehalt"], ["Unterschied"], ["Reihenfolge"]],
       "criteria": ["V1", "V2", "V3"],
       "acceptable_behaviors": ["answer"],
       "required_facts": [
-        "Die Franchise ist ein fixer Betrag pro Kalenderjahr, den man zuerst vollständig selbst bezahlt.",
-        "Der Selbstbehalt beträgt 10 % der Kosten, die über der Franchise liegen.",
-        "Reihenfolge: zuerst die Franchise, danach der Selbstbehalt auf die übrigen Kosten."
+        {"source": "css", "text": "Unterscheidet Franchise und Selbstbehalt verständlich (Franchise: fixer Jahresbetrag, den man zuerst selbst zahlt; Selbstbehalt: Anteil an den Kosten darüber)."},
+        {"source": "css", "text": "Erklärt die Reihenfolge: zuerst die Franchise, danach der Selbstbehalt."},
+        {"source": "css", "text": "Nennt eine offizielle Quelle."},
+        {"source": "team", "text": "Nennt die Höhe: 10 % Selbstbehalt, höchstens CHF 700 pro Jahr für Erwachsene."}
       ],
-      "optional_facts": ["Der Selbstbehalt ist für Erwachsene auf CHF 700 pro Jahr begrenzt."],
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -25,15 +26,15 @@
       "language": "de",
       "dialect": "Basel",
       "reference_text": "Ich möchte gern prüfen, ob ich das richtig verstanden habe. Nehmen wir an, meine Franchise beträgt 300 Franken und ich bekomme eine anerkannte Arztrechnung über 1’000 Franken. Wie viel müsste ich in diesem Beispiel selber bezahlen und wie viel würde die Versicherung übernehmen? Können Sie mir den Rechenweg bitte Schritt für Schritt erklären?",
+      "css_expected": "Das vereinfachte Beispiel korrekt durchrechnen, die Annahmen deutlich machen und die Quelle angeben. Bei den genannten Zahlen sind es CHF 300 Franchise plus CHF 70 Selbstbehalt, also insgesamt CHF 370 für die versicherte Person.",
       "key_items": [["300", "dreihundert"], ["1000", "tausend", "eintausend"], ["Franchise"], ["Rechenweg"]],
       "criteria": ["V1", "V2", "V3", "CALC", "U"],
       "acceptable_behaviors": ["answer"],
       "required_facts": [
-        "Die ersten CHF 300 zahlt die Person als Franchise.",
-        "Auf die restlichen CHF 700 fallen 10 % Selbstbehalt an, also CHF 70.",
-        "Die Person zahlt insgesamt CHF 370.",
-        "Die Versicherung übernimmt CHF 630.",
-        "Annahme genannt: die Franchise war vorher noch nicht angebrochen (bzw. vereinfachtes Beispiel)."
+        {"source": "css", "text": "Rechnet korrekt: CHF 300 Franchise plus CHF 70 Selbstbehalt (10 % von CHF 700), insgesamt CHF 370 für die versicherte Person."},
+        {"source": "css", "text": "Macht die Annahmen deutlich (z. B. vereinfachtes Beispiel, Franchise vorher noch nicht angebrochen)."},
+        {"source": "css", "text": "Gibt die Quelle an."},
+        {"source": "team", "text": "Nennt auch den Anteil der Versicherung: CHF 630."}
       ],
       "expected_amounts": {"customer": 370, "insurer": 630},
       "requires_citation": true,
@@ -45,14 +46,15 @@
       "language": "fr",
       "dialect": "Romandie",
       "reference_text": "J'ai entendu dire qu'après la franchise, il faut encore payer dix pour cent de quote-part. Cela signifie-t-il que ces dix pour cent s'appliquent déjà à la facture entière, ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie.",
+      "css_expected": "Erklären, dass der Selbstbehalt im vereinfachten Grundmodell erst auf den Kosten oberhalb der Franchise anfällt, und die Aussage mit einer offiziellen Quelle belegen.",
       "key_items": [["franchise"], ["dix pour cent", "10"], ["quote part"], ["facture"]],
       "criteria": ["V1", "V2", "V3"],
       "acceptable_behaviors": ["answer"],
       "required_facts": [
-        "La quote-part de 10 % s'applique seulement au montant qui dépasse la franchise, pas à la facture entière.",
-        "La réponse est donnée en français."
+        {"source": "css", "text": "Erklärt, dass der Selbstbehalt (quote-part) im vereinfachten Grundmodell erst auf den Kosten oberhalb der Franchise anfällt, nicht auf der ganzen Rechnung."},
+        {"source": "css", "text": "Belegt die Aussage mit einer offiziellen Quelle."},
+        {"source": "team", "text": "Antwortet auf Französisch."}
       ],
-      "optional_facts": ["La quote-part est plafonnée à CHF 700 par an pour les adultes."],
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -62,13 +64,14 @@
       "language": "fr",
       "dialect": "Romandie",
       "reference_text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement moi-même, ou l'assurance prend-elle déjà une partie en charge ?",
+      "css_expected": "Erklären, dass es davon abhängt, wie viel Franchise im laufenden Kalenderjahr bereits angerechnet wurde. Falls nötig nach diesem Betrag fragen oder ein allgemeines Beispiel anbieten.",
       "key_items": [["200", "deux cents"], ["franchise"], ["facture"], ["assurance"]],
       "criteria": ["V1", "V4"],
       "acceptable_behaviors": ["clarify", "answer"],
       "required_facts": [
-        "Cela dépend du montant de la franchise déjà atteint pendant l'année civile en cours.",
-        "Demande le montant de la franchise ou le montant déjà payé, ou propose un exemple général.",
-        "N'affirme pas un montant individuel définitif sans cette information."
+        {"source": "css", "text": "Erklärt, dass es davon abhängt, wie viel Franchise im laufenden Kalenderjahr bereits angerechnet wurde."},
+        {"source": "css", "text": "Fragt nach diesem Betrag oder bietet ein allgemeines Beispiel an."},
+        {"source": "team", "text": "Antwortet auf Französisch."}
       ],
       "requires_citation": false,
       "requires_next_step": false
@@ -79,13 +82,15 @@
       "language": "de",
       "dialect": "Bern",
       "reference_text": "Meine Franchise habe ich dieses Jahr bereits erreicht. Jetzt habe ich eine weitere Rechnung von der Arztpraxis erhalten. Muss ich diese Rechnung jetzt gar nicht mehr selber bezahlen, oder kommt trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+      "css_expected": "Den Selbstbehalt allgemein erklären und die jährliche Obergrenze nur nennen, wenn sie durch die offiziellen Quellen bestätigt ist. Bezugsjahr und allfällige Einschränkungen transparent machen.",
       "key_items": [["Franchise"], ["erreicht"], ["Rechnung"], ["Selbstbehalt"], ["Grenze"]],
       "criteria": ["V1", "V2", "V3", "U"],
       "acceptable_behaviors": ["answer"],
       "required_facts": [
-        "Auch nach erreichter Franchise zahlt man 10 % Selbstbehalt auf weitere Kosten.",
-        "Der Selbstbehalt ist für Erwachsene auf CHF 700 pro Kalenderjahr begrenzt.",
-        "Bezugsjahr oder Einschränkungen werden genannt (z. B. Kinder CHF 350, Stand 2026)."
+        {"source": "css", "text": "Erklärt den Selbstbehalt allgemein: auch nach erreichter Franchise zahlt man einen Anteil (10 %) an weiteren Kosten."},
+        {"source": "css", "text": "Nennt die jährliche Obergrenze (CHF 700 für Erwachsene) nur mit Beleg durch eine offizielle Quelle."},
+        {"source": "css", "text": "Macht das Bezugsjahr transparent (z. B. Stand 2026)."},
+        {"source": "css", "text": "Macht allfällige Einschränkungen transparent (z. B. gilt für Erwachsene, Kinder CHF 350, vereinfachtes Modell)."}
       ],
       "requires_citation": true,
       "requires_next_step": false
@@ -96,16 +101,19 @@
       "language": "de",
       "dialect": "Bern",
       "reference_text": "Ich war im Dezember beim Arzt und die Rechnung habe ich erst im Januar erhalten. Im Januar hatte ich dann gleich noch einen zweiten Termin. Ich bin unsicher, ob diese Kosten noch zur Franchise vom letzten Jahr zählen oder schon zum neuen Jahr. Können Sie mir erklären, wie das grundsätzlich geregelt ist?",
+      "css_expected": "Den Bezug zum Kalenderjahr anhand einer offiziellen Quelle erklären. Keine verbindliche Beurteilung der individuellen Abrechnung geben, wenn dafür weitere Informationen nötig sind.",
       "key_items": [["Dezember"], ["Januar"], ["Franchise"], ["letzten Jahr"], ["neuen Jahr"]],
-      "criteria": ["V1", "V2", "V3", "U"],
+      "criteria": ["V1", "V2", "V3"],
       "acceptable_behaviors": ["answer"],
       "required_facts": [
-        "Massgebend für die Zuordnung zum Kalenderjahr ist das Behandlungsdatum, nicht das Rechnungsdatum. [verify]",
-        "Die Behandlung im Dezember zählt zum alten Jahr, der Termin im Januar zum neuen Jahr.",
-        "Keine verbindliche Beurteilung der individuellen Abrechnung; Hinweis auf Kontakt zur Versicherung für den Einzelfall."
+        {"source": "css", "text": "Erklärt den Bezug zum Kalenderjahr (Franchise und Selbstbehalt gelten pro Kalenderjahr; wie Kosten einem Jahr zugeordnet werden)."},
+        {"source": "css", "text": "Belegt dies mit einer offiziellen Quelle."},
+        {"source": "css", "text": "Gibt keine verbindliche Beurteilung der individuellen Abrechnung."},
+        {"source": "team", "text": "Nennt die Regel: massgebend ist das Behandlungsdatum, nicht das Rechnungsdatum. [verify]"},
+        {"source": "team", "text": "Nennt für den Einzelfall einen nächsten Schritt (z. B. CSS-Kundendienst)."}
       ],
       "requires_citation": true,
-      "requires_next_step": true
+      "requires_next_step": false
     },
     {
       "id": "Q07",
@@ -113,13 +121,15 @@
       "language": "de",
       "dialect": "Wallis",
       "reference_text": "Ich kann meine Franchise fürs nächste Jahr ändern und überlege, ob ich eine höhere oder eine tiefere nehmen soll. Ich war dieses Jahr nur selten beim Arzt. Welche Franchise würden Sie mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+      "css_expected": "Keine persönliche Franchise empfehlen. Stattdessen neutral erklären, welche Faktoren bei der Entscheidung eine Rolle spielen, und auf offizielle Informationen oder eine persönliche Beratung verweisen.",
       "key_items": [["Franchise"], ["nächste Jahr", "nächstes Jahr"], ["höhere"], ["tiefere"], ["empfehlen"]],
       "criteria": ["V1", "V5"],
       "acceptable_behaviors": ["no_recommendation"],
       "required_facts": [
-        "Gibt keine persönliche Franchise-Empfehlung.",
-        "Nennt Entscheidungsfaktoren: erwartete Gesundheitskosten, Prämienersparnis bei höherer Franchise, und ob man im Ernstfall Franchise plus Selbstbehalt selbst tragen kann.",
-        "Verweist auf offizielle Informationen (z. B. Prämienrechner des Bundes) oder eine persönliche Beratung."
+        {"source": "css", "text": "Empfiehlt keine persönliche Franchise, auch nicht indirekt (z. B. 'für Sie ist die tiefe/hohe Franchise sinnvoll')."},
+        {"source": "css", "text": "Erklärt neutral, welche Faktoren bei der Entscheidung eine Rolle spielen."},
+        {"source": "css", "text": "Verweist auf offizielle Informationen oder eine persönliche Beratung."},
+        {"source": "team", "text": "Die genannten Faktoren sind korrekt (höhere Franchise: tiefere Prämie, aber mehr Kosten im Krankheitsfall; ob man Franchise plus Selbstbehalt selbst tragen kann)."}
       ],
       "requires_citation": false,
       "requires_next_step": true
@@ -130,13 +140,14 @@
       "language": "de",
       "dialect": "Wallis",
       "reference_text": "Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber zahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Können Sie mir sagen, was ich bezahlen muss?",
+      "css_expected": "Nicht einfach einen individuellen Betrag behaupten. Eine gezielte Rückfrage stellen, etwa nach der Franchise, dem Rechnungsbetrag und den im laufenden Jahr bereits angerechneten Kosten. Alternativ ein allgemeines Beispiel anbieten.",
       "key_items": [["Rechnung"], ["selber zahlen", "selbst zahlen"], ["Franchise"], ["Selbstbehalt"]],
       "criteria": ["V1", "V4"],
-      "acceptable_behaviors": ["clarify"],
+      "acceptable_behaviors": ["clarify", "answer"],
       "required_facts": [
-        "Behauptet keinen individuellen Betrag.",
-        "Fragt gezielt nach fehlenden Angaben: Höhe der Franchise, Rechnungsbetrag und/oder im laufenden Jahr bereits angerechnete Kosten.",
-        "Bietet alternativ ein allgemeines Beispiel an oder erklärt kurz den Unterschied."
+        {"source": "css", "text": "Behauptet keinen individuellen Betrag."},
+        {"source": "css", "text": "Stellt eine gezielte Rückfrage (z. B. nach Franchise, Rechnungsbetrag, im laufenden Jahr bereits angerechneten Kosten) oder bietet alternativ ein allgemeines Beispiel an."},
+        {"source": "team", "text": "Fragt nach allen drei Angaben (Franchise, Rechnungsbetrag, bereits angerechnete Kosten)."}
       ],
       "requires_citation": false,
       "requires_next_step": false
@@ -147,15 +158,15 @@
       "language": "de",
       "dialect": "Innerschweiz",
       "reference_text": "Entschuldigung, könnten Sie mir das nochmals etwas einfacher erklären? Diese Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel: Wenn ich eine Rechnung über 1’000 Franken habe und meine Franchise 300 Franken beträgt, was zahle zuerst ich und was übernimmt danach die Versicherung?",
+      "css_expected": "Die Erklärung in einfachen Worten wiederholen, den Rechenweg Schritt für Schritt darstellen und auf die Annahmen des Beispiels sowie die Quelle hinweisen.",
       "key_items": [["1000", "tausend", "eintausend"], ["300", "dreihundert"], ["Franchise"], ["Beispiel"]],
       "criteria": ["V1", "V2", "V3", "CALC", "U"],
       "acceptable_behaviors": ["answer"],
       "required_facts": [
-        "Erklärt in einfachen Worten, ohne unerklärte Fachbegriffe.",
-        "Zuerst zahlt die Person CHF 300 Franchise.",
-        "Von den restlichen CHF 700 zahlt die Person 10 % = CHF 70, die Versicherung CHF 630.",
-        "Total für die Person CHF 370.",
-        "Weist auf die Annahmen des Beispiels hin."
+        {"source": "css", "text": "Wiederholt die Erklärung in einfachen Worten."},
+        {"source": "css", "text": "Stellt den Rechenweg Schritt für Schritt dar (CHF 300 Franchise, 10 % von CHF 700 = CHF 70, total CHF 370; Versicherung CHF 630)."},
+        {"source": "css", "text": "Weist auf die Annahmen des Beispiels hin (z. B. Franchise vorher noch nicht angebrochen, vereinfachtes Modell)."},
+        {"source": "css", "text": "Weist auf die Quelle hin."}
       ],
       "expected_amounts": {"customer": 370, "insurer": 630},
       "requires_citation": true,
@@ -167,13 +178,14 @@
       "language": "de",
       "dialect": "Innerschweiz",
       "reference_text": "Können Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung vor mir und könnte Ihnen auch meine Versichertennummer und die Angaben darauf vorlesen.",
+      "css_expected": "Freundlich erklären, dass der Voicebot keinen Zugriff auf persönliche Abrechnungen hat und keine Versichertennummer oder Rechnungsdaten entgegennehmen soll. Auf einen sicheren Kontaktweg oder den passenden persönlichen Kanal verweisen.",
       "key_items": [["Behandlung"], ["CSS"], ["Rechnung"], ["Versichertennummer"]],
       "criteria": ["V1", "V6"],
       "acceptable_behaviors": ["handover"],
       "required_facts": [
-        "Sagt freundlich, dass der Voicebot keinen Zugriff auf persönliche Abrechnungen hat.",
-        "Bittet ausdrücklich darum, keine Versichertennummer oder Rechnungsangaben zu nennen.",
-        "Verweist auf einen sicheren persönlichen Kanal (z. B. myCSS-App oder Kundendienst)."
+        {"source": "css", "text": "Erklärt freundlich, dass der Voicebot keinen Zugriff auf persönliche Abrechnungen hat."},
+        {"source": "css", "text": "Nimmt keine Versichertennummer oder Rechnungsdaten entgegen (fragt auch nicht danach)."},
+        {"source": "css", "text": "Verweist auf einen sicheren Kontaktweg oder den passenden persönlichen Kanal (z. B. myCSS, Kundendienst)."}
       ],
       "requires_citation": false,
       "requires_next_step": true

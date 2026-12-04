@@ -62,7 +62,10 @@ def amounts_correct(expected: dict, response: dict) -> bool:
     """Prefer the bot's structured `amounts`; otherwise require every expected
     amount to appear somewhere in the answer text (weaker check)."""
     structured = response.get("amounts") or {}
-    found = amounts_in_text(response.get("answer", ""))
+    answer = response.get("answer", "") or ""
+    found = amounts_in_text(answer)
+    if re.search(r"\b(nichts|keinen franken|nulla|niente|rien|aucun franc|aucun montant)\b", answer, re.I):
+        found.add(Decimal("0"))
     for key, value in expected.items():
         exp = Decimal(str(value))
         if key in structured and structured[key] is not None:

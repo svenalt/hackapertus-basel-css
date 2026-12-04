@@ -72,8 +72,14 @@ def respond(text=None, audio_path=None):
     agent.reset()  # one fresh conversation per test question
     t0 = time.perf_counter()
     answer = agent.ask(text)
+    turns = agent.turns
     return {
         "transcript": text,
         "answer": answer,
         "timings_ms": {"llm": round((time.perf_counter() - t0) * 1000)},
+        "truncated": any(t.truncated for t in turns),
+        "meta": {
+            "tokens_out": sum(t.tokens_out for t in turns),
+            "raw": "\n---\n".join(t.raw for t in turns),  # including hidden reasoning
+        },
     }

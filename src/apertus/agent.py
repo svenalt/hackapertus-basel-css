@@ -19,7 +19,7 @@ same loop can run any set of tools.
 import json
 from typing import Any, Callable
 
-from backends import Backend, BadToolCall, Message
+from backends import Backend, BadToolCall, Message, ModelTurn
 
 # A tool is a typed Python function with a docstring (see the tools package).
 Tool = Callable[..., Any]
@@ -66,6 +66,7 @@ class Agent:
         self.max_steps = max_steps  # safety: stop if the model never gives a final answer
         self.verbose = verbose      # print each step (tool calls, token counts)
         self.messages: list[Message] = []
+        self.turns: list[ModelTurn] = []  # the model turns of the last ask(), for evaluation
         self.reset()
 
     def reset(self) -> None:
@@ -88,6 +89,7 @@ class Agent:
     def ask(self, question: str) -> str:
         """One user turn: the inner loop. Returns the final answer."""
         self.messages.append({"role": "user", "content": question})
+        self.turns = []
         # The tool calls already done in this turn, to detect repetitions.
         done_calls: set[str] = set()
         corrected_fake_result = False
@@ -106,7 +108,9 @@ class Agent:
                                       f"Your tool call was not valid JSON: {bad.call_text}. "
                                       "Please call the tool again with valid JSON."})
                 continue
-            self.log(f"  [{turn.tokens_in} tokens in -> {turn.tokens_out} tokens out]")
+            self.turns.append(turn)
+            self.log(f"  [{turn.tokens_in} tokens in -> {turn.tokens_out} tokens out]"
+                     + ("  CUT BY TOKEN LIMIT" if turn.truncated else ""))
 
             if not turn.tool_calls and looks_like_fake_result(turn.text):
                 # The model wrote a tool result instead of calling the tool: the
