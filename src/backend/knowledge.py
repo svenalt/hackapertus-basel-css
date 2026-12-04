@@ -89,6 +89,11 @@ def render() -> str:
     )
 
 
+def topics() -> str:
+    """The titles of the entries, one per line: what the knowledge base covers, for the scope step."""
+    return "\n".join(f"- {entry.title}" for entry in entries().values())
+
+
 def corpus() -> str:
     """Everything the entries say, without labels: the numbers an answer may name."""
     return "\n".join(f"{entry.title} {entry.source} {entry.text}" for entry in entries().values())
