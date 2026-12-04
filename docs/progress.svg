@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Voicebot evaluation progress</title>
-<desc id="d">Share of test cases passed per bot version. v1 baseline (8B local, prompt only): Official: CSS test set + sample bill 50%, Extended: team test set 36%; v1 70B (gateway, prompt only): Official: CSS test set + sample bill 50%, Extended: team test set 32%; v2 backend harness (70B, KB + calculator): Official: CSS test set + sample bill 92%, Extended: team test set 60%; v2 pipeline with 8B (CSCS): Official: CSS test set + sample bill 67%, Extended: team test set 44%; v2.0 baseline (70B + 8B numbers, CSCS, 3 runs): Official: CSS test set + sample bill 92%, Extended: team test set 61%; v2.1 Calc text (Sven fix/wrong-explanation-around-correct-amounts): Official: CSS test set + sample bill 92%, Extended: team test set 75%; v2.2 Bill totals (Sven fix/read-statement-totals-in-code b61c678, includes v2.1): Official: CSS test set + sample bill 92%, Extended: team test set 79%; v2.3 Scope step (Sven fix/hand-over-out-of-scope-questions 10cd85c): Official: CSS test set + sample bill 92%, Extended: team test set 86%; v2.4 Bug fixes (fix/single-total-and-null-answer): Official: CSS test set + sample bill 92%, Extended: team test set 82%; v2.4.1 Cited sources (main 9ade367), blind review: Official: CSS test set + sample bill 75%, Extended: team test set 46%</desc>
+<desc id="d">Share of test cases passed per bot version. v1 baseline (8B local, prompt only): Official: CSS test set + sample bill 50%, Extended: team test set 36%; v1 70B (gateway, prompt only): Official: CSS test set + sample bill 50%, Extended: team test set 32%; v2 backend harness (70B, KB + calculator): Official: CSS test set + sample bill 92%, Extended: team test set 60%; v2 pipeline with 8B (CSCS): Official: CSS test set + sample bill 67%, Extended: team test set 44%; v2.0 baseline (70B + 8B numbers, CSCS, 3 runs): Official: CSS test set + sample bill 92%, Extended: team test set 61%; v2.1 Calc text (Sven fix/wrong-explanation-around-correct-amounts): Official: CSS test set + sample bill 92%, Extended: team test set 75%; v2.2 Bill totals (Sven fix/read-statement-totals-in-code b61c678, includes v2.1): Official: CSS test set + sample bill 92%, Extended: team test set 79%; v2.3 Scope step (Sven fix/hand-over-out-of-scope-questions 10cd85c): Official: CSS test set + sample bill 92%, Extended: team test set 86%; v2.4 Bug fixes (fix/single-total-and-null-answer): Official: CSS test set + sample bill 92%, Extended: team test set 82%; v2.4.1 Cited sources (main 9ade367), blind review: Official: CSS test set + sample bill 75%, Extended: team test set 46%; main 3e191b7 (baseline for the PR #19 split), blind review: Official: CSS test set + sample bill 75%, Extended: team test set 61%; PR #19 part A: typed reply, on main 3e191b7, blind review: Official: CSS test set + sample bill 92%, Extended: team test set 68%</desc>
 <rect width="960" height="540" fill="#ffffff"/>
 <text x="72" y="40" font-size="22" font-weight="600" fill="#191919">Voicebot evaluation progress</text>
-<text x="72" y="64" font-size="14" fill="#666666">Share of test cases passing all checks, per version (text mode; judge: Claude subagents, blind (no version, no context))</text>
+<text x="72" y="64" font-size="14" fill="#666666">Share of test cases passing all checks, per version (text mode; judge: Claude subagents, blind, with knowledge base)</text>
 <circle cx="78" cy="88" r="5" fill="#257de0"/><text x="90" y="93" font-size="13" fill="#191919">Official: CSS test set + sample bill</text>
 <circle cx="383.2" cy="88" r="5" fill="#f47230"/><text x="395.2" y="93" font-size="13" fill="#191919">Extended: team test set</text>
 <line x1="72" x2="760" y1="444.0" y2="444.0" stroke="#e5e5e5" stroke-width="1"/><text x="62" y="448.0" font-size="12" fill="#666666" text-anchor="end">0%</text>
@@ -11,58 +11,67 @@
 <line x1="72" x2="760" y1="278.0" y2="278.0" stroke="#e5e5e5" stroke-width="1"/><text x="62" y="282.0" font-size="12" fill="#666666" text-anchor="end">50%</text>
 <line x1="72" x2="760" y1="195.0" y2="195.0" stroke="#e5e5e5" stroke-width="1"/><text x="62" y="199.0" font-size="12" fill="#666666" text-anchor="end">75%</text>
 <line x1="72" x2="760" y1="112.0" y2="112.0" stroke="#e5e5e5" stroke-width="1"/><text x="62" y="116.0" font-size="12" fill="#666666" text-anchor="end">100%</text>
-<text x="106.4" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v1 baseline</text>
-<text x="106.4" y="486" font-size="11" fill="#666666" text-anchor="middle">8B local, prompt only</text>
-<text x="106.4" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 15:45</text>
-<text x="175.2" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v1 70B</text>
-<text x="175.2" y="486" font-size="11" fill="#666666" text-anchor="middle">gateway, prompt only</text>
-<text x="175.2" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 16:24</text>
-<text x="244.0" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2 backend harness</text>
-<text x="244.0" y="486" font-size="11" fill="#666666" text-anchor="middle">70B, KB + calculator</text>
-<text x="244.0" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 18:04</text>
-<text x="312.8" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2 pipeline with 8B</text>
-<text x="312.8" y="486" font-size="11" fill="#666666" text-anchor="middle">CSCS</text>
-<text x="312.8" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 18:07</text>
-<text x="381.6" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.0 baseline</text>
-<text x="381.6" y="486" font-size="11" fill="#666666" text-anchor="middle">70B + 8B numbers, CSCS, 3 runs</text>
-<text x="381.6" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 20:00</text>
-<text x="450.4" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.1 Calc text</text>
-<text x="450.4" y="486" font-size="11" fill="#666666" text-anchor="middle">Sven fix/wrong-explanation-around-correct-amounts</text>
-<text x="450.4" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 20:53</text>
-<text x="519.2" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.2 Bill totals</text>
-<text x="519.2" y="486" font-size="11" fill="#666666" text-anchor="middle">Sven fix/read-statement-totals-in-code b61c678, includes v2.1</text>
-<text x="519.2" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 21:11</text>
-<text x="588.0" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.3 Scope step</text>
-<text x="588.0" y="486" font-size="11" fill="#666666" text-anchor="middle">Sven fix/hand-over-out-of-scope-questions 10cd85c</text>
-<text x="588.0" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 21:27</text>
-<text x="656.8" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.4 Bug fixes</text>
-<text x="656.8" y="486" font-size="11" fill="#666666" text-anchor="middle">fix/single-total-and-null-answer</text>
-<text x="656.8" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 21:42</text>
-<text x="725.6" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.4.1 Cited sources</text>
-<text x="725.6" y="486" font-size="11" fill="#666666" text-anchor="middle">main 9ade367), blind review</text>
-<text x="725.6" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 22:05</text>
-<path d="M106.4,278.0 L175.2,278.0 L244.0,139.7 L312.8,222.7 L381.6,139.7 L450.4,139.7 L519.2,139.7 L588.0,139.7 L656.8,139.7 L725.6,195.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
-<g><title>Official: CSS test set + sample bill - v1 baseline (8B local, prompt only): 6/12 cases (50%)</title><circle cx="106.4" cy="278.0" r="12" fill="transparent"/><circle cx="106.4" cy="278.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v1 70B (gateway, prompt only): 6/12 cases (50%)</title><circle cx="175.2" cy="278.0" r="12" fill="transparent"/><circle cx="175.2" cy="278.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v2 backend harness (70B, KB + calculator): 11/12 cases (92%)</title><circle cx="244.0" cy="139.7" r="12" fill="transparent"/><circle cx="244.0" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v2 pipeline with 8B (CSCS): 8/12 cases (67%)</title><circle cx="312.8" cy="222.7" r="12" fill="transparent"/><circle cx="312.8" cy="222.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v2.0 baseline (70B + 8B numbers, CSCS, 3 runs): 11/12 cases (92%)</title><circle cx="381.6" cy="139.7" r="12" fill="transparent"/><circle cx="381.6" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v2.1 Calc text (Sven fix/wrong-explanation-around-correct-amounts): 11/12 cases (92%)</title><circle cx="450.4" cy="139.7" r="12" fill="transparent"/><circle cx="450.4" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v2.2 Bill totals (Sven fix/read-statement-totals-in-code b61c678, includes v2.1): 11/12 cases (92%)</title><circle cx="519.2" cy="139.7" r="12" fill="transparent"/><circle cx="519.2" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v2.3 Scope step (Sven fix/hand-over-out-of-scope-questions 10cd85c): 11/12 cases (92%)</title><circle cx="588.0" cy="139.7" r="12" fill="transparent"/><circle cx="588.0" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v2.4 Bug fixes (fix/single-total-and-null-answer): 11/12 cases (92%)</title><circle cx="656.8" cy="139.7" r="12" fill="transparent"/><circle cx="656.8" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Official: CSS test set + sample bill - v2.4.1 Cited sources (main 9ade367), blind review: 9/12 cases (75%)</title><circle cx="725.6" cy="195.0" r="12" fill="transparent"/><circle cx="725.6" cy="195.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
-<path d="M106.4,324.5 L175.2,337.8 L244.0,244.8 L312.8,297.9 L381.6,242.4 L450.4,195.0 L519.2,183.1 L588.0,159.4 L656.8,171.3 L725.6,289.9" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
-<g><title>Extended: team test set - v1 baseline (8B local, prompt only): 9/25 cases (36%)</title><circle cx="106.4" cy="324.5" r="12" fill="transparent"/><circle cx="106.4" cy="324.5" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v1 70B (gateway, prompt only): 8/25 cases (32%)</title><circle cx="175.2" cy="337.8" r="12" fill="transparent"/><circle cx="175.2" cy="337.8" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v2 backend harness (70B, KB + calculator): 15/25 cases (60%)</title><circle cx="244.0" cy="244.8" r="12" fill="transparent"/><circle cx="244.0" cy="244.8" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v2 pipeline with 8B (CSCS): 11/25 cases (44%)</title><circle cx="312.8" cy="297.9" r="12" fill="transparent"/><circle cx="312.8" cy="297.9" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v2.0 baseline (70B + 8B numbers, CSCS, 3 runs): 17/28 cases (61%)</title><circle cx="381.6" cy="242.4" r="12" fill="transparent"/><circle cx="381.6" cy="242.4" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v2.1 Calc text (Sven fix/wrong-explanation-around-correct-amounts): 21/28 cases (75%)</title><circle cx="450.4" cy="195.0" r="12" fill="transparent"/><circle cx="450.4" cy="195.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v2.2 Bill totals (Sven fix/read-statement-totals-in-code b61c678, includes v2.1): 22/28 cases (79%)</title><circle cx="519.2" cy="183.1" r="12" fill="transparent"/><circle cx="519.2" cy="183.1" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v2.3 Scope step (Sven fix/hand-over-out-of-scope-questions 10cd85c): 24/28 cases (86%)</title><circle cx="588.0" cy="159.4" r="12" fill="transparent"/><circle cx="588.0" cy="159.4" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v2.4 Bug fixes (fix/single-total-and-null-answer): 23/28 cases (82%)</title><circle cx="656.8" cy="171.3" r="12" fill="transparent"/><circle cx="656.8" cy="171.3" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<g><title>Extended: team test set - v2.4.1 Cited sources (main 9ade367), blind review: 13/28 cases (46%)</title><circle cx="725.6" cy="289.9" r="12" fill="transparent"/><circle cx="725.6" cy="289.9" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
-<text x="741.6" y="193.0" font-size="13" font-weight="600" fill="#191919">75%</text><text x="741.6" y="209.0" font-size="11" fill="#666666">9/12 official</text>
-<text x="741.6" y="287.9" font-size="13" font-weight="600" fill="#191919">46%</text><text x="741.6" y="303.9" font-size="11" fill="#666666">13/28 extended</text>
+<text x="100.66666666666667" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v1 baseline</text>
+<text x="100.66666666666667" y="486" font-size="11" fill="#666666" text-anchor="middle">8B local, prompt only</text>
+<text x="100.66666666666667" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 15:45</text>
+<text x="158.0" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v1 70B</text>
+<text x="158.0" y="486" font-size="11" fill="#666666" text-anchor="middle">gateway, prompt only</text>
+<text x="158.0" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 16:24</text>
+<text x="215.33333333333334" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2 backend harness</text>
+<text x="215.33333333333334" y="486" font-size="11" fill="#666666" text-anchor="middle">70B, KB + calculator</text>
+<text x="215.33333333333334" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 18:04</text>
+<text x="272.66666666666663" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2 pipeline with 8B</text>
+<text x="272.66666666666663" y="486" font-size="11" fill="#666666" text-anchor="middle">CSCS</text>
+<text x="272.66666666666663" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 18:07</text>
+<text x="330.0" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.0 baseline</text>
+<text x="330.0" y="486" font-size="11" fill="#666666" text-anchor="middle">70B + 8B numbers, CSCS, 3 runs</text>
+<text x="330.0" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 20:00</text>
+<text x="387.3333333333333" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.1 Calc text</text>
+<text x="387.3333333333333" y="486" font-size="11" fill="#666666" text-anchor="middle">Sven fix/wrong-explanation-around-correct-amounts</text>
+<text x="387.3333333333333" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 20:53</text>
+<text x="444.6666666666667" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.2 Bill totals</text>
+<text x="444.6666666666667" y="486" font-size="11" fill="#666666" text-anchor="middle">Sven fix/read-statement-totals-in-code b61c678, includes v2.1</text>
+<text x="444.6666666666667" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 21:11</text>
+<text x="502.0" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.3 Scope step</text>
+<text x="502.0" y="486" font-size="11" fill="#666666" text-anchor="middle">Sven fix/hand-over-out-of-scope-questions 10cd85c</text>
+<text x="502.0" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 21:27</text>
+<text x="559.3333333333333" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.4 Bug fixes</text>
+<text x="559.3333333333333" y="486" font-size="11" fill="#666666" text-anchor="middle">fix/single-total-and-null-answer</text>
+<text x="559.3333333333333" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 21:42</text>
+<text x="616.6666666666666" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">v2.4.1 Cited sources</text>
+<text x="616.6666666666666" y="486" font-size="11" fill="#666666" text-anchor="middle">main 9ade367), blind review</text>
+<text x="616.6666666666666" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 22:05</text>
+<text x="674.0" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">main 3e191b7</text>
+<text x="674.0" y="486" font-size="11" fill="#666666" text-anchor="middle">baseline for the PR #19 split), blind review</text>
+<text x="674.0" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 23:45</text>
+<text x="731.3333333333334" y="468" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">PR #19 part A: typed reply, on main 3e191b7, blind review</text>
+<text x="731.3333333333334" y="502" font-size="11" fill="#666666" text-anchor="middle">2026-12-04 23:45</text>
+<path d="M100.7,278.0 L158.0,278.0 L215.3,139.7 L272.7,222.7 L330.0,139.7 L387.3,139.7 L444.7,139.7 L502.0,139.7 L559.3,139.7 L616.7,195.0 L674.0,195.0 L731.3,139.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<g><title>Official: CSS test set + sample bill - v1 baseline (8B local, prompt only): 6/12 cases (50%)</title><circle cx="100.7" cy="278.0" r="12" fill="transparent"/><circle cx="100.7" cy="278.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v1 70B (gateway, prompt only): 6/12 cases (50%)</title><circle cx="158.0" cy="278.0" r="12" fill="transparent"/><circle cx="158.0" cy="278.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v2 backend harness (70B, KB + calculator): 11/12 cases (92%)</title><circle cx="215.3" cy="139.7" r="12" fill="transparent"/><circle cx="215.3" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v2 pipeline with 8B (CSCS): 8/12 cases (67%)</title><circle cx="272.7" cy="222.7" r="12" fill="transparent"/><circle cx="272.7" cy="222.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v2.0 baseline (70B + 8B numbers, CSCS, 3 runs): 11/12 cases (92%)</title><circle cx="330.0" cy="139.7" r="12" fill="transparent"/><circle cx="330.0" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v2.1 Calc text (Sven fix/wrong-explanation-around-correct-amounts): 11/12 cases (92%)</title><circle cx="387.3" cy="139.7" r="12" fill="transparent"/><circle cx="387.3" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v2.2 Bill totals (Sven fix/read-statement-totals-in-code b61c678, includes v2.1): 11/12 cases (92%)</title><circle cx="444.7" cy="139.7" r="12" fill="transparent"/><circle cx="444.7" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v2.3 Scope step (Sven fix/hand-over-out-of-scope-questions 10cd85c): 11/12 cases (92%)</title><circle cx="502.0" cy="139.7" r="12" fill="transparent"/><circle cx="502.0" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v2.4 Bug fixes (fix/single-total-and-null-answer): 11/12 cases (92%)</title><circle cx="559.3" cy="139.7" r="12" fill="transparent"/><circle cx="559.3" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - v2.4.1 Cited sources (main 9ade367), blind review: 9/12 cases (75%)</title><circle cx="616.7" cy="195.0" r="12" fill="transparent"/><circle cx="616.7" cy="195.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - main 3e191b7 (baseline for the PR #19 split), blind review: 9/12 cases (75%)</title><circle cx="674.0" cy="195.0" r="12" fill="transparent"/><circle cx="674.0" cy="195.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Official: CSS test set + sample bill - PR #19 part A: typed reply, on main 3e191b7, blind review: 11/12 cases (92%)</title><circle cx="731.3" cy="139.7" r="12" fill="transparent"/><circle cx="731.3" cy="139.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<path d="M100.7,324.5 L158.0,337.8 L215.3,244.8 L272.7,297.9 L330.0,242.4 L387.3,195.0 L444.7,183.1 L502.0,159.4 L559.3,171.3 L616.7,289.9 L674.0,242.4 L731.3,218.7" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<g><title>Extended: team test set - v1 baseline (8B local, prompt only): 9/25 cases (36%)</title><circle cx="100.7" cy="324.5" r="12" fill="transparent"/><circle cx="100.7" cy="324.5" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v1 70B (gateway, prompt only): 8/25 cases (32%)</title><circle cx="158.0" cy="337.8" r="12" fill="transparent"/><circle cx="158.0" cy="337.8" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v2 backend harness (70B, KB + calculator): 15/25 cases (60%)</title><circle cx="215.3" cy="244.8" r="12" fill="transparent"/><circle cx="215.3" cy="244.8" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v2 pipeline with 8B (CSCS): 11/25 cases (44%)</title><circle cx="272.7" cy="297.9" r="12" fill="transparent"/><circle cx="272.7" cy="297.9" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v2.0 baseline (70B + 8B numbers, CSCS, 3 runs): 17/28 cases (61%)</title><circle cx="330.0" cy="242.4" r="12" fill="transparent"/><circle cx="330.0" cy="242.4" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v2.1 Calc text (Sven fix/wrong-explanation-around-correct-amounts): 21/28 cases (75%)</title><circle cx="387.3" cy="195.0" r="12" fill="transparent"/><circle cx="387.3" cy="195.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v2.2 Bill totals (Sven fix/read-statement-totals-in-code b61c678, includes v2.1): 22/28 cases (79%)</title><circle cx="444.7" cy="183.1" r="12" fill="transparent"/><circle cx="444.7" cy="183.1" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v2.3 Scope step (Sven fix/hand-over-out-of-scope-questions 10cd85c): 24/28 cases (86%)</title><circle cx="502.0" cy="159.4" r="12" fill="transparent"/><circle cx="502.0" cy="159.4" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v2.4 Bug fixes (fix/single-total-and-null-answer): 23/28 cases (82%)</title><circle cx="559.3" cy="171.3" r="12" fill="transparent"/><circle cx="559.3" cy="171.3" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - v2.4.1 Cited sources (main 9ade367), blind review: 13/28 cases (46%)</title><circle cx="616.7" cy="289.9" r="12" fill="transparent"/><circle cx="616.7" cy="289.9" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - main 3e191b7 (baseline for the PR #19 split), blind review: 17/28 cases (61%)</title><circle cx="674.0" cy="242.4" r="12" fill="transparent"/><circle cx="674.0" cy="242.4" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Extended: team test set - PR #19 part A: typed reply, on main 3e191b7, blind review: 19/28 cases (68%)</title><circle cx="731.3" cy="218.7" r="12" fill="transparent"/><circle cx="731.3" cy="218.7" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<text x="747.3" y="137.7" font-size="13" font-weight="600" fill="#191919">92%</text><text x="747.3" y="153.7" font-size="11" fill="#666666">11/12 official</text>
+<text x="747.3" y="216.7" font-size="13" font-weight="600" fill="#191919">68%</text><text x="747.3" y="232.7" font-size="11" fill="#666666">19/28 extended</text>
 </svg>
