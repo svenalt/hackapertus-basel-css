@@ -25,13 +25,13 @@ export const de = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Für generelle Gesundheitsfragen',
+  'assistant.tagline': 'Für Fragen rund um Ihre Krankenversicherung',
   'assistant.back': 'Zurück',
   'assistant.emptyText':
     'Halten Sie das Mikrofon unten gedrückt und sagen Sie, was Sie beschäftigt. Oder tippen Sie es einmal an und sprechen Sie freihändig.',
   'assistant.preferWriting': 'Lieber schreiben',
   'assistant.file': 'Datei',
-  'assistant.disclaimer': 'Allgemeine Informationen, keine Diagnose. Im Notfall: 144.',
+  'assistant.disclaimer': 'Allgemeine Informationen, keine persönliche Beratung.',
   'assistant.type': 'Tippen',
   'assistant.soundOn': 'Töne beim Aufnehmen einschalten',
   'assistant.soundOff': 'Töne beim Aufnehmen ausschalten',
