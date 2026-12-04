@@ -5,6 +5,7 @@ Run from src/backend:
 
     curl -F language=de -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask
     curl -F language=de -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
+    curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rechnung.pdf http://localhost:8000/ask
 
 The API keeps no conversation: the frontend sends the earlier turns in the
 `history` field with every request. README.md describes the fields.
@@ -25,10 +26,12 @@ from pydantic import TypeAdapter, ValidationError
 
 load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
 
+import documents  # noqa: E402
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
 from schemas import AskResponse, Language, Turn  # noqa: E402
 
 MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
+MAX_DOCUMENT_BYTES = int(os.environ.get("MAX_DOCUMENT_MB", "10")) * 1024 * 1024
 MAX_TEXT_CHARS = 2000
 MAX_HISTORY_TURNS = 10  # older turns are dropped: the prompt stays short, and a follow-up refers to recent ones
 MAX_HISTORY_CHARS = 100_000
@@ -60,6 +63,9 @@ async def ask(
     language: Annotated[Language, Form()],
     text: Annotated[str | None, Form(max_length=MAX_TEXT_CHARS)] = None,
     audio: Annotated[UploadFile | None, File()] = None,
+    document: Annotated[
+        UploadFile | None, File(description="PDF or photo (JPEG, PNG, WebP) the question is about")
+    ] = None,
     session_id: Annotated[str | None, Form(max_length=100)] = None,
     history: Annotated[str | None, Form(max_length=MAX_HISTORY_CHARS)] = None,
 ) -> AskResponse:
@@ -81,8 +87,23 @@ async def ask(
         raise HTTPException(413, f"audio is larger than {MAX_AUDIO_BYTES // (1024 * 1024)} MB")
     if bool(question) == bool(audio_bytes):
         raise HTTPException(422, "send exactly one of the form fields 'text' or 'audio'")
+    document_bytes = await document.read(MAX_DOCUMENT_BYTES + 1) if document else b""
+    if len(document_bytes) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(413, f"document is larger than {MAX_DOCUMENT_BYTES // (1024 * 1024)} MB")
 
     timings: dict[str, float] = {}
+    read = None
+    if document_bytes:
+        step = time.perf_counter()
+        try:
+            read = await documents.read(document_bytes, document.filename)
+        except documents.UnsupportedDocument as error:
+            raise HTTPException(415, str(error)) from error
+        except documents.InvalidDocument as error:
+            raise HTTPException(422, f"could not read document: {error}") from error
+        except documents.ReadingFailed as error:
+            raise HTTPException(502, f"reading the document failed: {error}") from error
+        timings["document_seconds"] = round(time.perf_counter() - step, 3)
     transcript = None
     if audio_bytes:
         step = time.perf_counter()
@@ -101,7 +122,7 @@ async def ask(
 
     step = time.perf_counter()
     try:
-        result = await pipeline.answer(question, language, session_id, turns)
+        result = await pipeline.answer(question, language, session_id, turns, read.text if read else None)
     except pipeline.LLMError as error:
         raise HTTPException(502, f"language model failed: {error}") from error
     timings["answer_seconds"] = round(time.perf_counter() - step, 3)
@@ -110,6 +131,7 @@ async def ask(
     return AskResponse(
         input_type="audio" if transcript else "text",
         transcript=transcript,
+        document=read,
         answer=result,
         timings=timings,
     )

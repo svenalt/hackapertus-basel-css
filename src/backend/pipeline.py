@@ -220,7 +220,11 @@ def _optional(value: str | None) -> str | None:
 
 
 async def answer(
-    question: str, language: str | None, session_id: str | None, history: Sequence[Turn] = ()
+    question: str,
+    language: str | None,
+    session_id: str | None,
+    history: Sequence[Turn] = (),
+    document: str | None = None,
 ) -> Answer:
     """Question to sourced answer.
 
@@ -233,6 +237,9 @@ async def answer(
     Amounts for the calculation come from what the person said in any turn, not
     from the voicebot's turns, which may name the amounts of an example. For the
     check against invented numbers, the numbers of all earlier turns are known.
+
+    document is the text of a document the person sent (documents.py). Its
+    amounts count as stated by the person, so the total of a bill can be split.
     """
     if not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -243,19 +250,20 @@ async def answer(
         )
 
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
-    said = "\n".join([turn.text for turn in history] + [question])
+    given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
+    said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
     bill = None
-    if re.search(r"\d", "\n".join(stated)):
+    if re.search(r"\d", given):
         try:
             numbers = await _chat_json(
                 prompts.NUMBERS_SYSTEM,
-                prompts.numbers_user(stated),
+                prompts.numbers_user(stated, document=document),
                 prompts.NUMBERS_SCHEMA,
                 "zahlen",
                 max_tokens=150,
                 model=os.environ.get("LLM_FAST_NAME", "apertus-v1-5-8b"),
             )
-            bill = _split_bill(numbers, "\n".join(stated))
+            bill = _split_bill(numbers, given)
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
 
@@ -265,7 +273,7 @@ async def answer(
         return await _chat_json(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
-                question, prompts.calculation_block(*bill) if bill else None, invented, history, language
+                question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document
             ),
             prompts.answer_schema(list(sources)),
             "antwort",

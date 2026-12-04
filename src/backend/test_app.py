@@ -131,7 +131,7 @@ def _record_answer_calls(monkeypatch) -> list[dict]:
     """Replaces the answer step and returns what it was called with."""
     calls = []
 
-    async def answer(question, language, session_id, history):
+    async def answer(question, language, session_id, history, document=None):
         calls.append({"question": question, "language": language, "session_id": session_id, "history": history})
         return Answer(text="ok", type="answer", language="fr")
 

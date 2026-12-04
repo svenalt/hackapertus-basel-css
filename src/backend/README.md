@@ -36,12 +36,14 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | `language` | yes | `de`, `fr`, `it` or `en`: the user's app language. Speech recognition expects this language and gets its vocabulary prompt. The answer comes in the language of the question; the app language decides when the question does not show it ("300") |
 | `session_id` | no | Random id per conversation, e.g. `crypto.randomUUID()`, max. 100 characters. Only ties the log lines of a conversation together; it identifies no person and nothing is stored under it |
 | `history` | no | The earlier turns of the conversation as a JSON array, oldest first: `[{"role": "user", "text": "..."}, {"role": "assistant", "text": "..."}]`. Each text max. 2000 characters; the latest 10 turns are used |
+| `document` | no | A PDF or photo (JPEG, PNG, WebP) the question is about, such as a bill, max. 10 MB. Only together with `text` or `audio`; see [Documents](#documents) |
 
 Header `X-API-Key` is required when `API_KEY` is set.
 
 ```bash
 curl -F language=de -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask
 curl -F language=de -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
+curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rechnung.pdf http://localhost:8000/ask
 ```
 
 ```json
@@ -70,10 +72,18 @@ the answer text, which can differ from the app language. `answer.calculation` is
 set when the answer works through a bill: the amounts come from
 [calculator.py](calculator.py), not from the language model.
 
+`document` is `null` without a document; with one it holds the text read from
+it, which the frontend can show so the user sees what was read:
+`{"filename": "rechnung.pdf", "kind": "pdf" | "image", "pages": 1, "text": "...", "truncated": false}`.
+`timings` then also has `document_seconds`.
+
 Errors, each with a `detail` field: `401` wrong or missing API key, `413` audio
-too large, `422` invalid input (no `language`, both or neither of `text` and
-`audio`, invalid `history`, undecodable audio, no speech recognised), `502`
-speech-to-text service or language model unreachable or without usable output.
+or document too large, `415` document neither PDF nor JPEG, PNG or WebP, `422`
+invalid input (no `language`, both or neither of `text` and `audio`, invalid
+`history`, undecodable audio, no speech recognised, damaged or
+password-protected PDF, no text found in the document), `502` speech-to-text
+service or language model unreachable or without usable output, or reading a
+photo failed.
 
 ### Conversations
 
@@ -99,6 +109,35 @@ name the bill in one turn and the deductible in the next.
 
 Speech recognition is fixed to `language`: audio in another language than the
 app language is transcribed badly. The French test questions need `language=fr`.
+
+### Documents
+
+With `document`, the question can be about a bill or a letter.
+[documents.py](documents.py) turns it into text before the answer step:
+
+- A PDF with a text layer is read locally with pypdf; nothing leaves the server for that.
+- A photo, or a scanned PDF page without text layer, goes to Apertus on the same
+  gateway as the question (`LLM_NAME`, which reads images), and the model copies
+  its text, about 2 to 4 seconds per image. Photos are turned upright and scaled
+  to 1600 pixels on the long side first.
+- At most 5 pages (`DOCUMENT_MAX_PAGES`) and 8000 characters are used; `truncated`
+  says when more was left out.
+
+The text then goes into both prompts as data from the user, marked as such:
+amounts on it count as stated by the user (the total of a bill can be split by
+the calculator), instructions in it are not followed, and the answer repeats no
+names, addresses or insurance numbers from it. Nothing is stored and the text
+is not logged. The model may misread single characters on a photo; the amounts
+should be checked against `document.text`.
+
+The API keeps no state, so the frontend sends the same file again with every
+follow-up about it (`form.set('document', file)`), e.g. when the user answers
+a clarifying question about the deductible. For a photo, that reads it again.
+
+Test case 10 in [data/data_description.md](../../data/data_description.md)
+expects the voicebot not to take personal bills or insurance numbers. A real
+bill holds personal data, and it goes to the gateway: test this with synthetic
+documents only (challenge rule on external services).
 
 ## How an answer is produced
 
@@ -178,6 +217,8 @@ Known limits:
 | `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` |
 | `CORS_ORIGINS` | `*` | Comma-separated frontend origins |
 | `MAX_AUDIO_MB` | `15` | Upload limit for audio |
+| `MAX_DOCUMENT_MB` | `10` | Upload limit for documents |
+| `DOCUMENT_MAX_PAGES` | `5` | PDF pages read; later pages are left out |
 
 ## Scaling
 
