@@ -99,6 +99,7 @@ def expected_outcome(expected) -> tuple:
 async def numbers_outcome(case: dict, model: str) -> tuple:
     """What pipeline.answer makes of the model's numbers for this case, with the same functions."""
     stated, document = case["stated"], case.get("document")
+    own = "\n".join(stated)
     given = "\n".join(stated + ([document] if document else []))
     try:
         numbers = await pipeline._chat_json(
@@ -111,10 +112,10 @@ async def numbers_outcome(case: dict, model: str) -> tuple:
         )
     except pipeline.LLMError as error:
         return ("error", str(error)[:80])
-    impossible = pipeline._impossible_deductible(numbers, given)
+    impossible = pipeline._impossible_deductible(numbers, own)
     if impossible is not None:
         return ("impossible", impossible, numbers.get("sprache"))
-    bill = pipeline._split_bill(numbers, given)
+    bill = pipeline._split_bill(numbers, given, own)
     return ("split", bill[0].insured_pays) if bill else ("none",)
 
 

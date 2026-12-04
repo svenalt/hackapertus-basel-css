@@ -218,7 +218,8 @@ documents only (challenge rule on external services).
    user really said it.
 2. **Deductible check in code.** A deductible that the ordinance does not
    provide (adults: CHF 300, 500, 1000, 1500, 2000, 2500; children: CHF 0 to
-   600 in steps of 100) is not calculated with. The reply is a fixed clarifying
+   600 in steps of 100) is not calculated with. Only a deductible the person
+   names counts, not an amount next to "Franchise" on a document. The reply is a fixed clarifying
    question that names the possible levels, without a second model call.
 3. **Calculation in code.** [calculator.py](calculator.py) splits the bill:
    deductible first, then 10 % co-payment up to the annual cap. Apertus alone
@@ -302,13 +303,15 @@ service, `swiss-ai/Apertus-v1.5-8B` against `swiss-ai/Apertus-v1.5-70B`:
 
 | | 70B alone | with 8B |
 | --- | --- | --- |
-| Cases right | 71 of 72 | 71 of 72 |
-| Median time of the call, on the 66 cases the small model answers | 4.8 s | 0.9 s |
+| Cases right | 72 of 72 | 72 of 72 |
+| Median time of the call, on the 66 cases the small model answers | 4.8 to 6.5 s in three runs | 0.9 s |
 | The 10 test questions through the whole pipeline | 10 of 10 | 10 of 10 |
 
-The one case wrong with both is a statement sent as a document: the amount
-deducted as deductible on it (CHF 150) is taken for the level of the
-deductible, and the reply asks about a deductible that does not exist.
+The test found one case that was wrong with both models: on a statement sent
+as a document, the amount deducted as deductible (CHF 150) was taken for the
+level of the deductible, and the reply asked about a deductible that does not
+exist. Since then the level of the deductible only counts if the person names
+it; an amount of the bill may still come from the document.
 
 `--all` gives the small model every case, and the check for a missing
 document as well. That is where it was worse, which is why the pipeline does
@@ -316,7 +319,7 @@ not use it there:
 
 | Task | 70B | 8B |
 | --- | --- | --- |
-| Numbers, all 72 cases | 71 | 69: a bare "500" was not taken as the reply to the question about the deductible, and the bill amount was lost when the person corrected the deductible |
+| Numbers, all 72 cases | 72 | 70: a bare "500" was not taken as the reply to the question about the deductible, and the bill amount was lost when the person corrected the deductible |
 | Missing document, 16 questions | 14 | 13: two questions about a document "im Anhang" were not recognised |
 
 ### Results on the test set
