@@ -42,6 +42,7 @@ export const en: Messages = {
   'chat.transcribing': 'Transcribing',
   'chat.showText': 'Show text',
   'chat.hideText': 'Hide text',
+  'chat.sources': 'Sources',
   'chat.error': 'Sorry, that did not work. Please try again.',
   'chat.rate.label': 'Rate this answer',
   'chat.rate.up': 'Helpful',

@@ -42,6 +42,10 @@ with the answer's `turn_id`). A thumb down also opens a sheet
 it without sending keeps the thumb. The API only keeps ratings when its
 `INTERACTION_LOG_DIR` is set (see "Interaction records and ratings" in its README).
 
+Below an answer, the chat links the pages the answer rests on (`answer.sources` of the
+API): one link per page, opened in a new tab, with who publishes the page as its text.
+The demo script has no sources, so it shows no links.
+
 To run the frontend together with the API and speech-to-text in containers, run this
 from the repo root and open http://localhost:8080. In the container, nginx serves the
 built app and forwards `/ask` and `/feedback` to the API (`nginx.conf`):

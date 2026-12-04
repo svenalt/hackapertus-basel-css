@@ -3,7 +3,15 @@ import { I18n } from '../../i18n/i18n';
 import { AssistantApi } from './assistant-api';
 
 /** Answers POST /ask like the backend and records the form fields sent. */
-function fakeBackend(answers: { text: string; type?: string; transcript?: string }[]) {
+function fakeBackend(
+  answers: {
+    text: string;
+    type?: string;
+    transcript?: string;
+    language?: string;
+    sources?: object[];
+  }[],
+) {
   const sent: Record<string, FormDataEntryValue>[] = [];
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     expect(url).toBe('/ask');
@@ -15,7 +23,12 @@ function fakeBackend(answers: { text: string; type?: string; transcript?: string
         turn_id: `turn-${sent.length}`,
         input_type: next.transcript ? 'audio' : 'text',
         transcript: next.transcript ? { text: next.transcript, language: 'de' } : null,
-        answer: { text: next.text, type: next.type ?? 'answer', language: 'de', sources: [] },
+        answer: {
+          text: next.text,
+          type: next.type ?? 'answer',
+          language: next.language ?? 'de',
+          sources: next.sources ?? [],
+        },
         timings: {},
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -42,6 +55,7 @@ describe('AssistantApi', () => {
     expect(reply).toEqual({
       transcript: 'Was ist eine Franchise?',
       answer: 'Die Franchise ist ...',
+      sources: [],
       offerHotline: false,
       turnId: 'turn-1',
     });
@@ -86,6 +100,68 @@ describe('AssistantApi', () => {
     const photo = new File(['jpg'], 'foto.jpg', { type: 'image/jpeg' });
     await api.ask({ text: 'Was muss ich zahlen?', files: [bill, photo] });
     expect((sent[0]['document'] as File).name).toBe('rechnung.pdf');
+  });
+
+  it('links each page an answer rests on once, with who publishes it', async () => {
+    const bag = 'https://www.bag.admin.ch/de/krankenversicherung-praemien-und-kostenbeteiligung';
+    const css =
+      'https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/kostenbeteiligung.html';
+    fakeBackend([
+      {
+        text: 'Zuerst die Franchise. Quellen: Bundesamt für Gesundheit und CSS.',
+        sources: [
+          {
+            id: 'franchise',
+            title: 'Franchise (KVG Art. 64)',
+            topic: 'Franchise',
+            publisher: 'Bundesamt für Gesundheit',
+            url: bag,
+          },
+          {
+            id: 'selbstbehalt',
+            title: 'Selbstbehalt (KVG Art. 64)',
+            topic: 'Selbstbehalt',
+            publisher: 'Bundesamt für Gesundheit',
+            url: bag,
+          },
+          {
+            id: 'css-kostenbeteiligung',
+            title: 'Kostenbeteiligung (CSS)',
+            topic: 'Kostenbeteiligung bei der CSS',
+            publisher: null,
+            url: css,
+          },
+          { id: 'ohne-seite', title: 'Ohne Seite', publisher: 'Niemand', url: null },
+          { id: 'kein-link', title: 'Kein Link', publisher: 'Niemand', url: 'javascript:alert(1)' },
+        ],
+      },
+    ]);
+    expect((await api.ask({ text: 'Was zahle ich zuerst?' })).sources).toEqual([
+      // Cited for two entries, so neither topic stands for the link.
+      { url: bag, publisher: 'Bundesamt für Gesundheit', topic: null },
+      { url: css, publisher: 'css.ch', topic: 'Kostenbeteiligung bei der CSS' },
+    ]);
+  });
+
+  it('leaves out the German topic of a source below an answer in another language', async () => {
+    const url = 'https://www.bag.admin.ch/fr/assurance-maladie-franchises-a-option';
+    fakeBackend([
+      {
+        text: 'La franchise ...',
+        language: 'fr',
+        sources: [
+          {
+            title: 'Wählbare Franchisen (BAG)',
+            topic: 'Wählbare Franchisen',
+            publisher: 'Office fédéral de la santé publique',
+            url,
+          },
+        ],
+      },
+    ]);
+    expect((await api.ask({ text: 'Quelles franchises ?' })).sources).toEqual([
+      { url, publisher: 'Office fédéral de la santé publique', topic: null },
+    ]);
   });
 
   it('offers the hotline for a handover', async () => {

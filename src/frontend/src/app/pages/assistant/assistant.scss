@@ -364,22 +364,59 @@ mat-icon {
   width: 100%;
 }
 
-// Thumbs below a finished answer: small and quiet until one is chosen.
-.rating {
+// The pages an answer rests on, below its text: one link per page.
+.sources {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--ka-chip-line);
   display: flex;
-  justify-content: flex-end;
-  gap: 2px;
-  margin: 6px -8px -8px 0;
+  flex-direction: column;
+  gap: 6px;
+}
 
-  button {
-    --mat-icon-button-state-layer-size: 36px;
-    --mat-icon-button-icon-size: 18px;
-    --mat-icon-button-icon-color: var(--ka-mid);
+.source {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  color: var(--ka-blue);
+  text-decoration: none;
 
-    &.is-on {
-      --mat-icon-button-icon-color: var(--ka-navy);
-    }
+  mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    font-size: 16px;
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--ka-cyan);
+    outline-offset: 1px;
+  }
+}
+
+.source-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.source-publisher {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.source-topic {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 300;
+  color: var(--ka-mid);
+  overflow-wrap: anywhere;
 }
 
 .working-dot {

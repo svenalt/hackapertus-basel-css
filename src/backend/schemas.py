@@ -53,6 +53,10 @@ class Turn(BaseModel):
 class Source(BaseModel):
     id: str | None = Field(None, description="Id of the knowledge base entry (file name in kb/ without .md)")
     title: str
+    topic: str | None = Field(None, description="Title of the knowledge base entry alone, in German")
+    publisher: str | None = Field(
+        None, description="Who publishes the linked page, in the language of the answer: the label of the link"
+    )
     url: str | None = None
     excerpt: str | None = None
 

@@ -23,7 +23,6 @@ Not developed yet.
      cases that is held back. Only then: a model proposes a knowledge base entry or a
      prompt change for a failed case, the evaluation runs, and a person approves it.
 - Enhance the examples with generation?
-- Add in the front end the links to the pages that were used to answer
 - **Several documents per question.** Today `/ask` reads one `document` and the frontend
   sends only the first attachment. Decided so far:
   - `/ask` accepts the `document` form field more than once; one document keeps working

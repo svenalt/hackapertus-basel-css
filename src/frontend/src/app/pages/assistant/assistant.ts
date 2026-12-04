@@ -25,7 +25,7 @@ import { Cues } from '../../shared/cues';
 import { MicGlyph } from '../../shared/mic-glyph';
 import { SalusGlyph } from '../../shared/salus-glyph';
 import { showToast } from '../../shared/toast';
-import { AssistantApi, Question, Rating, RatingDetails, Reply } from './assistant-api';
+import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink } from './assistant-api';
 import { openRatingSheet, RatingSheet } from './rating-sheet/rating-sheet';
 import {
   canRecord,
@@ -97,6 +97,8 @@ interface AiMessage {
   text: string;
   shown: number;
   hotline: boolean;
+  /** The pages the answer rests on, linked below the text once it is written out. */
+  sources: SourceLink[];
   /** The backend's id of the answer; without it (an error reply) there is nothing to rate. */
   turnId?: string;
   /** The person's rating, shown on the thumbs. */
@@ -707,7 +709,7 @@ export class Assistant implements OnDestroy {
     const aiId = this.nextId++;
     this.messages.update((list) => [
       ...list,
-      { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false },
+      { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false, sources: [] },
     ]);
     this.startWorking();
 
@@ -715,7 +717,7 @@ export class Assistant implements OnDestroy {
     try {
       reply = await this.api.ask(question);
     } catch {
-      reply = { transcript: '', answer: this.t('chat.error'), offerHotline: false };
+      reply = { transcript: '', answer: this.t('chat.error'), sources: [], offerHotline: false };
     }
     if (this.destroyed) return;
     if (voiceId !== undefined) {
@@ -735,6 +737,7 @@ export class Assistant implements OnDestroy {
       text,
       shown: 0,
       hotline: reply.offerHotline,
+      sources: reply.sources,
       turnId: reply.turnId,
     }));
     this.ensureStream();

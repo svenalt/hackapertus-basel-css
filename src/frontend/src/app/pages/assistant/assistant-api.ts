@@ -4,11 +4,25 @@ import { I18n } from '../../i18n/i18n';
 /** A question, typed (optionally with documents or photos) or spoken. */
 export type Question = ({ text: string } | { audio: Blob }) & { files?: File[] };
 
+/** A page an answer rests on, linked below it. */
+export interface SourceLink {
+  url: string;
+  /** Who publishes the page, in the language of the answer: "Bundesamt für Gesundheit". */
+  publisher: string;
+  /**
+   * What the page is cited for: the topic of the knowledge base entry. Only for a German
+   * answer (the backend has it in German alone), and only when the page is cited for one thing.
+   */
+  topic: string | null;
+}
+
 /** The parts of the backend's POST /ask response the chat shows. */
 export interface Reply {
   /** What was understood; for typed questions the text itself. */
   transcript: string;
   answer: string;
+  /** The pages the answer rests on, each once; empty for an answer without sources. */
+  sources: SourceLink[];
   /** Offer the 24/7 medical advice line below the answer. */
   offerHotline: boolean;
   /** The backend's id of this answer, to rate it. Missing when the answer did not come from the backend. */
@@ -49,7 +63,36 @@ interface Turn {
 interface AskResponse {
   turn_id: string;
   transcript: { text: string } | null;
-  answer: { text: string; type: 'answer' | 'clarify' | 'refuse' | 'refer' };
+  answer: {
+    text: string;
+    type: 'answer' | 'clarify' | 'refuse' | 'refer';
+    language: string;
+    sources?: { topic?: string | null; publisher?: string | null; url?: string | null }[];
+  };
+}
+
+/**
+ * The links below an answer: one per page, since several knowledge base entries can rest
+ * on the same page; such a link has no topic, as it would name only one of them. Only web
+ * addresses become links; a source without one is left out.
+ */
+function sourceLinks(answer: AskResponse['answer']): SourceLink[] {
+  const links = new Map<string, SourceLink>();
+  for (const source of answer.sources ?? []) {
+    const url = source.url ?? '';
+    if (!/^https?:\/\//.test(url)) continue;
+    const linked = links.get(url);
+    if (linked) {
+      linked.topic = null;
+      continue;
+    }
+    links.set(url, {
+      url,
+      publisher: source.publisher || new URL(url).hostname.replace(/^www\./, ''),
+      topic: answer.language === 'de' ? (source.topic ?? null) : null,
+    });
+  }
+  return [...links.values()];
 }
 
 /**
@@ -98,6 +141,7 @@ export class AssistantApi {
     return {
       transcript: asked,
       answer: answer.text,
+      sources: sourceLinks(answer),
       // A handover (type "refer"), such as the demo's medical question, offers the hotline.
       offerHotline: answer.type === 'refer',
       turnId: turn_id,
