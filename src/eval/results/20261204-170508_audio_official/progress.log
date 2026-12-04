@@ -1,0 +1,12 @@
+2026-12-04 17:05  v2 backend, audio (Whisper large-v3 via HF)  10 runs -> src/eval/results/20261204-170508_audio_official
+[1/10] Q01 run 1: REVIEW  25s  ETA 4 min
+[2/10] Q02 run 1: REVIEW  32s  ETA 4 min
+[3/10] Q03 run 1: REVIEW  30s  ETA 3 min
+[4/10] Q04 run 1: REVIEW  23s  ETA 3 min
+[5/10] Q05 run 1: REVIEW  18s  ETA 2 min
+[6/10] Q06 run 1: REVIEW  16s  ETA 2 min
+[7/10] Q07 run 1: REVIEW  16s  ETA 1 min
+[8/10] Q08 run 1: REVIEW  14s  ETA 1 min
+[9/10] Q09 run 1: REVIEW  23s  ETA 0 min
+[10/10] Q10 run 1: REVIEW  17s  ETA 0 min
+DONE 2026-12-04 17:08  -> src/eval/results/20261204-170508_audio_official/summary.md  (no judge: score with --rescore --review to add it to history.csv)
