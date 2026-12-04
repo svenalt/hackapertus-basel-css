@@ -483,6 +483,37 @@ def test_bill_total_from_the_document_is_split(kb, monkeypatch):  # noqa: F811
     assert "Total CHF 83.40" in calls[1]["user"]
 
 
+STATEMENT = "\n".join(
+    ["Leistungsabrechnung", "Rechnungsbetrag 500.00", "Franchise -150.00", "Selbstbehalt -35.00", "Verguetung an Sie 315.00"]
+)
+
+
+def test_amount_deducted_as_deductible_on_a_statement_is_not_its_level(kb, monkeypatch):  # noqa: F811
+    # Both Apertus models copied the 150 francs as the level of the deductible, and the
+    # reply asked about a deductible that does not exist.
+    calls = fake_llm(monkeypatch, reply("Die Abrechnung zeigt Franchise und Selbstbehalt.", ["Q1"]), numbers(500, 150))
+    result = asyncio.run(pipeline.answer("Können Sie mir diese Abrechnung erklären?", "de", None, (), STATEMENT))
+    assert (result.type, result.guardrails, result.calculation) == ("answer", [], None)
+    assert [call["name"] for call in calls] == ["zahlen", "antwort"]
+
+
+def test_deductible_that_only_stands_on_the_document_is_not_calculated_with(kb, monkeypatch):  # noqa: F811
+    # 300 francs is a deductible that exists, but here it is the part of this bill that went to it.
+    fake_llm(monkeypatch, reply("Die Abrechnung zeigt Franchise und Selbstbehalt.", ["Q1"]), numbers(500, 300))
+    statement = STATEMENT.replace("-150.00", "-300.00")
+    result = asyncio.run(pipeline.answer("Was zahle ich von dieser Rechnung?", "de", None, (), statement))
+    assert result.calculation is None
+
+
+def test_deductible_the_person_names_is_still_checked_with_a_document(kb, monkeypatch):  # noqa: F811
+    calls = fake_llm(monkeypatch, reply("unused"), numbers(83.40, 250))
+    result = asyncio.run(
+        pipeline.answer("Meine Franchise ist 250 Franken. Was zahle ich?", "de", None, (), "\n".join(BILL))
+    )
+    assert result.guardrails == ["impossible_deductible"]
+    assert [call["name"] for call in calls] == ["zahlen"]
+
+
 def test_amounts_of_the_document_are_not_invented(kb, monkeypatch):  # noqa: F811
     fake_llm(monkeypatch, reply("Das Labor kostete 24 Franken.", ["Q1"]), numbers(None, None))
     result = asyncio.run(pipeline.answer("Was steht auf der Rechnung?", "de", None, (), "\n".join(BILL)))
@@ -497,7 +528,7 @@ def document_check(monkeypatch, expected: bool | None, language="de") -> list[st
     """Answers the check for a missing document (None: the call fails); returns the names of the calls made."""
     names = []
 
-    async def chat_json(system, user, schema, name, max_tokens, model):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
         names.append(name)
         if name != "dokument":
             return reply("Der Selbstbehalt beträgt 10 Prozent.")

@@ -2,6 +2,8 @@
 #   docker compose up --build
 # then open http://localhost:8080. Settings come from .env (copy .env.example);
 # without it, the API answers from the demo script (CSS_APP_BACKEND=dummy).
+# Web app and, on a Mac with Xcode, the iOS app in the simulator: scripts/start.sh
+# (Xcode cannot run in a container, so the iOS app runs on the Mac itself).
 
 services:
   frontend:

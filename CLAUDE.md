@@ -20,7 +20,7 @@ Where the information is:
 | Apertus harness (local MLX / remote gateway backends, agent loop) | `src/apertus/`, see its `README.md` |
 | Evaluation against the CSS criteria: metrics, test cases, how to run, progress curve | `docs/evaluation_metrics.md`; code `src/eval/`, entry `run_eval.py`, test cases `test_cases*.json` |
 | Screenshots of the myCSS app login screen | `screenshots/` |
-| Whole app in containers (frontend, API, speech-to-text): `docker compose up --build` | `docker-compose.yml`; explained in `src/backend/README.md` (Run) |
+| Whole app in containers (frontend, API, speech-to-text): `docker compose up --build` | `docker-compose.yml`; explained in `src/backend/README.md` (Run). With the iOS simulator too (Mac with Xcode): `scripts/start.sh` |
 | Settings and keys: `scripts/setup_env.sh` creates the git-ignored `.env` at the repo root from `.env.example` | `.env.example`; script described in `README.md` (Environment); backend variables in `src/backend/README.md` |
 | Ideas not developed yet | `IDEAS.md` |
 

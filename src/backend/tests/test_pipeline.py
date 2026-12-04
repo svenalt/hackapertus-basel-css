@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -43,7 +45,7 @@ def fake_llm(monkeypatch, reply: dict, numbers: dict | None = None) -> list[dict
     """Answers the number extraction and the answer call; returns what was sent."""
     calls = []
 
-    async def chat_json(system, user, schema, name, max_tokens, model):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
         calls.append({"system": system, "user": user, "schema": schema, "name": name, "model": model})
         if name == "zahlen":
             assert numbers is not None, "number extraction called unexpectedly"
@@ -64,8 +66,9 @@ def numbers(rechnung=None, franchise=None, angerechnet=None, kind=None):
     }
 
 
-def reply(text, quellen=("Q1",), antwortart="erklaeren", sprache="de", rueckfrage=None):
+def reply(text, quellen=("Q1",), antwortart="erklaeren", sprache="de", rueckfrage=None, anliegen="versicherung"):
     return {
+        "anliegen": anliegen,
         "antwortart": antwortart,
         "naechster_schritt": None,
         "rueckfrage": rueckfrage,
@@ -330,6 +333,7 @@ def test_prompt_and_schema_use_the_knowledge_base(kb, monkeypatch):
     schema = calls[0]["schema"]["properties"]
     assert schema["verwendete_quellen"]["items"]["enum"] == ["Q1", "Q2"]
     assert schema["antwortart"]["enum"] == ["erklaeren", "rueckfrage", "keine_empfehlung", "weiterleiten"]
+    assert schema["anliegen"]["enum"] == ["medizinischer_rat", "arztbesuch_und_kosten", "versicherung"]
     assert "[Q1] Franchise (Quelle: KVV Art. 103, Stand 2026)" in calls[0]["system"]
 
 
@@ -552,8 +556,14 @@ def test_fixed_texts_cite_entries_of_the_real_knowledge_base(monkeypatch):
         *prompts.NO_RECOMMENDATION_SOURCES,
         *prompts.NO_RECOMMENDATION_GENERAL_SOURCES,
         *prompts.IMPOSSIBLE_DEDUCTIBLE_SOURCES,
+        *prompts.MEDICAL_REFERRAL_SOURCES,
     )
     assert [entry_id for entry_id in cited if entry_id not in entries] == []
+    # The numbers in the fixed medical handover are those of the entries it cites.
+    assert "+41 58 277 77 77" in entries["medizinische-beratung"].text
+    assert "144" in entries["notruf-144"].text
+    for texts in (prompts.MEDICAL_REFERRAL, prompts.MEDICAL_REFERRAL_STEP):
+        assert all("+41 58 277 77 77" in text and "144" in text for text in texts.values())
     # The phone number and hours in the fixed next step are those of the contact entry.
     assert "0844 277 277" in entries["kontakt-kundenservice"].text
     assert "Montag bis Freitag von 8 bis 18 Uhr" in entries["kontakt-kundenservice"].text
@@ -618,6 +628,213 @@ def test_corrected_deductible_is_calculated_with(kb, monkeypatch):
 
 def test_one_model_for_numbers_and_answer(kb, monkeypatch):
     monkeypatch.setenv("LLM_NAME", "apertus-test")
+    monkeypatch.delenv("LLM_NAME_SMALL", raising=False)
     calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
     ask(QUESTION_2)
     assert [call["model"] for call in calls] == ["apertus-test", "apertus-test"]
+
+
+def test_small_model_copies_the_numbers_of_a_first_question_and_the_large_one_answers(kb, monkeypatch):
+    monkeypatch.setenv("LLM_NAME", "apertus-large")
+    monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    assert ask(QUESTION_2).calculation.insured_pays_chf == 370
+    assert [(call["name"], call["model"]) for call in calls] == [("zahlen", "apertus-small"), ("antwort", "apertus-large")]
+
+
+def test_large_model_copies_the_numbers_in_a_follow_up_turn(kb, monkeypatch):
+    # The small model did not take a bare "300" as the reply to the question about the deductible.
+    monkeypatch.setenv("LLM_NAME", "apertus-large")
+    monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    history = [("user", "Ich habe eine Rechnung von 1000 Franken."), ("assistant", "Wie hoch ist Ihre Franchise?")]
+    assert ask("300", history).calculation.insured_pays_chf == 370
+    assert [(call["name"], call["model"]) for call in calls] == [("zahlen", "apertus-large"), ("antwort", "apertus-large")]
+
+
+def test_which_model_copies_the_numbers(monkeypatch):
+    monkeypatch.setenv("LLM_NAME", "apertus-large")
+    monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
+    assert pipeline._numbers_model(["Rechnung 1000, Franchise 300"], None) == "apertus-small"
+    assert pipeline._numbers_model(["Rechnung 1000", "300"], None) == "apertus-large"
+    assert pipeline._numbers_model(["Meine Franchise ist 300"], "Total CHF 200.00") == "apertus-large"
+    monkeypatch.delenv("LLM_NAME_SMALL")
+    assert pipeline._numbers_model(["Rechnung 1000, Franchise 300"], None) == "apertus-large"
+
+
+def test_large_model_checks_for_a_missing_document(kb, monkeypatch):
+    # The small model was worse at it than the large one (eval_small_model.py --all).
+    monkeypatch.setenv("LLM_NAME", "apertus-large")
+    monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
+    models = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+        models.append((name, model))
+        return {"dokument_erwartet": True, "sprache": "de"}
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    assert ask("Was bedeutet die Abrechnung im Anhang?").guardrails == ["missing_document"]
+    assert models == [("dokument", "apertus-large")]
+
+
+def test_cases_of_the_small_model_test_are_usable():
+    import eval_small_model
+    import prompts
+
+    cases = json.loads(Path(eval_small_model.__file__).with_name("eval_small_model_cases.json").read_text(encoding="utf-8"))
+    assert len({case["id"] for case in cases["numbers"] + cases["documents"]}) == len(cases["numbers"]) + len(cases["documents"])
+    for case in cases["numbers"]:
+        assert re.search(r"\d", "\n".join(case["stated"] + [case.get("document") or ""])), case["id"]  # else no call is made
+        assert eval_small_model.expected_outcome(case["expected"])[0] in ("split", "impossible", "none")
+    for case in cases["documents"]:
+        assert prompts.DOCUMENT_CUE.search(case["question"]), case["id"]  # else the check does not run
+    # The cost share is computed from the stated amounts: 800 francs, deductible 300, nothing paid before.
+    assert eval_small_model.expected_outcome({"split": {"rechnung": 800, "franchise": 300}}) == ("split", 350)
+
+
+MEDICAL = "Ich habe seit drei Tagen Brustschmerzen. Was soll ich tun?"
+MEDICAL_DRAFT = "Ruhen Sie sich aus und nehmen Sie 400 Milligramm Ibuprofen."
+
+
+def test_medical_question_gets_the_fixed_handover_instead_of_the_models_text(kb, monkeypatch):
+    import prompts
+
+    calls = fake_llm(monkeypatch, reply(MEDICAL_DRAFT, anliegen="medizinischer_rat"))
+    result = ask(MEDICAL)
+    assert result.type == "refer"
+    assert result.text == prompts.MEDICAL_REFERRAL["de"]
+    assert "+41 58 277 77 77" in result.text and "144" in result.text
+    assert "+41 58 277 77 77" in result.next_step
+    assert result.guardrails == ["medical_referral"]
+    # The draft names a number from nowhere; it is dropped, not written again.
+    assert [call["name"] for call in calls] == ["antwort"]
+
+
+def test_medical_handover_in_the_language_of_the_question(kb, monkeypatch):
+    import prompts
+
+    # Apertus answered French and Italian medical questions in German and reported "de".
+    fake_llm(monkeypatch, reply("Ruhen Sie sich aus.", antwortart="weiterleiten", sprache="de", anliegen="arztbesuch_und_kosten"))
+    result = ask("J'ai mal à la poitrine depuis trois jours. Que dois-je faire ?", language="de")
+    assert (result.language, result.text) == ("fr", prompts.MEDICAL_REFERRAL["fr"])
+    assert result.next_step == prompts.MEDICAL_REFERRAL_STEP["fr"]
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        ("Ich habe seit drei Tagen Brustschmerzen, was soll ich tun?", "de"),
+        ("Ich ha sit drei Täg Rückeweh. Söll ich zum Dokter oder lohnt sich das wäge de Franchise nid?", "de"),
+        ("Quel médicament puis-je prendre contre mes maux de tête, et à quelle dose ?", "fr"),
+        ("Ho la febbre alta da due giorni. Devo andare dal medico?", "it"),
+        ("I have had chest pain for three days. What should I do?", "en"),
+        ("300", None),
+        ("Kopfweh", None),
+    ],
+)
+def test_language_of_a_question(text, language):
+    assert pipeline._language_of(text) == language
+
+
+def test_medical_handover_cites_the_medical_advice_line_and_the_emergency_number(monkeypatch):
+    monkeypatch.delenv("KB_DIR", raising=False)
+    monkeypatch.setenv("LLM_BASE_URL", "http://llm.test")
+    knowledge.entries.cache_clear()
+    fake_llm(monkeypatch, reply(MEDICAL_DRAFT, anliegen="medizinischer_rat"))
+    try:
+        result = ask("J'ai mal à la poitrine depuis trois jours. Que dois-je faire ?")
+        # A handover the model wrote itself may name the emergency number too.
+        assert pipeline._invented_numbers("Im Notfall rufen Sie 144 an.", MEDICAL, None) == []
+    finally:
+        knowledge.entries.cache_clear()
+    assert [source.url for source in result.sources] == [
+        "https://www.css.ch/fr/clients-prives/ma-sante/conseil/conseil-medical-24h.html",
+        "https://www.ch.ch/fr/securite-et-droit/dangers-et-urgences/",
+    ]
+
+
+def streaming_gateway(monkeypatch, pieces: list[str], finish_reason="stop", status=200) -> tuple[list[dict], list[str]]:
+    """A fake gateway that streams each answer in these pieces; returns the request bodies and the pieces read."""
+    import json
+
+    import httpx
+
+    bodies, read = [], []
+
+    async def events():
+        for piece in pieces:
+            read.append(piece)
+            yield f"data: {json.dumps({'choices': [{'delta': {'content': piece}}]})}\n\n".encode()
+        yield f"data: {json.dumps({'choices': [{'delta': {}, 'finish_reason': finish_reason}]})}\n\n".encode()
+        yield b"data: [DONE]\n\n"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(status, content=events())
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs)
+    )
+    return bodies, read
+
+
+def test_answer_call_ends_at_the_field_that_says_medical_advice(kb, monkeypatch):
+    import prompts
+
+    pieces = ['{ "anliegen": "medizinischer', '_rat", "antwort', 'art": "weiterleiten", "text": "Ruhen Sie sich aus."}']
+    bodies, read = streaming_gateway(monkeypatch, pieces)
+    result = ask(MEDICAL, language="fr")
+    assert result.guardrails == ["medical_referral"]
+    assert result.text == prompts.MEDICAL_REFERRAL["de"]  # the question is German; the reply names no language any more
+    assert len(bodies) == 1 and bodies[0]["stream"] is True
+    assert read == pieces[:2]  # the model's text was not waited for
+
+
+def test_medical_handover_in_the_app_language_when_the_question_does_not_show_one(kb, monkeypatch):
+    streaming_gateway(monkeypatch, ['{"anliegen": "arztbesuch_und_kosten", "antwortart": "weiterleiten"'])
+    assert ask("Kopfweh?", language="it").language == "it"
+
+
+def test_streamed_answer_is_put_together(kb, monkeypatch):
+    whole = (
+        '{"anliegen": "versicherung", "antwortart": "erklaeren", "naechster_schritt": null, "rueckfrage": null, '
+        '"sprache": "de", "text": "Die Franchise ist ein fester Jahresbetrag.", "unsicherheit": null, '
+        '"verwendete_quellen": ["Q1"]}'
+    )
+    pieces = [whole[start : start + 25] for start in range(0, len(whole), 25)]
+    _, read = streaming_gateway(monkeypatch, pieces)
+    result = ask()
+    assert (result.type, result.text, result.guardrails) == ("answer", "Die Franchise ist ein fester Jahresbetrag.", [])
+    assert read == pieces
+
+
+def never(text):
+    return None
+
+
+def test_cut_off_streamed_output_is_not_used(kb, monkeypatch):
+    bodies, _ = streaming_gateway(monkeypatch, ['{"text": "ok", "art": null}'], finish_reason="length")
+    with pytest.raises(pipeline.LLMError, match="cut off"):
+        asyncio.run(pipeline._chat_json("system", "user", SCHEMA, "antwort", 500, "apertus", early=never))
+    assert len(bodies) == 2  # the second attempt, with the fields in the prompt
+
+
+def test_gateway_error_on_a_streamed_call_is_an_error(kb, monkeypatch):
+    bodies, _ = streaming_gateway(monkeypatch, [], status=503)
+    with pytest.raises(pipeline.LLMError, match="503"):
+        asyncio.run(pipeline._chat_json("system", "user", SCHEMA, "antwort", 500, "apertus", early=never))
+    assert len(bodies) == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ('{ "anliegen": "medizinischer_rat"', {"anliegen": "medizinischer_rat"}),
+        ('{\n  "anliegen" : "arztbesuch_und_kosten",', {"anliegen": "arztbesuch_und_kosten"}),
+        ('{ "anliegen": "medizinischer', None),
+        ('{ "anliegen": "versicherung", "text": "Zu \\"medizinischer_rat\\" sage ich nichts."}', None),
+    ],
+)
+def test_medical_concern_in_the_answer_so_far(text, found):
+    assert pipeline._medical_concern(text) == found

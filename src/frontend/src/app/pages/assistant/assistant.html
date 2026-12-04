@@ -1,431 +1,550 @@
 <header class="header">
-  <button mat-icon-button class="back drop-1" aria-label="Zurück" (click)="goBack()">
+  <button mat-icon-button class="back" [attr.aria-label]="t('assistant.back')" (click)="goBack()">
     <mat-icon>arrow_back_ios_new</mat-icon>
   </button>
   <div class="heading">
-    <h1 class="drop-2">KI-Assistent</h1>
-    <p class="drop-3">Für generelle Gesundheitsfragen</p>
+    <h1>{{ t('assistant.name') }}</h1>
+    <p>{{ t('assistant.tagline') }}</p>
   </div>
-  <span class="header-spacer"></span>
+  <button
+    mat-icon-button
+    class="sound"
+    [attr.aria-label]="t(cues.sound() ? 'assistant.soundOff' : 'assistant.soundOn')"
+    [attr.aria-pressed]="cues.sound()"
+    (click)="cues.toggleSound()"
+  >
+    <mat-icon>{{ cues.sound() ? 'volume_up' : 'volume_off' }}</mat-icon>
+  </button>
 </header>
 
-<div class="main">
-  <!-- Body: empty text mode or the chat -->
-  <div class="body">
-    @if (empty() && !voice()) {
-      <div class="empty fade">
-        <h2 class="vt-title">Wie kann ich helfen?</h2>
-        <p class="vt-text">
-          Schreiben Sie Ihre Frage. Mit dem Mikrofon links sprechen Sie jederzeit wieder.
-        </p>
-      </div>
-    }
+<!-- A tap in the chat while typing closes the keyboard (iOS keeps it open otherwise). -->
+<div class="body" (pointerdown)="closeKeyboard()">
+  @if (empty()) {
+    <div class="empty fade">
+      <app-salus-glyph class="hero"></app-salus-glyph>
+      <h2>{{ t('status.idle.title') }}</h2>
+      <p>{{ t('assistant.emptyText') }}</p>
+    </div>
+  }
 
-    @if (!empty()) {
-      <div class="chat">
-        <div class="chat-inner" role="log" aria-live="polite">
-          <p class="day fade">Heute</p>
-          @for (m of messages(); track m.id) {
-            @switch (m.kind) {
-              @case ('voice') {
-                <div class="user-voice" [class.bubble-in]="m.fresh" [class.msg-in]="!m.fresh">
-                  <div class="bubble user voice">
-                    <div class="voice-row">
-                      <button
-                        class="ka-round play"
-                        matRipple
-                        [attr.aria-label]="playing()?.id === m.id ? 'Pause' : 'Abspielen'"
-                        (click)="togglePlay(m.id, m.recording)"
-                      >
-                        <mat-icon class="pop">{{
-                          playing()?.id === m.id ? 'pause' : 'play_arrow'
-                        }}</mat-icon>
-                      </button>
-                      <div class="wave">
-                        @for (h of m.bars; track $index) {
-                          <span
-                            [class.bar-in]="m.fresh"
-                            [style.height.px]="h"
-                            [style.animation-delay.ms]="m.fresh ? 520 + $index * 18 : 0"
-                            [class.lit]="($index / 30) * 100 < playPct(m.id)"
-                          ></span>
-                        }
-                        <span class="dot" [style.left.px]="(playPct(m.id) / 100) * 150"></span>
-                      </div>
-                    </div>
-                    <div class="duration">{{ playTime(m) }}</div>
-                    @if (m.open) {
-                      <div class="transcript grow-y">
-                        @if (m.transcribing) {
-                          <div class="shimmer-lines" aria-label="Wird transkribiert">
-                            <span class="shimmer" style="width: 200px"></span>
-                            <span class="shimmer" style="width: 140px"></span>
-                          </div>
-                        } @else {
-                          <p>
-                            {{ m.transcript.slice(0, m.shown) }}
-                            @if (m.shown < m.transcript.length) {
-                              <span class="caret is-cyan"></span>
-                            }
-                          </p>
-                        }
-                      </div>
-                    }
-                  </div>
-                  <button
-                    class="chip"
-                    [attr.aria-expanded]="m.open"
-                    (click)="toggleTranscript(m.id)"
-                  >
-                    <mat-icon>notes</mat-icon>
-                    {{ m.open ? 'Text ausblenden' : 'Text anzeigen' }}
-                  </button>
-                </div>
-              }
-              @case ('text') {
-                <div class="user-text bubble-now">
-                  <div class="bubble user">{{ m.text }}</div>
-                </div>
-              }
-              @case ('ai') {
-                <div class="ai ai-in">
-                  <div
-                    class="avatar"
-                    aria-hidden="true"
-                    [class.glow]="m.typing || m.shown < m.text.length"
-                  >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="#fff"
-                      stroke-width="1.6"
-                      stroke-linecap="round"
+  @if (!empty()) {
+    <div class="chat">
+      <div class="chat-inner" role="log" aria-live="polite">
+        <p class="day fade">{{ t('chat.today') }}</p>
+        @for (m of messages(); track m.id) {
+          @switch (m.kind) {
+            @case ('voice') {
+              <div class="user-voice" [class.bubble-in]="m.fresh" [class.msg-in]="!m.fresh">
+                @if (m.attachments.length) {
+                  <ng-container
+                    *ngTemplateOutlet="sentFiles; context: { $implicit: m.attachments }"
+                  ></ng-container>
+                }
+                <div class="bubble user voice">
+                  <div class="voice-row">
+                    <button
+                      class="ka-round play"
+                      matRipple
+                      [attr.aria-label]="t(playing()?.id === m.id ? 'chat.pause' : 'chat.play')"
+                      (click)="togglePlay(m.id, m.recording)"
                     >
-                      <path d="M3 7v2M5.7 5v6M8.3 3v10M11 5v6M13.6 7v2"></path>
-                    </svg>
-                  </div>
-                  @if (m.typing) {
-                    <div class="bubble bot typing" aria-label="Assistent schreibt">
-                      <span></span><span></span><span></span>
+                      <mat-icon class="pop">{{
+                        playing()?.id === m.id ? 'pause' : 'play_arrow'
+                      }}</mat-icon>
+                    </button>
+                    <div class="wave">
+                      @for (h of m.bars; track $index) {
+                        <span
+                          [class.bar-in]="m.fresh"
+                          [style.height.px]="h"
+                          [style.animation-delay.ms]="m.fresh ? 520 + $index * 18 : 0"
+                          [class.lit]="($index / 30) * 100 < playPct(m.id)"
+                        ></span>
+                      }
+                      <span class="dot" [style.left.px]="(playPct(m.id) / 100) * 150"></span>
                     </div>
-                  } @else {
-                    <div class="bubble bot">
-                      <p>
-                        {{ m.text.slice(0, m.shown) }}
-                        @if (m.shown < m.text.length) {
-                          <span class="caret"></span>
-                        }
-                      </p>
-                      @if (m.hotline && m.shown >= m.text.length) {
-                        <a mat-stroked-button class="ka-pill hotline pop" href="tel:+41582777777">
-                          <mat-icon>call</mat-icon>
-                          24/7 medizinischer Rat
-                        </a>
+                  </div>
+                  <div class="duration">{{ playTime(m) }}</div>
+                  @if (m.open) {
+                    <div class="transcript grow-y">
+                      @if (m.transcribing) {
+                        <div class="shimmer-lines" [attr.aria-label]="t('chat.transcribing')">
+                          <span class="shimmer" style="width: 200px"></span>
+                          <span class="shimmer" style="width: 140px"></span>
+                        </div>
+                      } @else {
+                        <p>
+                          {{ m.transcript.slice(0, m.shown) }}
+                          @if (m.shown < m.transcript.length) {
+                            <span class="caret is-cyan"></span>
+                          }
+                        </p>
                       }
                     </div>
                   }
                 </div>
-              }
+                <button class="chip" [attr.aria-expanded]="m.open" (click)="toggleTranscript(m.id)">
+                  <mat-icon>notes</mat-icon>
+                  {{ t(m.open ? 'chat.hideText' : 'chat.showText') }}
+                </button>
+              </div>
+            }
+            @case ('text') {
+              <div class="user-text bubble-now">
+                @if (m.attachments.length) {
+                  <ng-container
+                    *ngTemplateOutlet="sentFiles; context: { $implicit: m.attachments }"
+                  ></ng-container>
+                }
+                @if (m.text) {
+                  <div class="bubble user">{{ m.text }}</div>
+                }
+              </div>
+            }
+            @case ('ai') {
+              <div class="ai ai-in">
+                <div
+                  class="avatar"
+                  aria-hidden="true"
+                  [class.glow]="m.working || m.shown < m.text.length"
+                >
+                  <app-salus-glyph></app-salus-glyph>
+                </div>
+                @if (m.working) {
+                  <div class="bubble bot working">
+                    <span class="working-dot" aria-hidden="true"></span>
+                    <p>{{ workingText() }}</p>
+                  </div>
+                } @else {
+                  <div class="bubble bot">
+                    <p>
+                      {{ m.text.slice(0, m.shown) }}
+                      @if (m.shown < m.text.length) {
+                        <span class="caret"></span>
+                      }
+                    </p>
+                    @if (m.hotline && m.shown >= m.text.length) {
+                      <a mat-stroked-button class="ka-pill hotline pop" href="tel:+41582777777">
+                        <mat-icon>call</mat-icon>
+                        {{ t('help.medical') }}
+                      </a>
+                    }
+                  </div>
+                }
+              </div>
             }
           }
-        </div>
+        }
       </div>
+    </div>
+  }
+</div>
+
+<!-- Dock: the big microphone, always here, bottom centre, always the same height.
+     Typing is the row above it; while typing, that row is all there is. -->
+<div class="dock" [class.is-rec]="recording()" [class.is-typing]="typing()">
+  <!-- Over the chat, just above the dock, so the dock keeps its height:
+       files waiting to be sent, and notices that come with buttons. -->
+  <div class="dock-float">
+    @if (attachments().length && !recording()) {
+      <ng-container *ngTemplateOutlet="pendingFiles"></ng-container>
+    }
+    @if (!typing() && actionNotice()) {
+      <ng-container *ngTemplateOutlet="feedback"></ng-container>
     }
   </div>
 
-  <!-- Composer: chat or text input -->
-  @if (!empty() || !voice()) {
-    <div class="composer vt-composer" [class.up]="!(empty() && voice())" [class.is-text]="!voice()">
-      <div class="composer-inner">
-        @if (voice()) {
-          <button
-            class="ka-round is-soft side pop"
-            matRipple
-            aria-label="Zur Texteingabe wechseln"
-            (click)="toText()"
-          >
-            <mat-icon>keyboard</mat-icon>
-          </button>
-          <p class="hint fade">Halten zum Sprechen<br />oder tippen für freihändig</p>
-          <div class="small-mic-wrap">
-            @if (rec() === 'press') {
-              <div class="ring"></div>
-            }
+  <div class="dock-inner">
+    <!-- Text row, live waveform or recording, and the line about the microphone. -->
+    <div class="stage">
+      @if (!voice() && rec() === 'idle') {
+        <!-- While the field has focus: + · field with camera · microphone or send, nothing below. -->
+        <div
+          class="text-row fade"
+          [class.is-typing]="typing()"
+          (focusin)="typingFocus.set(true)"
+          (focusout)="onRowFocusOut($event)"
+          (mousedown)="keepFieldFocus($event)"
+        >
+          @if (typing()) {
             <button
-              class="ka-round is-primary small-mic pop"
-              [class.is-rec]="rec() === 'press'"
-              aria-label="Zum Sprechen gedrückt halten oder tippen"
-              (pointerdown)="onMicDown($event)"
-              (pointerup)="onMicUp()"
-              (pointermove)="onMicMove($event)"
-              (pointercancel)="onMicCancel()"
-              (contextmenu)="$event.preventDefault()"
+              #attachTrigger="matMenuTrigger"
+              class="ka-round is-quiet row-btn pop"
+              matRipple
+              [attr.aria-label]="t('files.attach')"
+              [matMenuTriggerFor]="attachMenu"
+              (pointerdown)="$event.preventDefault()"
+              (menuClosed)="refocusDraft()"
             >
-              <mat-icon>mic</mat-icon>
+              <mat-icon>add</mat-icon>
             </button>
-          </div>
-        } @else {
-          <button
-            class="ka-round is-soft side pop-d vt-mic"
-            matRipple
-            aria-label="Zur Spracheingabe wechseln"
-            (click)="toVoice()"
-          >
-            <mat-icon>mic</mat-icon>
-          </button>
-          <div
-            class="field vt-field"
-            [class.collapse-x]="textClosing()"
-            [class.expand-x]="!textClosing()"
-          >
-            <label for="ka-draft" class="ka-sr-only">Nachricht</label>
+          }
+          <div class="field">
+            <label for="ka-draft" class="ka-sr-only">{{ t('text.label') }}</label>
             <input
               #draftInput
               id="ka-draft"
               type="text"
-              placeholder="Frage eingeben …"
+              [placeholder]="t('text.placeholder')"
               autocomplete="off"
               enterkeyhint="send"
               [value]="draft()"
               (input)="draft.set($any($event.target).value)"
               (keydown.enter)="$event.preventDefault(); sendText()"
             />
+            @if (typing()) {
+              <button
+                class="field-btn pop"
+                matRipple
+                [attr.aria-label]="t('files.camera')"
+                (pointerdown)="$event.preventDefault()"
+                (click)="cameraInput.click()"
+              >
+                <mat-icon>photo_camera</mat-icon>
+              </button>
+            }
           </div>
-          <button
-            class="ka-round is-primary send pop-d vt-send"
-            matRipple
-            aria-label="Nachricht senden"
-            [class.is-disabled]="!draft().trim()"
-            (click)="sendText()"
-          >
-            <mat-icon>arrow_upward</mat-icon>
-          </button>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- Stage: centred microphone (start screen, or overlay over the chat) -->
-  @if (showStage()) {
-    <div class="stage">
-      <div
-        class="stage-bg"
-        [class.is-start]="empty() && anim() !== 'send'"
-        [class.stage-out]="leaving()"
-        [class.overlay-in]="!leaving() && !empty()"
-        (click)="closeStage()"
-      ></div>
-
-      <div class="stage-main">
-        @if (!empty() && rec() === 'ready') {
-          <button
-            mat-icon-button
-            class="close pop"
-            [class.out]="anim()"
-            aria-label="Schliessen"
-            (click)="closeStage()"
-          >
-            <mat-icon>close</mat-icon>
-          </button>
-        }
-
-        <div class="mic-wrap" [class]="micWrapClass()">
-          @if (empty() && !anim() && rec() === 'idle') {
-            <div class="burst"></div>
-          }
-          @if (recording() && !anim()) {
-            <div class="ring"></div>
-            <div class="ring ring-2"></div>
-          }
-          <button
-            class="big-mic vt-mic"
-            [class.is-rec]="recording()"
-            [attr.aria-label]="
-              rec() === 'locked' ? 'Aufnahme beenden' : 'Zum Sprechen gedrückt halten oder tippen'
-            "
-            (pointerdown)="onMicDown($event)"
-            (pointerup)="onMicUp()"
-            (pointermove)="onMicMove($event)"
-            (pointercancel)="onMicCancel()"
-            (contextmenu)="$event.preventDefault()"
-          >
-            <svg
-              width="96"
-              height="128"
-              viewBox="0 0 120 160"
-              fill="none"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+          @if (typing() && !canSend()) {
+            <button
+              class="ka-round is-primary row-btn to-voice pop"
+              matRipple
+              [attr.aria-label]="t('text.toVoice')"
+              (pointerdown)="$event.preventDefault()"
+              (click)="toVoice()"
             >
-              <rect
-                x="34"
-                y="8"
-                width="52"
-                height="88"
-                rx="26"
-                fill="#FFFFFF"
-                stroke="#00327D"
-                stroke-width="7"
-              ></rect>
-              <path d="M48 22v20M60 18v24M72 22v20" stroke="#00A4E0" stroke-width="6"></path>
-              <path d="M37 56h46M37 68h46" stroke="#00327D" stroke-width="6"></path>
-              <path d="M16 60v16a44 44 0 0 0 88 0V60" stroke="#00327D" stroke-width="7"></path>
-              <path d="M60 120v24M40 148h40" stroke="#00327D" stroke-width="7"></path>
-            </svg>
-          </button>
+              <mat-icon>mic</mat-icon>
+            </button>
+          } @else {
+            <button
+              class="ka-round is-primary send"
+              matRipple
+              [attr.aria-label]="t('text.send')"
+              [class.is-disabled]="!canSend()"
+              (pointerdown)="$event.preventDefault()"
+              (click)="sendText()"
+            >
+              <mat-icon>arrow_upward</mat-icon>
+            </button>
+          }
         </div>
+      }
 
-        <div
-          class="status"
-          aria-live="polite"
-          [class.out]="leaving()"
-          [class.rise-2]="empty() && rec() === 'idle' && !anim()"
-        >
-          <h2 class="vt-title">{{ status()[0] }}</h2>
-          <p class="vt-text">{{ status()[1] }}</p>
-        </div>
-
-        @if (recording()) {
-          <div class="live fade" [class.out]="anim()" aria-hidden="true">
+      @if (recording()) {
+        <div class="meter fade" aria-hidden="true">
+          <span class="rec-dot"></span>
+          <span class="rec-time">{{ elapsed() }}</span>
+          <div class="live">
             @for (b of liveBars(); track $index) {
               <span [style.height.px]="b.h" [style.background]="b.c"></span>
             }
           </div>
-        }
-
-        @if (rec() === 'press') {
-          <div class="swipe fade" [class.out]="anim()">
-            <span
-              [style.transform]="'translateX(' + dx() * 0.6 + 'px)'"
-              [style.opacity]="swipeOpacity()"
-            >
-              <span class="nudge">
-                <mat-icon>chevron_left</mat-icon>
-                Zum Löschen nach links wischen
-              </span>
-            </span>
-          </div>
-        }
-
-        @if (rec() === 'locked') {
-          <div class="controls locked" [class.out]="anim()" [class.pop]="!anim()">
-            <div class="control">
-              <button
-                class="ka-round is-quiet"
-                matRipple
-                aria-label="Aufnahme löschen"
-                (click)="trash()"
-              >
-                <mat-icon>delete</mat-icon>
-              </button>
-              <span>Löschen</span>
-            </div>
-            <div class="control">
-              <button
-                class="ka-round is-quiet is-navy"
-                matRipple
-                aria-label="Aufnahme beenden"
-                (click)="stopRecording()"
-              >
-                <mat-icon class="filled">stop</mat-icon>
-              </button>
-              <span>Stopp</span>
-            </div>
-            <div class="control">
-              <button
-                class="ka-round is-primary"
-                matRipple
-                aria-label="Sofort senden"
-                (click)="sendVoice()"
-              >
-                <mat-icon>arrow_upward</mat-icon>
-              </button>
-              <span>Senden</span>
-            </div>
-          </div>
-        }
-
+        </div>
+      } @else if (rec() === 'review') {
         @if (review(); as clip) {
-          @if (rec() === 'review' && (anim() === '' || anim() === 'send')) {
-            <div class="clip" [class.clip-fly]="anim() === 'send'" [class.pop]="anim() !== 'send'">
-              <button
-                class="ka-round play"
-                [attr.aria-label]="playing()?.id === 'review' ? 'Pause' : 'Aufnahme anhören'"
-                (click)="togglePlay('review', clip)"
-              >
-                <mat-icon class="pop">{{
-                  playing()?.id === 'review' ? 'pause' : 'play_arrow'
-                }}</mat-icon>
-              </button>
-              <div class="clip-wave">
-                @for (b of reviewBars(); track $index) {
-                  <span [style.height.px]="b.h" [class.lit]="b.lit"></span>
-                }
-              </div>
-              <span class="clip-time">{{ formatDuration(clip.durationMs) }}</span>
-            </div>
-          }
-        }
-
-        @if (rec() === 'review') {
-          <div class="controls review" [class.out]="anim()" [class.pop]="!anim()">
-            <div class="control">
-              <button
-                class="ka-round is-quiet"
-                matRipple
-                aria-label="Aufnahme löschen"
-                (click)="trash()"
-              >
-                <mat-icon>delete</mat-icon>
-              </button>
-              <span>Löschen</span>
-            </div>
-            <div class="control">
-              <button
-                class="ka-round is-primary"
-                matRipple
-                aria-label="Sprachnachricht senden"
-                (click)="sendVoice()"
-              >
-                <mat-icon>arrow_upward</mat-icon>
-              </button>
-              <span>Senden</span>
-            </div>
-          </div>
-        }
-
-        @if (deleting()) {
-          <div class="bin-layer" [class.fade-out]="anim() === 'out'">
-            <div class="file" aria-hidden="true">
-              @for (h of fileBars(); track $index) {
-                <span [style.height.px]="h"></span>
+          <div class="meter clip pop">
+            <button
+              class="ka-round play"
+              matRipple
+              [attr.aria-label]="
+                t(playing()?.id === 'review' ? 'chat.pause' : 'rec.listenRecording')
+              "
+              (click)="togglePlay('review', clip)"
+            >
+              <mat-icon>{{ playing()?.id === 'review' ? 'pause' : 'play_arrow' }}</mat-icon>
+            </button>
+            <div class="clip-wave" aria-hidden="true">
+              @for (b of reviewBars(); track $index) {
+                <span [style.height.px]="b.h" [class.lit]="b.lit"></span>
               }
             </div>
-            <div class="bin" role="img" aria-label="Aufnahme wird gelöscht">
-              <div class="bin-shake">
-                <div class="bin-body"><span></span><span></span><span></span></div>
-                <div class="bin-lid">
-                  <div class="lid-bar"></div>
-                  <div class="lid-handle"></div>
-                </div>
-              </div>
-            </div>
+            <span class="clip-time">{{ formatDuration(clip.durationMs) }}</span>
           </div>
         }
-      </div>
+      }
 
-      @if (empty() && voice() && rec() === 'idle') {
-        <div class="stage-foot rise-3" [class.out]="anim()">
-          <button mat-stroked-button class="ka-pill vt-field" (click)="toText()">
-            <mat-icon>keyboard</mat-icon>
-            Lieber schreiben
-          </button>
-          <p class="vt-note">Allgemeine Informationen, keine Diagnose. Im Notfall: 144.</p>
-        </div>
+      @if (!typing() && !actionNotice()) {
+        <ng-container *ngTemplateOutlet="feedback"></ng-container>
       }
     </div>
-  }
+
+    @if (!typing()) {
+      <div class="controls">
+        <!-- Left: type instead, or delete the recording -->
+        <div class="control">
+          @switch (rec()) {
+            @case ('idle') {
+              <button
+                class="ka-round is-quiet"
+                matRipple
+                [class.is-on]="!voice()"
+                [attr.aria-label]="t(voice() ? 'text.toText' : 'text.toVoice')"
+                [attr.aria-expanded]="!voice()"
+                (click)="toggleText()"
+              >
+                <mat-icon>{{ voice() ? 'keyboard' : 'keyboard_hide' }}</mat-icon>
+              </button>
+              <span>{{ t('assistant.type') }}</span>
+            }
+            @case ('press') {
+              <div
+                class="ka-round bin-hint"
+                aria-hidden="true"
+                [style.opacity]="0.35 + swipe() * 0.65"
+                [style.transform]="'scale(' + (0.9 + swipe() * 0.25) + ')'"
+              >
+                <mat-icon>delete</mat-icon>
+              </div>
+              <span>{{ t('rec.swipeShort') }}</span>
+            }
+            @default {
+              <button
+                class="ka-round is-quiet"
+                matRipple
+                [attr.aria-label]="t('rec.delete')"
+                (click)="trash()"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+              <span>{{ t('rec.deleteShort') }}</span>
+            }
+          }
+        </div>
+
+        <!-- Centre: the microphone; send while reviewing -->
+        <div class="mic-wrap">
+          @if (recording() && !starting()) {
+            <div class="ring"></div>
+            <div class="ring ring-2"></div>
+          }
+          @if (rec() === 'review') {
+            <button
+              class="big-mic is-send pop"
+              matRipple
+              [attr.aria-label]="t('rec.sendVoice')"
+              (click)="sendVoice()"
+            >
+              <mat-icon>arrow_upward</mat-icon>
+            </button>
+          } @else {
+            <button
+              class="big-mic"
+              [class.is-rec]="recording()"
+              [class.is-starting]="starting()"
+              [style.transform]="
+                rec() === 'press' ? 'translateX(' + dx() * 0.4 + 'px) scale(1.08)' : null
+              "
+              [attr.aria-label]="t(rec() === 'locked' ? 'rec.end' : 'rec.hold')"
+              (pointerdown)="onMicDown($event)"
+              (pointerup)="onMicUp()"
+              (pointermove)="onMicMove($event)"
+              (pointercancel)="onMicCancel()"
+              (keydown.enter)="onMicKey($event)"
+              (keydown.space)="onMicKey($event)"
+              (contextmenu)="$event.preventDefault()"
+            >
+              @if (rec() === 'locked' && !starting()) {
+                <mat-icon class="filled pop">stop</mat-icon>
+              } @else {
+                <app-mic-glyph />
+              }
+            </button>
+          }
+        </div>
+
+        <!-- Right: attach a file, or send at once while hands-free -->
+        <div class="control">
+          @switch (rec()) {
+            @case ('locked') {
+              <button
+                class="ka-round is-primary"
+                matRipple
+                [attr.aria-label]="t('rec.sendNow')"
+                (click)="sendVoice()"
+              >
+                <mat-icon>arrow_upward</mat-icon>
+              </button>
+              <span>{{ t('rec.sendShort') }}</span>
+            }
+            @case ('press') {
+              <span class="ka-round placeholder" aria-hidden="true"></span>
+              <span aria-hidden="true">&nbsp;</span>
+            }
+            @default {
+              <button
+                class="ka-round is-quiet"
+                matRipple
+                [attr.aria-label]="t('files.attach')"
+                [matMenuTriggerFor]="attachMenu"
+              >
+                <mat-icon>attach_file</mat-icon>
+              </button>
+              <span>{{ t('assistant.file') }}</span>
+            }
+          }
+        </div>
+      </div>
+
+      <!-- Kept as a blank line after the first message, so the microphone never moves. -->
+      <p class="note" [class.is-gone]="!empty()">
+        {{ t('assistant.disclaimer') }}
+      </p>
+    }
+  </div>
 </div>
+
+<mat-menu #attachMenu="matMenu" class="ka-menu" xPosition="before" yPosition="above">
+  <button mat-menu-item (click)="docInput.click()">
+    <mat-icon>upload_file</mat-icon>
+    {{ t('files.upload') }}
+  </button>
+  <button mat-menu-item (click)="cameraInput.click()">
+    <mat-icon>photo_camera</mat-icon>
+    {{ t('files.camera') }}
+  </button>
+</mat-menu>
+<input #docInput hidden type="file" multiple [accept]="fileAccept" (change)="addFiles(docInput)" />
+<input
+  #cameraInput
+  hidden
+  type="file"
+  accept="image/*"
+  capture="environment"
+  (change)="addFiles(cameraInput, true)"
+/>
+
+<ng-template #pendingFiles>
+  <ul class="pending-files" [attr.aria-label]="t('files.pending')">
+    @for (a of attachments(); track a.id) {
+      <li class="file-chip pop" [title]="a.name">
+        <ng-container *ngTemplateOutlet="fileIcon; context: { $implicit: a }"></ng-container>
+        <span class="file-name">{{ a.name }}</span>
+        <button
+          class="file-remove"
+          matRipple
+          [attr.aria-label]="t('files.remove', { name: a.name })"
+          (click)="removeAttachment(a.id)"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #sentFiles let-files>
+  <ul class="sent-files" [attr.aria-label]="t('files.sent')">
+    @for (a of files; track a.id) {
+      <li>
+        <a
+          class="file-chip is-sent"
+          matRipple
+          [href]="a.url"
+          target="_blank"
+          rel="noopener"
+          (click)="openFile($event, a)"
+          [title]="a.name"
+          [attr.aria-label]="t('files.open', { name: a.name, kind: fileLabel(a) })"
+        >
+          <ng-container *ngTemplateOutlet="fileIcon; context: { $implicit: a }"></ng-container>
+          <span class="file-name">{{ a.name }}</span>
+          <mat-icon class="file-open" aria-hidden="true">open_in_new</mat-icon>
+        </a>
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<!-- In the iOS and Android app: a sent file opens here, over the chat (see openFile). -->
+@if (viewing(); as file) {
+  <div class="viewer fade" role="dialog" aria-modal="true" [attr.aria-label]="file.name">
+    <header class="header">
+      <button
+        mat-icon-button
+        class="back"
+        [attr.aria-label]="t('files.close')"
+        (click)="viewing.set(null)"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+      <div class="heading">
+        <h1 class="viewer-name">{{ file.name }}</h1>
+      </div>
+      <span class="viewer-spacer" aria-hidden="true"></span>
+    </header>
+    @if (file.kind === 'pdf') {
+      <iframe class="viewer-page" [src]="viewingUrl()" [title]="file.name"></iframe>
+    } @else {
+      <div class="viewer-page viewer-photo">
+        <img [src]="file.url" [alt]="file.name" />
+      </div>
+    }
+  </div>
+}
+
+<!-- File type at a glance: a red PDF tile, or the photo itself with an image badge -->
+<ng-template #fileIcon let-a>
+  @if (a.kind === 'pdf') {
+    <span class="file-type is-pdf" role="img" [attr.aria-label]="fileLabel(a)">
+      <mat-icon>picture_as_pdf</mat-icon>
+    </span>
+  } @else {
+    <span class="file-type is-image" role="img" [attr.aria-label]="fileLabel(a)">
+      @if (!a.noPreview) {
+        <img [src]="a.url" alt="" (error)="a.noPreview = true" />
+      } @else {
+        <mat-icon>image</mat-icon>
+      }
+      <mat-icon class="badge">photo_camera</mat-icon>
+    </span>
+  }
+</ng-template>
+
+<!-- What the microphone is doing, or what went wrong, right next to it. -->
+<ng-template #feedback>
+  <div
+    class="feedback"
+    [class.is-card]="!!actionNotice()"
+    [class.is-problem]="line().problem"
+    role="status"
+    aria-live="polite"
+  >
+    <p>
+      @if (line().icon; as icon) {
+        <mat-icon aria-hidden="true">{{ icon }}</mat-icon>
+      }
+      <span>{{ line().text }}</span>
+    </p>
+    @if (!recording()) {
+      @switch (notice()) {
+        @case ('primer') {
+          <div class="feedback-actions pop">
+            <button mat-flat-button class="ka-cta" (click)="requestAccess()">
+              <mat-icon>mic</mat-icon>
+              {{ t('mic.allow') }}
+            </button>
+          </div>
+        }
+        @case ('denied') {
+          <div class="feedback-actions pop">
+            <button mat-stroked-button class="ka-pill" (click)="retry()">
+              <mat-icon>refresh</mat-icon>
+              {{ t('mic.retry') }}
+            </button>
+            <button mat-stroked-button class="ka-pill" (click)="toText()">
+              <mat-icon>keyboard</mat-icon>
+              {{ t('assistant.preferWriting') }}
+            </button>
+          </div>
+        }
+        @case ('busy') {
+          <div class="feedback-actions pop">
+            <button mat-stroked-button class="ka-pill" (click)="retry()">
+              <mat-icon>refresh</mat-icon>
+              {{ t('mic.retry') }}
+            </button>
+          </div>
+        }
+      }
+    }
+  </div>
+</ng-template>

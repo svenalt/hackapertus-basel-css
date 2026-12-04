@@ -5,7 +5,7 @@
   "runs": [
     "results/20261204-154505_text_official+bill+extended"
   ],
-  "note": "Q01-Q10 and B01-B02 answers are identical to the earlier runs, so those verdicts are copied from baseline_8b_claude.json.",
+  "note": "Q01-Q10 and B01-B02 answers are identical to the earlier runs, so those verdicts are copied from baseline_8b_claude.json (removed with those partial runs; still in git at commit 2443b08).",
   "reviews": {
     "Q01": {
       "behavior": "answer",

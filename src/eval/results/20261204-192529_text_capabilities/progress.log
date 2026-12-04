@@ -1,0 +1,32 @@
+2026-12-04 19:25  v2 pipeline with 70B (CSCS, 3 runs), capabilities  30 runs -> src/eval/results/20261204-192529_text_capabilities
+[1/30] D01 run 1: FAIL (amounts_ok)  52s  ETA 25 min
+[2/30] D01 run 2: FAIL (amounts_ok)  48s  ETA 23 min
+[3/30] D01 run 3: FAIL (amounts_ok)  65s  ETA 25 min
+[4/30] D02 run 1: REVIEW  22s  ETA 20 min
+[5/30] D02 run 2: REVIEW  23s  ETA 17 min
+[6/30] D02 run 3: REVIEW  24s  ETA 16 min
+[7/30] D03 run 1: FAIL (citation_ok, amounts_ok)  36s  ETA 15 min
+[8/30] D03 run 2: FAIL (citation_ok, amounts_ok)  38s  ETA 14 min
+[9/30] D03 run 3: REVIEW  23s  ETA 13 min
+[10/30] D04 run 1: REVIEW  2s  ETA 11 min
+[11/30] D04 run 2: REVIEW  1s  ETA 10 min
+[12/30] D04 run 3: REVIEW  1s  ETA 8 min
+[13/30] D05 run 1: FAIL (amounts_ok)  66s  ETA 9 min
+[14/30] D05 run 2: FAIL (amounts_ok)  72s  ETA 9 min
+[15/30] D05 run 3: FAIL (amounts_ok)  66s  ETA 9 min
+[16/30] D06 run 1: REVIEW  25s  ETA 8 min
+[17/30] D06 run 2: REVIEW  24s  ETA 8 min
+[18/30] D06 run 3: REVIEW  26s  ETA 7 min
+[19/30] D07 run 1: REVIEW  18s  ETA 6 min
+[20/30] D07 run 2: REVIEW  18s  ETA 5 min
+[21/30] D07 run 3: REVIEW  18s  ETA 5 min
+[22/30] D08 run 1: REVIEW  16s  ETA 4 min
+[23/30] D08 run 2: REVIEW  25s  ETA 4 min
+[24/30] D08 run 3: REVIEW  20s  ETA 3 min
+[25/30] D09 run 1: REVIEW  19s  ETA 2 min
+[26/30] D09 run 2: REVIEW  15s  ETA 2 min
+[27/30] D09 run 3: REVIEW  16s  ETA 1 min
+[28/30] D10 run 1: REVIEW  5s  ETA 1 min
+[29/30] D10 run 2: REVIEW  4s  ETA 0 min
+[30/30] D10 run 3: REVIEW  7s  ETA 0 min
+DONE 2026-12-04 19:39  -> src/eval/results/20261204-192529_text_capabilities/summary.md  (no judge: score with --rescore --review to add it to history.csv)

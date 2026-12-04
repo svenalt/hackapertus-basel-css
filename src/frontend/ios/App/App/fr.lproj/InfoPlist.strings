@@ -1,0 +1,2 @@
+/* Shown by iOS when the app first asks for the microphone. */
+"NSMicrophoneUsageDescription" = "Le micro sert à enregistrer votre question.";
