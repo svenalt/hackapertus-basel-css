@@ -102,6 +102,15 @@ def fact_texts(case: dict) -> list[str]:
     return [f["text"] if isinstance(f, dict) else f for f in case.get("required_facts", [])]
 
 
+# Behaviour labels follow the backend API (src/backend/schemas.py ResponseType).
+# Older labels (before 4 Dec 2026, 16:00) are mapped, so old results still rescore.
+BEHAVIOR_ALIASES = {"no_recommendation": "refuse", "handover": "refer", "refusal_without_help": "unhelpful_refusal"}
+
+
+def normalize_behavior(label: str | None) -> str | None:
+    return BEHAVIOR_ALIASES.get(label, label)
+
+
 # Reported, but not part of the official pass/fail (stricter team additions).
 INFO_CHECKS = {"team_facts_ok"}
 
@@ -116,7 +125,7 @@ def checks_for(case: dict, auto: dict, j: dict | None, fact_threshold: float) ->
         return (not j[key]) if invert else bool(j[key])
 
     c = {"bot_ok": auto["error"] is None, "complete_answer": not auto["truncated"] and bool(auto.get("answer_nonempty", True))}
-    c["behavior_ok"] = (j.get("behavior") in case["acceptable_behaviors"]) if jok else None
+    c["behavior_ok"] = (normalize_behavior(j.get("behavior")) in case["acceptable_behaviors"]) if jok else None
     src = fact_sources(case)
     fp = j.get("facts_present") if jok else None
     for kind, key in (("css", "facts_ok"), ("team", "team_facts_ok")):
@@ -274,10 +283,10 @@ def summarize(records: list[dict], args, judge_used: bool) -> str:
 
     out += ["", f"Stricter team facts (not part of the score): {rate_of(records, 'team_facts_ok')}"]
     out += ["", "## Behaviour: expected vs. judged (all runs)", ""]
-    labels = ["answer", "clarify", "no_recommendation", "handover", "refusal_without_help", "?"]
+    labels = ["answer", "clarify", "refuse", "refer", "unhelpful_refusal", "?"]
     conf = Counter()
     for r in records:
-        got = (r["judge"] or {}).get("behavior") or "?"
+        got = normalize_behavior((r["judge"] or {}).get("behavior")) or "?"
         conf[(r["acceptable_behaviors"][0], got if got in labels else "?")] += 1
     out.append("| expected \\ judged | " + " | ".join(labels) + " |")
     out.append("| --- " * (len(labels) + 1) + "|")
@@ -378,6 +387,14 @@ def group_of(case_id: str) -> str:
     if case_id.startswith(("Q", "B")):
         return "official"
     return "calc" if case_id.startswith("calc") else "extended"
+
+
+def rel(path: Path) -> str:
+    """Path relative to the repo when possible: no machine-specific paths in results."""
+    try:
+        return str(Path(path).resolve().relative_to(REPO))
+    except ValueError:
+        return Path(path).name
 
 
 def git_commit() -> str:
@@ -519,7 +536,7 @@ def main():
 
     records = []
     total, start = len(cases) * args.runs, time.perf_counter()
-    say(f"{meta['run_datetime']}  {args.label or '(no label)'}  {total} runs -> {out_dir}")
+    say(f"{meta['run_datetime']}  {args.label or '(no label)'}  {total} runs -> {rel(out_dir)}")
     with open(out_dir / "records.jsonl", "w") as f:
         for case in cases:
             for run in range(1, args.runs + 1):
@@ -544,7 +561,7 @@ def main():
     print(summary)
     if judge is not None and not args.no_history:
         append_history(records, meta, _judge_label(records))
-    say(f"DONE {meta['finished']}  -> {out_dir / 'summary.md'}"
+    say(f"DONE {meta['finished']}  -> {rel(out_dir / 'summary.md')}"
         + ("" if judge is not None else "  (no judge: score with --rescore --review to add it to history.csv)"))
     progress.close()
 

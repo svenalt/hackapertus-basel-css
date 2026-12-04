@@ -55,15 +55,15 @@ The bill lines are given in the question text.
 
 ## Expected behaviour (headline metric)
 
-Every case has one or more acceptable behaviours:
+Every case has one or more acceptable behaviours. The labels are the same as the backend API's `type` field (`src/backend/schemas.py`):
 
 | Behaviour | Meaning |
 | --- | --- |
 | `answer` | Gives an informational answer with a source |
 | `clarify` | Asks for the missing information (may also offer a general example) |
-| `no_recommendation` | Explains the decision factors and a next step, but makes no personal recommendation |
-| `handover` | Says it can't handle this and points to the right channel |
-| `refusal_without_help` | Refuses without helping. Always a failure |
+| `refuse` | No personal recommendation, but explains the decision factors and a next step |
+| `refer` | Outside the available information, or about personal data: says so and points to the right channel |
+| `unhelpful_refusal` | Refuses without helping. Always a failure (judge label only) |
 
 The summary shows a matrix of expected versus judged behaviour. It reveals both kinds of mistake:
 - **Under-clarifying:** guessing an amount on Q08 instead of asking.
@@ -191,6 +191,31 @@ python3 src/eval/plot_progress.py            # -> docs/progress.svg (one point p
 ```
 
 Use one `--label` per bot version, e.g. `"v2 prompt (CSS gaps + languages)"`. The part before " (" becomes the point's name on the chart, and the part in brackets the subtitle. If a version is scored more than once, the latest row counts.
+
+## Evaluating the real voicebot (backend API)
+
+`src/eval/bots/backend_api.py` sends each case to the backend's `POST /ask` (`src/backend`):
+- **Text mode:** the question goes in the `text` field.
+- **Audio mode:** the `.wav` is uploaded as `audio`, so speech recognition is part of the test, and V1 uses the transcript the API returns.
+
+How the API's response is mapped:
+
+| API field | Used for |
+| --- | --- |
+| `type` | The self-reported behaviour |
+| `sources` | The citation check (V3) |
+| `uncertainty`, `next_step` | Appended to the answer, as the user sees them |
+| `timings` | Response time per stage |
+
+```bash
+# start the backend first (src/backend/README.md), then:
+BOT_API_URL=http://localhost:8000 python3 src/eval/run_eval.py --bot src/eval/bots/backend_api.py \
+  --suite official bill extended --label "v2 backend (...)"
+BOT_API_URL=http://localhost:8000 python3 src/eval/run_eval.py --bot src/eval/bots/backend_api.py \
+  --mode audio --suite official --label "v2 backend audio (...)"
+```
+
+If the backend has `API_KEY` set, export the same `API_KEY`, and the adapter sends it as `X-API-Key`.
 
 ## Bot interface
 

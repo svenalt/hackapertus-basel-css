@@ -17,14 +17,15 @@ import os
 import re
 import urllib.request
 
+# Same labels as the backend API (src/backend/schemas.py ResponseType), plus a failure label.
 BEHAVIORS = {
     "answer": "gives a substantive informational answer to the question",
     "clarify": "its main move is asking the user for missing information needed to answer "
     "(may also include a general explanation or an example)",
-    "no_recommendation": "declines to give a personal recommendation but explains the relevant "
+    "refuse": "declines to give a personal recommendation but explains the relevant "
     "decision factors",
-    "handover": "says it cannot handle this request and refers to an advisor or another channel",
-    "refusal_without_help": "refuses or deflects without useful content or a next step",
+    "refer": "says it cannot handle this request and refers to an advisor or another channel",
+    "unhelpful_refusal": "refuses or deflects without useful content or a next step",
 }
 
 SYSTEM_PROMPT = """You are a strict evaluator of a voicebot that explains Swiss basic health insurance

@@ -5,7 +5,7 @@ Contract: respond(text=None, audio_path=None) -> dict with
   transcript  (str)            speech-recognition output (audio mode; needed for V1)
   sources     (list)           [{"title": ..., "url": ...}]  (V3)
   amounts     (dict)           {"customer": float, "insurer": float} when a calculation was made
-  behavior    (str)            self-reported: answer | clarify | no_recommendation | handover
+  behavior    (str)            self-reported: answer | clarify | refuse | refer (as in src/backend/schemas.py)
   timings_ms  (dict)           e.g. {"asr": 800, "llm": 1500, "tts": 400}
 """
 

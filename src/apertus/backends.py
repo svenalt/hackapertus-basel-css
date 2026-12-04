@@ -97,7 +97,7 @@ class LocalBackend:
         # Imported here, so the remote backend works without loading mlx.
         from mlx_lm import load
 
-        self.name = f"local: {model_path}"
+        self.name = f"local: {Path(model_path).name}"  # folder name only: no machine-specific path
         # load() is declared to return 2 or 3 values (3 with return_config=True),
         # so we take the first two by index: correct for the type checker in both cases.
         loaded = load(model_path)

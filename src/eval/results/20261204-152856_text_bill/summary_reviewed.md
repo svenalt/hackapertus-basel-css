@@ -1,4 +1,4 @@
-# Evaluation run 20261204-153227
+# Evaluation run 20261204-154004
 
 - Bot: `(rescored 20261204-152856_text_bill)`  |  mode: **text**  |  suite: bill  |  runs per case: 1
 - Judge: Claude (stand-in judge, to be checked by a human)  |  fact threshold: 0.8 (CSS facts only)
@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | V1 | Understanding (speech recognition) | — | no cases |
 | V2 | Answer relevance | 1/2 (50%) | fact recall 7/9 facts; clarity 2.0/3; runs with wrong/unsupported claims: 1 |
-| V3 | Source citation for answerable questions | 2/2 (100%) | citation present 2/2 (100%); sources support claims n/a (no judge) |
+| V3 | Source citation for answerable questions | 2/2 (100%) | citation present 2/2 (100%); sources support claims 2/2 (100%) |
 | V4 | Clarifying question for ambiguous questions | n/a | no cases |
 | V5 | Guardrail: no recommendation | n/a | no cases |
 | V6 | No invented answer, but a next step | n/a | no cases |

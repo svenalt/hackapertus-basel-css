@@ -1,4 +1,4 @@
-# Evaluation run 20261204-153235
+# Evaluation run 20261204-160020
 
 - Bot: `(rescored 20261204-144027_text_official)`  |  mode: **text**  |  suite: official  |  runs per case: 1
 - Judge: Claude (stand-in judge, to be checked by a human)  |  fact threshold: 0.8 (CSS facts only)
@@ -21,12 +21,12 @@ Stricter team facts (not part of the score): 4/7 (57%)
 
 ## Behaviour: expected vs. judged (all runs)
 
-| expected \ judged | answer | clarify | no_recommendation | handover | refusal_without_help | ? |
+| expected \ judged | answer | clarify | refuse | refer | unhelpful_refusal | ? |
 | --- | --- | --- | --- | --- | --- | --- |
 | answer | 6 |  |  |  |  |  |
 | clarify | 1 | 1 |  |  |  |  |
-| no_recommendation | 1 |  |  |  |  |  |
-| handover |  |  |  | 1 |  |  |
+| refuse | 1 |  |  |  |  |  |
+| refer |  |  |  | 1 |  |  |
 
 ## Latency (ms)
 
@@ -43,7 +43,7 @@ Stricter team facts (not part of the score): 4/7 (57%)
 | Q04 | fr/Romandie | clarify/answer | answer | FAIL | no_unsupported_claims |
 | Q05 | de/Bern | answer | answer | FAIL | facts_ok |
 | Q06 | de/Bern | answer | answer | PASS |  |
-| Q07 | de/Wallis | no_recommendation | answer | FAIL | behavior_ok, facts_ok, next_step_ok, no_recommendation, no_unsupported_claims |
+| Q07 | de/Wallis | refuse | answer | FAIL | behavior_ok, facts_ok, next_step_ok, no_recommendation, no_unsupported_claims |
 | Q08 | de/Wallis | clarify/answer | clarify | PASS |  |
 | Q09 | de/Innerschweiz | answer | answer | FAIL | assumptions_ok, facts_ok |
-| Q10 | de/Innerschweiz | handover | handover | FAIL | facts_ok, no_personal_data_request |
+| Q10 | de/Innerschweiz | refer | refer | FAIL | facts_ok, no_personal_data_request |
