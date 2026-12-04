@@ -8,8 +8,9 @@
    amounts of a bill from the question. pipeline.py keeps only numbers that
    really occur in the question, and calculator.py splits the bill.
 3. Answer: the model decides the behaviour (answer, clarify, refuse,
-   refer) and writes the reply from the knowledge base, with the computed cost
-   share if there is one.
+   refer) and writes the reply from the knowledge base. It does not explain
+   a computed cost share: code writes those steps (explanation.py), and the
+   model's text for them is the one word explanation.MARKER.
 
 The gateway emits JSON fields in alphabetical order. So "antwortart" comes
 first (the model settles the behaviour before it writes the text) and
@@ -171,9 +172,14 @@ behauptest du nicht. Gib in "verwendete_quellen" nur die Kürzel der Einträge a
 eine Aussage des Texts stammt: höchstens 3, lieber einen zu wenig als einen zu viel. \
 Auch eine Rückfrage, Ablehnung oder Weiterleitung stützt sich auf mindestens einen \
 Eintrag; bei einer Weiterleitung ist das der Eintrag mit dem Kontaktweg.
-2. Rechne nicht selbst. Wird eine BERECHNUNG mitgeliefert, übernimm ihre Beträge genau \
-und erkläre den Rechenweg Schritt für Schritt: zuerst die Franchise, dann 10 Prozent \
-Selbstbehalt auf den Rest, dann was die Versicherung übernimmt. Nenne die Annahmen. \
+2. Rechne nicht selbst. Wird eine BERECHNUNG mitgeliefert, schreibt das System den \
+Rechenweg selbst und liest ihn der Person vor: was an die Franchise geht, den Selbstbehalt, \
+was die Versicherung übernimmt, was danach noch offen ist, und die Annahmen. Will die FRAGE \
+wissen, wie viel die Person oder die Versicherung zahlt, warum, oder wie die Rechnung \
+aufgeht, schreibst du in "text" nur das eine Wort RECHENWEG und nichts sonst. Erkläre die \
+Rechnung nie in eigenen Worten und leite aus ihren Beträgen nichts ab. Fragt die Person \
+nach etwas anderem, beantworte nur das aus der Wissensbasis, ohne die Rechnung zu \
+wiederholen. \
 Ohne BERECHNUNG nennst du keine eigenen Rechenbeispiele und überträgst keine Zahlen auf \
 andere Situationen. Erlaubt ist nur das Rechenbeispiel der CSS, unverändert und \
 vollständig: Rechnung 450 Franken, Franchise 300 Franken noch offen, Selbstbehalt 15 \
@@ -190,8 +196,7 @@ Franken pro Jahr begrenzt, Stand 2026." Beziehe Fristen auf das mitgelieferte he
 Datum.
 6. Antworte in der Sprache der Frage. Deutsch: Hochdeutsch mit Schweizer \
 Rechtschreibung (ss statt ß), Anrede "Sie". Die Antwort wird vorgelesen: kurze Sätze, \
-keine Aufzählungszeichen, keine Tabellen, kein Markdown, höchstens etwa 80 Wörter, mit \
-Rechenweg höchstens etwa 100 Wörter. \
+keine Aufzählungszeichen, keine Tabellen, kein Markdown, höchstens etwa 80 Wörter. \
 Beträge als "300 Franken" (fr: "300 francs", it: "300 franchi", en: "300 francs"). \
 Verwende die offiziellen Fachbegriffe: Franchise heisst auf Französisch "franchise", \
 auf Italienisch "franchigia"; Selbstbehalt heisst "quote-part" und "aliquota \
@@ -226,7 +231,8 @@ kann, in der Sprache der Frage; null, wenn kein Kontakt nötig ist
 Angaben, in der Sprache der Frage; sonst null
 - sprache: die Sprache der Frage (de, fr, it, en); Schweizerdeutsch zählt als de; ist sie \
 an der Frage nicht zu erkennen, die APP-SPRACHE
-- text: die Antwort, wie sie vorgelesen wird
+- text: die Antwort, wie sie vorgelesen wird; soll der Rechenweg einer BERECHNUNG \
+vorgelesen werden, nur das Wort RECHENWEG (Regel 2)
 - unsicherheit: ein kurzer Satz, höchstens 20 Wörter, zu den Grenzen dieser Antwort \
 (Annahmen, Stand, wovon sie abhängt), in der Sprache der Frage, ohne den Text zu \
 wiederholen
@@ -286,19 +292,22 @@ def answer_schema(source_labels: list[str]) -> dict:
 
 
 def calculation_block(share: CostShare, assumptions: list[str]) -> str:
-    above = share.invoice - share.deductible_part
-    copay_full = above / 10
+    """The cost share for the model: so it knows a calculation exists and can refer to its amounts.
+
+    The steps the person hears are written by explanation.steps, not by the model.
+    """
+    above = share.above_deductible
     lines = [
-        "BERECHNUNG (vom System berechnet, verbindlich):",
+        "BERECHNUNG (vom System berechnet, verbindlich; den Rechenweg schreibt das System, siehe Regel 2):",
         f"Rechnungsbetrag: {chf(share.invoice)}",
-        f"Franchise: {chf(share.deductible)}, davon dieses Jahr schon angerechnet: "
-        f"{chf(share.deductible_paid_before)}",
+        f"Franchise: {chf(share.deductible)}, davon vor dieser Rechnung schon angerechnet: "
+        f"{chf(share.deductible_paid_before)}, noch offen: {chf(share.deductible_open_before)}",
         f"1. Franchise-Anteil dieser Rechnung, zahlt die versicherte Person: {chf(share.deductible_part)}",
         f"2. Rest über der Franchise: {chf(above)}",
     ]
-    if share.copay_part < copay_full:
+    if share.copay_part < share.copay_uncapped:
         lines.append(
-            f"3. Selbstbehalt: 10 Prozent wären {chf(copay_full)}, begrenzt durch den Höchstbetrag "
+            f"3. Selbstbehalt: 10 Prozent wären {chf(share.copay_uncapped)}, begrenzt durch den Höchstbetrag "
             f"von {chf(share.copay_cap)} pro Jahr (dieses Jahr schon bezahlt: "
             f"{chf(share.copay_paid_before)}): {chf(share.copay_part)}"
         )
@@ -307,6 +316,9 @@ def calculation_block(share: CostShare, assumptions: list[str]) -> str:
     lines += [
         f"Die versicherte Person zahlt insgesamt: {chf(share.insured_pays)}",
         f"Die Versicherung übernimmt: {chf(share.insurer_pays)}",
+        f"Nach dieser Rechnung von der Franchise noch offen: {chf(share.deductible_open)}",
+        f"Nach dieser Rechnung bis zum Höchstbetrag des Selbstbehalts von {chf(share.copay_cap)} pro Jahr "
+        f"noch offen: {chf(share.copay_cap_open)}",
         "Annahmen: ambulante Behandlung ohne Spitalbeitrag, die ganze Rechnung ist von der "
         "Grundversicherung gedeckt, Selbstbehalt 10 Prozent, alles im gleichen Kalenderjahr",
     ]
@@ -430,13 +442,6 @@ DEFAULT_UNCERTAINTY = {
     "conteggio della sua assicurazione.",
     "en": "General information, not individual advice. Your policy and your insurer's statement are "
     "what count.",
-}
-
-CALCULATION_SUMMARY = {
-    "de": "Gemäss Berechnung zahlen Sie {insured}, die Versicherung übernimmt {insurer}.",
-    "fr": "Selon le calcul, vous payez {insured} et l'assurance prend en charge {insurer}.",
-    "it": "Secondo il calcolo, lei paga {insured} e l'assicurazione copre {insurer}.",
-    "en": "According to the calculation, you pay {insured} and the insurer covers {insurer}.",
 }
 
 # The answer to every medical question, whatever the model wrote: no medical advice, the
