@@ -31,3 +31,8 @@ src/eval/results/
 
 # Converted Apertus models (several GB; recreate with src/apertus/convert_v15_to_mlx.py)
 models/
+
+# Reference voices for the Qwen3-TTS clone: recordings of real people, never commit them
+*.ref.wav
+# Audio written by src/tts/speak_samples.py
+src/tts/samples/

@@ -62,6 +62,7 @@ import re
 from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import httpx
 
@@ -186,12 +187,19 @@ def _check(result: object, schema: dict) -> dict:
     return result
 
 
-def _parse_json(content: str, schema: dict) -> dict:
-    """The JSON object in the model's text, checked against the schema; raises ValueError."""
-    return _check(json.loads(content[content.index("{") : content.rindex("}") + 1]), schema)
+def _parse_json(content: str, schema: dict, parse: Callable[[dict], Any] | None = None) -> Any:
+    """The JSON object in the model's text, checked against the schema or by parse; raises ValueError."""
+    found = json.loads(content[content.index("{") : content.rindex("}") + 1])
+    if parse is None:
+        return _check(found, schema)
+    if not isinstance(found, dict):
+        raise ValueError("not a JSON object")
+    return parse(found)
 
 
-async def _claude_json(system: str, user: str, schema: dict, name: str) -> dict:
+async def _claude_json(
+    system: str, user: str, schema: dict, name: str, parse: Callable[[dict], Any] | None = None
+) -> Any:
     """The same request answered by Claude through the Claude Agent SDK (CSS_APP_BACKEND=claude).
 
     For development and comparison only: the submission must answer with
@@ -222,7 +230,7 @@ async def _claude_json(system: str, user: str, schema: dict, name: str) -> dict:
     except ClaudeSDKError as error:
         raise LLMError(f"{name}: {error!r}") from error
     try:
-        return _parse_json(content or "", schema)
+        return _parse_json(content or "", schema, parse)
     except (TypeError, ValueError) as error:
         raise LLMError(f"{name}: unusable Claude output: {error!r}") from error
 
@@ -263,9 +271,14 @@ async def _chat_json(
     name: str,
     max_tokens: int,
     model: str,
-    early: Callable[[str], dict | None] | None = None,
-) -> dict:
+    early: Callable[[str], Any] | None = None,
+    parse: Callable[[dict], Any] | None = None,
+) -> Any:
     """One chat completion whose answer is JSON that fits the schema.
+
+    With parse, the JSON object goes to parse instead of the generic schema check,
+    and what parse returns is the result: a ValueError from it (a pydantic
+    ValidationError is one) makes the output unusable like a schema mismatch.
 
     The first attempt lets the gateway enforce the schema. If its output is
     unusable, the second attempt lists the fields in the prompt instead and
@@ -278,7 +291,7 @@ async def _chat_json(
     With CSS_APP_BACKEND=claude, Claude answers instead and model and early are ignored.
     """
     if backend() == "claude":
-        return await _claude_json(system, user, schema, name)
+        return await _claude_json(system, user, schema, name, parse)
     base_url = os.environ["LLM_BASE_URL"].rstrip("/")
     headers = {"Authorization": f"Bearer {os.environ.get('LLM_API_KEY', '')}"}
     enforced = {"response_format": {"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}}}
@@ -310,7 +323,7 @@ async def _chat_json(
             choice = (completion if early else response.json())["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ValueError(f"output cut off at {max_tokens} tokens")
-            return _parse_json(choice["message"]["content"] or "", schema)
+            return _parse_json(choice["message"]["content"] or "", schema, parse)
         except (KeyError, IndexError, TypeError, ValueError) as error:
             problem = error
             log.warning("%s: unusable model output with the %s: %r", name, mode, error)
@@ -492,14 +505,14 @@ def _language_of(text: str) -> str | None:
 _MEDICAL_CONCERN = re.compile(r'"anliegen"\s*:\s*"(' + "|".join(prompts.MEDICAL) + ')"')
 
 
-def _medical_concern(text: str) -> dict | None:
+def _medical_concern(text: str) -> prompts.MedicalConcern | None:
     """The answer as far as it is used, once its first field says the person wants medical advice.
 
     The reply to that is fixed, so the answer call ends here instead of waiting
     10 to 20 seconds for a text that is dropped.
     """
     found = _MEDICAL_CONCERN.search(text)
-    return {"anliegen": found.group(1)} if found else None
+    return prompts.MedicalConcern(anliegen=found.group(1)) if found else None
 
 
 _BEFORE_TEXT = re.compile(r'^\s*(\{.*?),\s*"text"\s*:', re.DOTALL)
@@ -688,6 +701,7 @@ async def answer(
     history: Sequence[Turn] = (),
     document: str | None = None,
     preview: Callable[[str], None] | None = None,
+    spoken: bool = False,
 ) -> Answer:
     """Question to sourced answer.
 
@@ -713,6 +727,11 @@ async def answer(
     back, unless a check changed the text after they were handed on: what comes
     back is the answer. No pieces come for a fixed reply, for calculation steps
     (both are there at once) and with CSS_APP_BACKEND=claude.
+
+    spoken asks for the short format of the phone call, read aloud while it is
+    written (prompts.spoken_answer_schema, prompts.SPOKEN_NOTE): the answer type
+    and the sources come before the text, and the fields that are not spoken
+    are left out, so the first sentence comes sooner. All checks stay the same.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -817,7 +836,7 @@ async def answer(
     # Not with a bill: code writes that text, or the model's text is checked against the steps first.
     showing = _Preview(preview, said) if preview and not bill else None
 
-    def enough(so_far: str) -> dict | None:
+    def enough(so_far: str) -> prompts.AnswerReply | prompts.MedicalConcern | None:
         """The answer as far as it is used, to end the answer call early.
 
         For a medical question that is the first field. For a bill that the
@@ -835,33 +854,44 @@ async def answer(
             return None
         if _heard(explanation.steps(bill[0], fields.get("sprache") or language or "de"), history):
             return None  # a follow-up turn: the model's text may answer another question
-        return {**fields, "text": explanation.MARKER, "unsicherheit": None, "verwendete_quellen": []}
+        try:
+            return prompts.AnswerReply.model_validate(
+                {**fields, "text": explanation.MARKER, "unsicherheit": None, "verwendete_quellen": []}
+            )
+        except ValueError:
+            return None  # the fields so far do not fit: the whole answer is waited for and checked
 
-    async def compose(invented: list[str] | None = None) -> dict:
+    def parse(found: dict) -> prompts.AnswerReply:
+        return prompts.AnswerReply.model_validate(found, context={"labels": sources})
+
+    async def compose(invented: list[str] | None = None) -> prompts.AnswerReply | prompts.MedicalConcern:
         return await _chat_json(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
                 question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document
-            ),
-            prompts.answer_schema(list(sources)),
+            )
+            + (f"\n{prompts.SPOKEN_NOTE}" if spoken else ""),
+            (prompts.spoken_answer_schema if spoken else prompts.answer_schema)(list(sources)),
             "antwort",
             max_tokens=500,
             model=model,
             early=enough,
+            parse=parse,
         )
 
-    def invented_in(reply: dict) -> list[str]:
-        return _invented_numbers(f"{reply['text']} {reply.get('rueckfrage') or ''}", said, bill)
+    def invented_in(reply: prompts.AnswerReply) -> list[str]:
+        return _invented_numbers(f"{reply.text} {reply.rueckfrage or ''}", said, bill)
 
     guardrails: list[Guardrail] = []  # the checks below that change the model's answer, for the evaluation
     reply = await compose()
     if showing:
         showing.ended = True  # a second draft is not handed on: it does not continue the first
-    if reply.get("anliegen") in prompts.MEDICAL:
+    if isinstance(reply, prompts.MedicalConcern) or reply.anliegen in prompts.MEDICAL:
         # No medical advice in whatever words the model found: the reply is fixed and
         # names the medical advice line, so none of the checks below run on it. The
         # answer call was ended at this field (_medical_concern), so there is no more.
-        lang = _language_of(question) or reply.get("sprache") or language or "de"
+        said_in = reply.sprache if isinstance(reply, prompts.AnswerReply) else None
+        lang = _language_of(question) or said_in or language or "de"
         log.info("session %s: medical question, handing over to the medical advice line", session_id or "-")
         return Answer(
             text=prompts.MEDICAL_REFERRAL.get(lang, prompts.MEDICAL_REFERRAL["de"]),
@@ -874,7 +904,7 @@ async def answer(
             topic=topic,
         )
 
-    def with_steps(reply: dict) -> tuple[dict, str | None]:
+    def with_steps(reply: prompts.AnswerReply) -> tuple[prompts.AnswerReply, str | None]:
         """The reply with the calculation steps as its text where code writes them, and those steps.
 
         Also settles two cases around them: the model asks for steps without a
@@ -882,17 +912,17 @@ async def answer(
         """
         nonlocal bill
         # The model wants the steps read out. In capitals only: "Rechenweg" is also a word of an answer.
-        asked_for = explanation.MARKER in reply["text"]
+        asked_for = explanation.MARKER in reply.text
         if asked_for and not bill:
             # Nothing was calculated, so there are no steps: the amounts are asked for instead.
             log.warning("session %s: the model asked for calculation steps without a calculation", session_id or "-")
-            return {**reply, "antwortart": "rueckfrage", "text": "", "rueckfrage": None}, None
-        if not bill or not (asked_for or prompts.ANSWER_TYPES[reply["antwortart"]] == "answer"):
+            return reply.model_copy(update={"antwortart": "rueckfrage", "text": "", "rueckfrage": None}), None
+        if not bill or not (asked_for or reply.kind == "answer"):
             return reply, None
         share = bill[0]
-        steps = explanation.steps(share, reply.get("sprache") or language or "de")
+        steps = explanation.steps(share, reply.sprache or language or "de")
         # In a follow-up turn, a text that names what the person or the insurer pays explains the bill again.
-        explains = any(_mentions(reply["text"], amount) for amount in (share.insured_pays, share.insurer_pays) if amount)
+        explains = any(_mentions(reply.text, amount) for amount in (share.insured_pays, share.insurer_pays) if amount)
         if _heard(steps, history) and not asked_for and not explains:
             # The person has heard these steps and now asks about something else: the model's
             # text answers that, and the steps are not read out again.
@@ -900,30 +930,33 @@ async def answer(
             return reply, None
         if not asked_for:
             log.info("session %s: the model explained the calculation itself, text dropped", session_id or "-")
-        return {**reply, "antwortart": "erklaeren", "text": steps}, steps
+        return reply.model_copy(update={"antwortart": "erklaeren", "text": steps}), steps
 
     reply, steps = with_steps(reply)
     invented = [] if steps else invented_in(reply)
     if invented:
         log.warning("answer names numbers from nowhere (%s), writing it again", ", ".join(invented))
         guardrails.append("invented_numbers_rewritten")
-        reply, steps = with_steps(await compose(invented))
-        invented = [] if steps else invented_in(reply)
+        again = await compose(invented)
+        if isinstance(again, prompts.AnswerReply):
+            reply, steps = with_steps(again)
+            invented = [] if steps else invented_in(reply)
+        # A second draft that turned into a medical concern is not used: the first keeps its
+        # invented numbers, and the checks below replace it.
     log.info(
         "session %s, turn %d: answer type %s, sources %s, bill %s",
         session_id or "-",
         len(history) // 2 + 1,
-        reply["antwortart"],
-        reply["verwendete_quellen"],
+        reply.antwortart,
+        reply.verwendete_quellen,
         bool(bill),
     )
 
-    kind = prompts.ANSWER_TYPES[reply["antwortart"]]
-    lang = reply.get("sprache") or language or "de"
-    # The model sometimes writes "null" as the text of a clarifying question, which then
-    # read "null Wie hoch ist Ihre Franchise?".
-    text = _optional(reply["text"]) or ""
-    cited = [sources[label] for label in dict.fromkeys(reply["verwendete_quellen"]) if label in sources][:3]
+    kind = reply.kind
+    lang = reply.sprache or language or "de"
+    # The model sometimes writes the word "null" as the text of a clarifying question (main, v2.4).
+    text = _optional(reply.text) or ""
+    cited = [sources[label] for label in dict.fromkeys(reply.verwendete_quellen) if label in sources][:3]
     if steps:
         cited = _by_id(explanation.SOURCES) or cited  # the entries the sentences of the steps rest on
     if kind == "refer":
@@ -937,25 +970,26 @@ async def answer(
         kind, text, bill, cited = "refer", prompts.NO_SOURCE_ANSWER.get(lang, prompts.NO_SOURCE_ANSWER["de"]), None, []
     # V6: no question about personal data, in whatever type of answer.
     text, asked = privacy.without_requests(text)
-    for field in ("rueckfrage", "naechster_schritt"):
-        reply[field], dropped = privacy.without_requests(reply.get(field) or "")
-        asked += dropped
+    rueckfrage, dropped = privacy.without_requests(reply.rueckfrage or "")
+    asked += dropped
+    naechster_schritt, dropped = privacy.without_requests(reply.naechster_schritt or "")
+    asked += dropped
     if asked:
         log.warning("answer asks for personal data, taken out: %s", "; ".join(asked))
         guardrails.append("personal_data_question")
-        if kind == "clarify" and "?" not in text and not reply["rueckfrage"]:
+        if kind == "clarify" and "?" not in text and not rueckfrage:
             if prompts.BILL_AMOUNTS.search(" ".join(asked)):
                 # It also asked for the amounts of the bill: the fixed question for them follows below.
                 text = text or prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"])
             else:
                 # The only question was one the voicebot must not ask, so it hands over instead.
                 kind = "refer"
-                reply["naechster_schritt"] = reply["naechster_schritt"] or prompts.OUT_OF_SCOPE_STEP.get(lang)
+                naechster_schritt = naechster_schritt or prompts.OUT_OF_SCOPE_STEP.get(lang, "")
         if not text:
             kind, text = "refer", prompts.NO_SOURCE_ANSWER.get(lang, prompts.NO_SOURCE_ANSWER["de"])
     if kind == "clarify":
         # V4: the text always ends with the question, whatever the model did with it.
-        follow_up = _optional(reply.get("rueckfrage"))
+        follow_up = _optional(rueckfrage)
         if invented:
             guardrails.append("invented_numbers")
             text, follow_up = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"]), None
@@ -963,11 +997,11 @@ async def answer(
             text = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"])
         if not text.endswith("?"):
             text += " " + (follow_up or prompts.CLARIFY_QUESTION.get(lang, prompts.CLARIFY_QUESTION["de"]))
-    uncertainty = _optional(reply.get("unsicherheit")) or prompts.DEFAULT_UNCERTAINTY.get(lang)
+    uncertainty = _optional(reply.unsicherheit) or prompts.DEFAULT_UNCERTAINTY.get(lang)
     if steps and bill:
         year = max((entry.stand for entry in cited), default=date.today().year)
         uncertainty = explanation.assumptions(*bill, lang, year)
-    next_step = _optional(reply.get("naechster_schritt"))
+    next_step = _optional(naechster_schritt)
     # V5: no recommendation, in whatever type of answer. Only a reply to a request for a
     # recommendation is also checked for a tendency drawn from the person's own situation.
     leaning = wording.findings(" ".join(filter(None, [text, next_step, uncertainty])), personal=kind == "refuse")

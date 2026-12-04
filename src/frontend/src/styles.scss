@@ -184,6 +184,22 @@ html:has(app-assistant) .ka-sheet-backdrop {
   }
 }
 
+// "Vorlesen" below a finished answer in the assistant (src/tts); quiet, so it does not compete with the answer.
+.ka-read-aloud.mat-mdc-button {
+  --mat-button-text-container-height: 32px;
+  --mat-button-text-horizontal-padding: 8px;
+  --mat-button-text-label-text-size: 13px;
+  --mat-button-text-label-text-weight: 500;
+  --mat-button-text-label-text-color: var(--ka-mid);
+  --mat-button-text-icon-spacing: 6px;
+  display: flex;
+  margin: 6px 0 -4px -8px;
+
+  &.active {
+    --mat-button-text-label-text-color: var(--ka-navy);
+  }
+}
+
 // "Was war nicht hilfreich?" in the assistant: the same floating card. Its own
 // classes, because the assistant page hides ka-sheet-panel (above).
 .ka-rating-panel {
