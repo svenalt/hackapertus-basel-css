@@ -1,4 +1,4 @@
-# Technical report — `project name`, No Risk, No Prompt
+# Technical report — CSS Voicebot, No Risk, No Prompt
 
 A deeper write-up than the README: what you built, how it works, and what the
 numbers say.
@@ -6,7 +6,7 @@ numbers say.
 - **Challenge partner:** CSS
 - **Challenge:** Voicebot for Swiss Health Insurance Customers
 - **Event:** On-site Basel
-- **Team:** No Risk, No Prompt — `member`, `member`, `member`
+- **Team:** No Risk, No Prompt — Sven Altermatt, Joaquin Renz, Alba Ferrer, Reto Wyss, Daniele Dal Santo
 - **Demo:** `link to video`
 
 ## 1. Summary
