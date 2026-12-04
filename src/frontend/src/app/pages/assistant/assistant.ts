@@ -1,6 +1,6 @@
 import {
   afterNextRender,
-  ApplicationRef,
+  ChangeDetectorRef,
   Component,
   computed,
   ElementRef,
@@ -13,21 +13,43 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { DomSanitizer } from '@angular/platform-browser';
 import { CanDeactivateFn, Router } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
+import { I18n, MessageKey } from '../../i18n/i18n';
+import { Cues } from '../../shared/cues';
+import { MicGlyph } from '../../shared/mic-glyph';
+import { SalusGlyph } from '../../shared/salus-glyph';
 import { showToast } from '../../shared/toast';
 import { AssistantApi, Question, Reply } from './assistant-api';
-import { formatDuration, Recorder, Recording, toBars } from './recorder';
+import {
+  canRecord,
+  formatDuration,
+  liveIssue,
+  MicError,
+  micErrorOf,
+  MicPermission,
+  micPermission,
+  Recorder,
+  Recording,
+  recordingIssue,
+  toBars,
+} from './recorder';
 
 /**
- * Microphone: idle (start screen or docked in the chat), ready (overlay opened, nothing
- * recorded yet), press (held down), locked (tapped once: hands-free), review (recorded,
- * not sent yet).
+ * Microphone: idle, press (held down), locked (tapped once: hands-free), review
+ * (recorded, not sent yet). It stays in one place, big, at the bottom centre.
  */
-export type RecState = 'idle' | 'ready' | 'press' | 'locked' | 'review';
-/** Running transition: recording into the bin, its fade-out, sent, overlay closed. */
-export type Anim = '' | 'trash' | 'out' | 'send' | 'close';
+export type RecState = 'idle' | 'press' | 'locked' | 'review';
+
+/**
+ * The line next to the microphone that is not the plain status: asking for access,
+ * why access failed and how to fix it, or what was wrong with a recording.
+ */
+export type Notice = 'primer' | 'granted' | MicError | 'short' | 'silent' | 'noisy';
 
 interface VoiceMessage {
   kind: 'voice';
@@ -39,20 +61,37 @@ interface VoiceMessage {
   shown: number;
   transcribing: boolean;
   open: boolean;
-  /** Just sent: grow the bubble out of the corner and the waveform bar by bar. */
+  /** Just sent: grow the bubble from the microphone and the waveform bar by bar. */
   fresh: boolean;
+  attachments: Attachment[];
 }
+
+/** A PDF or photo added to a question. */
+export interface Attachment {
+  id: number;
+  file: File;
+  name: string;
+  kind: FileKind;
+  /** Object URL: the image thumbnail, and the link that opens the sent file. */
+  url: string;
+  /** The browser cannot draw this image (HEIC or DNG outside Safari): show an icon. */
+  noPreview?: boolean;
+}
+
+export type FileKind = 'pdf' | 'image';
 
 interface TextMessage {
   kind: 'text';
   id: number;
   text: string;
+  attachments: Attachment[];
 }
 
 interface AiMessage {
   kind: 'ai';
   id: number;
-  typing: boolean;
+  /** The answer is being prepared: the bubble shows a general working line. */
+  working: boolean;
   text: string;
   shown: number;
   hotline: boolean;
@@ -60,107 +99,222 @@ interface AiMessage {
 
 export type Message = VoiceMessage | TextMessage | AiMessage;
 
+/** Upload limit per file, like the backend's audio limit. */
+const MAX_FILE_MB = 15;
+const MAX_FILES = 5;
+
+/** Accepted files: PDF documents and photos. `accept=` only filters the picker. */
+const FILE_TYPES: Record<string, { kind: FileKind; mime: string[] }> = {
+  pdf: { kind: 'pdf', mime: ['application/pdf'] },
+  jpg: { kind: 'image', mime: ['image/jpeg'] },
+  jpeg: { kind: 'image', mime: ['image/jpeg'] },
+  png: { kind: 'image', mime: ['image/png'] },
+  heic: { kind: 'image', mime: ['image/heic', 'image/heic-sequence'] },
+  heif: { kind: 'image', mime: ['image/heif', 'image/heif-sequence'] },
+  dng: { kind: 'image', mime: ['image/x-adobe-dng', 'image/dng'] },
+};
+export const FILE_ACCEPT = [
+  ...Object.keys(FILE_TYPES).map((ext) => '.' + ext),
+  ...new Set(Object.values(FILE_TYPES).flatMap((t) => t.mime)),
+].join(',');
+
+/** Extension of a file name, lower case, '' if none. */
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+/**
+ * The accepted type of a file, or null. A known extension decides (phones often send
+ * HEIC and DNG without a MIME type); a file without one is judged by its MIME type.
+ * A MIME type that contradicts the extension (virus.exe renamed to .pdf, sent as
+ * application/x-msdownload) is refused.
+ */
+export function fileTypeOf(file: File): { ext: string; kind: FileKind } | null {
+  const ext = extensionOf(file.name);
+  const mime = file.type.toLowerCase();
+  if (ext) {
+    const type = FILE_TYPES[ext];
+    if (!type) return null;
+    const vague = !mime || mime === 'application/octet-stream';
+    return vague || type.mime.includes(mime) ? { ext, kind: type.kind } : null;
+  }
+  const match = Object.entries(FILE_TYPES).find(([, t]) => t.mime.includes(mime));
+  return match ? { ext: match[0], kind: match[1].kind } : null;
+}
+
+type Rejection = { name: string; reason: 'type' | 'size' | 'count'; mb?: string };
+
 /** A tap shorter than this starts hands-free recording instead of push-to-talk. */
 const TAP_MS = 350;
 /** Swiping this far to the left while holding deletes the recording. */
 const SWIPE_DELETE_PX = 110;
 const STREAM_TICK_MS = 28;
 
-const STATUS: Record<RecState, [string, string]> = {
-  idle: [
-    'Wie kann ich helfen?',
-    'Halten Sie das Mikrofon gedrückt und sprechen Sie. Oder tippen Sie einmal, um freihändig zu sprechen.',
-  ],
-  ready: ['Ich höre gleich zu', 'Mikrofon gedrückt halten oder einmal tippen.'],
-  press: ['', 'Ich höre zu. Loslassen, wenn Sie fertig sind.'],
-  locked: ['', 'Ich höre zu. Tippen Sie zum Beenden.'],
-  review: ['Aufnahme bereit', 'Anhören, löschen oder senden.'],
+/**
+ * Shown in turn while an answer is prepared: that we are working on it, nothing about
+ * what was understood. The last one stays if it takes longer.
+ */
+const WORKING: MessageKey[] = ['progress.working', 'progress.checking', 'progress.almost'];
+const WORKING_MS = 2200;
+
+/** Line next to the microphone per state, when there is no notice. */
+const STATUS: Record<RecState, MessageKey> = {
+  idle: 'status.idle.text',
+  press: 'status.press.text',
+  locked: 'status.locked.text',
+  review: 'status.review.text',
 };
+
+/** Icon in front of a notice; notices without one are plain information. */
+const NOTICE_ICON: Record<Notice, string> = {
+  primer: 'mic',
+  granted: 'check_circle',
+  denied: 'mic_off',
+  nodevice: 'mic_off',
+  busy: 'mic_off',
+  unsupported: 'mic_off',
+  short: 'timer',
+  silent: 'volume_off',
+  noisy: 'graphic_eq',
+};
+
+/** Which notices are problems (shown in red), not information. */
+const PROBLEMS = new Set<Notice>(['denied', 'nodevice', 'busy', 'unsupported', 'short', 'silent']);
+
+/**
+ * Where to turn the microphone back on: the steps differ per platform, and in the
+ * iOS and Android app (Capacitor) they go through the phone's settings, not a browser.
+ */
+function platform(): 'ios' | 'android' | 'desktop' | 'iosApp' | 'androidApp' {
+  const native = Capacitor.getPlatform();
+  if (native === 'ios') return 'iosApp';
+  if (native === 'android') return 'androidApp';
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+    return 'ios';
+  }
+  return /Android/.test(ua) ? 'android' : 'desktop';
+}
 
 /**
  * Back (browser, Android or the header arrow) first steps back inside the assistant:
- * a recording is deleted, the microphone overlay closes, text input returns to voice.
- * Only then does it leave the page.
+ * a recording is deleted, text input returns to voice. Only then does it leave the page.
  */
 export const stepBackBeforeLeaving: CanDeactivateFn<Assistant> = (assistant) =>
   !assistant.stepBack();
 
-/** Voice-first KI-Assistent: record, review or delete, send; or type instead. */
+/** Voice-first assistant Salus: record, review or delete, send; or type instead. */
 @Component({
   selector: 'app-assistant',
-  imports: [MatButtonModule, MatIconModule, MatRippleModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatRippleModule,
+    MicGlyph,
+    NgTemplateOutlet,
+    SalusGlyph,
+  ],
   providers: [Recorder],
   templateUrl: './assistant.html',
   styleUrl: './assistant.scss',
   host: {
-    '[class.morphing]': 'morphing()',
-    '[class.quiet-entrances]': 'quietEntrances()',
-    '(document:keydown.escape)': 'goBack()',
+    '(document:keydown.escape)': 'onEscape($event)',
   },
 })
 export class Assistant implements OnDestroy {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
-  private readonly appRef = inject(ApplicationRef);
   private readonly snackBar = inject(MatSnackBar);
   private readonly injector = inject(Injector);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly api = inject(AssistantApi);
+  protected readonly t = inject(I18n).t;
   protected readonly recorder = inject(Recorder);
+  protected readonly cues = inject(Cues);
 
   private readonly draftInput = viewChild<ElementRef<HTMLInputElement>>('draftInput');
-
-  constructor() {
-    // The chat opens empty, so the backend must not see the turns of an earlier visit.
-    this.api.newConversation();
-  }
+  private readonly attachTrigger = viewChild('attachTrigger', { read: MatMenuTrigger });
 
   protected readonly messages = signal<Message[]>([]);
   protected readonly rec = signal<RecState>('idle');
-  protected readonly anim = signal<Anim>('');
+  /** Pressed, waiting for the microphone (and, the first time, the browser's prompt). */
+  protected readonly starting = signal(false);
   protected readonly inputMode = signal<'voice' | 'text'>('voice');
-  /** The text field is folding away before the switch back to voice. */
-  protected readonly textClosing = signal(false);
-  /** The start screen is morphing between voice and text (see morph()). */
-  protected readonly morphing = signal(false);
-  /**
-   * Entrance animations are off during a morph and for a moment after: switched back
-   * on too early, those with a delay would start again and the elements blink.
-   */
-  protected readonly quietEntrances = signal(false);
+  protected readonly access = signal<MicPermission>('unknown');
+  protected readonly notice = signal<Notice | null>(null);
   protected readonly draft = signal('');
+  /** Files waiting to be sent with the next question. */
+  protected readonly attachments = signal<Attachment[]>([]);
+  protected readonly canSend = computed(
+    () => !!this.draft().trim() || this.attachments().length > 0,
+  );
+  private readonly objectUrls = new Set<string>();
+  /** Camera photos so far, to name them Foto 1.jpg, Foto 2.jpg, … */
+  private photoCount = 0;
   /** Horizontal drag while holding the microphone, ≤ 0. */
   protected readonly dx = signal(0);
   protected readonly review = signal<Recording | null>(null);
   /** What plays: a voice message id or the recording under review. */
   protected readonly playing = signal<{ id: number | 'review'; pct: number } | null>(null);
 
+  /** The sent file shown full screen in the app (see openFile), or null. */
+  protected readonly viewing = signal<Attachment | null>(null);
+  protected readonly viewingUrl = computed(() => {
+    const file = this.viewing();
+    return file ? this.sanitizer.bypassSecurityTrustResourceUrl(file.url) : null;
+  });
   protected readonly empty = computed(() => this.messages().length === 0);
   protected readonly voice = computed(() => this.inputMode() === 'voice');
+  /** A notice that comes with buttons: shown as a card above the dock, not in it. */
+  protected readonly actionNotice = computed(() => {
+    const notice = this.recording() ? null : this.notice();
+    return notice === 'primer' || notice === 'denied' || notice === 'busy' ? notice : null;
+  });
+  /** Focus is in the text row (field, its buttons, or the attach menu opened from it). */
+  protected readonly typingFocus = signal(false);
+  /** Typing: the compact row (+ · field · microphone) and nothing below it. */
+  protected readonly typing = computed(
+    () => this.typingFocus() && !this.voice() && this.rec() === 'idle',
+  );
   protected readonly recording = computed(() => this.rec() === 'press' || this.rec() === 'locked');
   protected readonly elapsed = computed(() => formatDuration(this.recorder.elapsedMs()));
 
-  protected readonly showStage = computed(
-    () => (this.empty() && this.voice()) || this.rec() !== 'idle' || this.anim() !== '',
+  /** Silence or noise while recording, said before the user lets go. */
+  protected readonly liveProblem = computed(() =>
+    this.recording() && !this.starting()
+      ? liveIssue(this.recorder.live(), this.recorder.elapsedMs())
+      : null,
   );
-  protected readonly leaving = computed(() => ['send', 'close', 'out'].includes(this.anim()));
-  protected readonly deleting = computed(() => this.anim() === 'trash' || this.anim() === 'out');
 
-  protected readonly micWrapClass = computed(() => {
-    const anim = this.anim();
-    if (anim === 'trash' || anim === 'out') return 'mic-away';
-    if (anim === 'send' || anim === 'close') return 'mic-dock';
-    return this.empty() ? 'mic-rise' : 'mic-undock';
-  });
-
-  protected readonly status = computed<[string, string]>(() => {
-    if (this.deleting()) return ['Gelöscht', 'Die Aufnahme ist im Papierkorb.'];
-    const [title, text] = STATUS[this.rec()];
-    return [title || this.elapsed(), text];
-  });
+  /** The line next to the microphone: a live hint, a notice, or the status. */
+  protected readonly line = computed<{ text: string; icon: string | null; problem: boolean }>(
+    () => {
+      const live = this.liveProblem();
+      if (live) {
+        const key = live === 'silent' ? 'live.silent' : 'live.noisy';
+        return { text: this.t(key), icon: NOTICE_ICON[live], problem: live === 'silent' };
+      }
+      if (this.recording() && this.starting() && this.access() !== 'granted') {
+        return { text: this.t('mic.primer'), icon: 'mic', problem: false };
+      }
+      const notice = this.recording() ? null : this.notice();
+      if (notice) {
+        return {
+          text: this.noticeText(notice),
+          icon: NOTICE_ICON[notice],
+          problem: PROBLEMS.has(notice),
+        };
+      }
+      return { text: this.t(STATUS[this.rec()]), icon: null, problem: false };
+    },
+  );
 
   protected readonly liveBars = computed(() =>
     this.recorder.live().map((level, i) => ({
-      h: Math.round(4 + level * 28),
+      h: Math.round(4 + level * 24),
       c: i > 18 ? 'var(--ka-cyan)' : i > 9 ? 'var(--ka-blue)' : 'var(--ka-navy)',
     })),
   );
@@ -168,19 +322,23 @@ export class Assistant implements OnDestroy {
   protected readonly reviewBars = computed(() => {
     const recording = this.review();
     const pct = this.playing()?.id === 'review' ? this.playing()!.pct : 0;
-    return toBars(recording?.levels ?? [], 34, 4, 26).map((h, i) => ({
+    return toBars(recording?.levels ?? [], 30, 4, 24).map((h, i) => ({
       h,
-      lit: (i / 34) * 100 < pct,
+      lit: (i / 30) * 100 < pct,
     }));
   });
 
-  protected readonly swipeOpacity = computed(() => Math.max(0.25, 1 + this.dx() / 140));
-
-  protected readonly fileBars = computed(() => toBars(this.review()?.levels ?? [], 14, 6, 24));
+  /** The bin on the left shows up as the finger slides towards it. */
+  protected readonly swipe = computed(() => Math.min(1, -this.dx() / SWIPE_DELETE_PX));
 
   private nextId = 1;
-  private timers: ReturnType<typeof setTimeout>[] = [];
   private streamTimer?: ReturnType<typeof setInterval>;
+  private workTimer?: ReturnType<typeof setInterval>;
+  /** Which WORKING line shows now. */
+  private readonly workStep = signal(0);
+  protected readonly workingText = computed(() =>
+    this.t(WORKING[Math.min(this.workStep(), WORKING.length - 1)]),
+  );
   private audio?: HTMLAudioElement;
   private playFrame = 0;
   private destroyed = false;
@@ -191,24 +349,134 @@ export class Assistant implements OnDestroy {
   private startX: number | null = null;
   private ignoreUp = false;
 
+  constructor() {
+    void micPermission((state) => this.onPermissionChange(state)).then((state) => {
+      if (!this.destroyed) this.access.set(state);
+    });
+  }
+
+  // --- Microphone access -------------------------------------------------------
+
+  /** Changed in the site settings while the page is open. */
+  private onPermissionChange(state: MicPermission): void {
+    this.access.set(state);
+    const notice = this.notice();
+    if (state === 'granted' && (notice === 'denied' || notice === 'primer')) {
+      this.notice.set('granted');
+    }
+  }
+
+  /** The browser's prompt, after our line saying why. Records nothing yet. */
+  requestAccess(): void {
+    if (this.starting()) return;
+    this.starting.set(true);
+    this.recorder.requestAccess().then(
+      () => {
+        this.starting.set(false);
+        this.access.set('granted');
+        this.notice.set('granted');
+        this.cues.play('send');
+      },
+      (error) => this.micFailed(micErrorOf(error)),
+    );
+  }
+
+  /** Try again after a failure: asks the browser again (it may still refuse at once). */
+  retry(): void {
+    this.notice.set(null);
+    this.requestAccess();
+  }
+
+  private micFailed(kind: MicError): void {
+    this.recorder.discard();
+    this.starting.set(false);
+    this.rec.set('idle');
+    this.dx.set(0);
+    if (kind === 'denied') this.access.set('denied');
+    this.notice.set(kind);
+    this.cues.play('problem');
+  }
+
+  /**
+   * Whether to record now. The first time, the line next to the microphone first says
+   * why it is needed; the next press (or "Allow") brings up the browser's prompt.
+   */
+  private mayRecord(): boolean {
+    if (!canRecord()) {
+      this.micFailed('unsupported');
+      return false;
+    }
+    if (this.access() === 'prompt') {
+      if (this.notice() === 'primer') this.requestAccess();
+      else this.notice.set('primer');
+      return false;
+    }
+    if (this.access() === 'denied') {
+      // Blocked in the site settings: the browser would refuse without asking.
+      this.notice.set('denied');
+      this.cues.play('problem');
+      return false;
+    }
+    return true;
+  }
+
+  private noticeText(notice: Notice): string {
+    switch (notice) {
+      case 'denied':
+        return `${this.t('mic.denied')} ${this.t(`mic.howTo.${platform()}` as const)}`;
+      case 'nodevice':
+      case 'busy':
+      case 'unsupported':
+      case 'primer':
+      case 'granted':
+        return this.t(`mic.${notice}` as const);
+      default:
+        return this.t(`issue.${notice}` as const);
+    }
+  }
+
   // --- Recording -------------------------------------------------------------
 
   onMicDown(event: PointerEvent): void {
-    if (this.anim()) return;
     if (this.rec() === 'locked') {
       this.ignoreUp = true;
       void this.stopRecording();
       return;
     }
-    if (this.rec() === 'review') return;
+    if (this.rec() !== 'idle' || this.starting() || this.sending) return;
+    this.ignoreUp = true;
+    if (!this.mayRecord()) return;
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     this.ignoreUp = false;
     this.downAt = Date.now();
     this.startX = event.clientX;
-    this.rec.set('press');
+    this.begin('press');
+  }
+
+  /** Keyboard and screen readers: Enter or Space toggles hands-free recording. */
+  onMicKey(event: Event): void {
+    event.preventDefault();
+    if (this.rec() === 'locked') {
+      void this.stopRecording();
+    } else if (this.rec() === 'idle' && !this.starting() && this.mayRecord()) {
+      this.begin('locked');
+    }
+  }
+
+  private begin(mode: 'press' | 'locked'): void {
+    this.notice.set(null);
+    this.stopPlayback();
+    this.rec.set(mode);
     this.dx.set(0);
-    this.inputMode.set('voice');
-    this.recorder.start().catch(() => this.micUnavailable());
+    this.starting.set(true);
+    this.recorder.start().then(
+      () => {
+        this.starting.set(false);
+        this.access.set('granted');
+        this.cues.play('start');
+      },
+      (error) => this.micFailed(micErrorOf(error)),
+    );
   }
 
   onMicUp(): void {
@@ -243,62 +511,55 @@ export class Assistant implements OnDestroy {
     this.trash();
   }
 
-  async stopRecording(): Promise<void> {
+  /**
+   * Stops and checks the recording. Too short or silent: not worth sending, the line
+   * next to the microphone says why. Noisy: kept for review, with a warning.
+   */
+  async stopRecording(): Promise<Recording | null> {
+    if (!this.recording()) return null;
     const recording = await this.recorder.stop();
-    if (!recording) return this.micUnavailable();
+    this.dx.set(0);
+    if (!recording) return null; // Never started: micFailed already said why.
+    const issue = recordingIssue(recording.levels, recording.durationMs);
+    if (issue === 'short' || issue === 'silent') {
+      this.rec.set('idle');
+      this.notice.set(issue);
+      this.cues.play('problem');
+      return null;
+    }
+    this.cues.play('stop');
+    this.notice.set(issue);
     this.review.set(recording);
     this.rec.set('review');
-    this.dx.set(0);
+    return recording;
   }
 
   trash(): void {
-    if (this.anim()) return;
     this.recorder.discard();
     this.stopPlayback();
-    this.anim.set('trash');
-    const reset = () => {
-      this.anim.set('');
-      this.rec.set('idle');
-      this.dx.set(0);
-      this.review.set(null);
-      showToast(this.snackBar, 'Aufnahme gelöscht');
-    };
-    if (this.empty()) {
-      this.later(reset, 1500);
-    } else {
-      this.later(() => this.anim.set('out'), 1450);
-      this.later(reset, 1800);
-    }
-  }
-
-  /** Closes the microphone overlay of the chat without recording. */
-  closeStage(): void {
-    if (this.anim() || this.empty() || this.rec() !== 'ready') return;
-    this.anim.set('close');
-    this.later(() => {
-      this.anim.set('');
-      this.rec.set('idle');
-    }, 520);
-  }
-
-  private micUnavailable(): void {
-    if (this.anim() || this.rec() === 'idle' || this.rec() === 'ready') return;
-    this.recorder.discard();
-    this.rec.set(this.empty() ? 'idle' : 'ready');
+    // Files can be picked before recording, so they stay: each chip has its own ✕.
+    this.rec.set('idle');
+    this.starting.set(false);
     this.dx.set(0);
-    showToast(this.snackBar, 'Kein Zugriff auf das Mikrofon');
+    this.review.set(null);
+    this.notice.set(null);
+    this.cues.play('stop');
+    showToast(this.snackBar, this.t('rec.deleted'));
   }
 
   // --- Sending ---------------------------------------------------------------
 
   async sendVoice(): Promise<void> {
-    if (this.anim() || this.sending) return;
+    if (this.sending) return;
     this.sending = true;
-    const recording = this.recording() ? await this.recorder.stop() : this.review();
+    const recording = this.recording() ? await this.stopRecording() : this.review();
     this.sending = false;
-    if (!recording) return this.micUnavailable();
+    if (!recording) return;
     this.stopPlayback();
+    this.cues.play('send');
     const id = this.nextId++;
+    const attachments = this.attachments();
+    this.attachments.set([]);
     this.messages.update((list) => [
       ...list,
       {
@@ -309,78 +570,178 @@ export class Assistant implements OnDestroy {
         transcript: '',
         shown: 0,
         transcribing: true,
-        open: true,
+        open: false,
         fresh: true,
+        attachments,
       },
     ]);
-    this.anim.set('send');
-    this.later(() => {
-      this.anim.set('');
-      this.rec.set('idle');
-      this.dx.set(0);
-      this.review.set(null);
-    }, 650);
-    void this.answer({ audio: recording.blob }, id);
+    const files = attachments.map((a) => a.file);
+    void this.answer(
+      files.length ? { audio: recording.blob, files } : { audio: recording.blob },
+      id,
+    );
+    this.rec.set('idle');
+    this.dx.set(0);
+    this.review.set(null);
+    this.notice.set(null);
   }
 
   sendText(): void {
+    if (!this.canSend()) return;
     const text = this.draft().trim();
-    if (!text) return;
-    this.messages.update((list) => [...list, { kind: 'text', id: this.nextId++, text }]);
+    const attachments = this.attachments();
+    this.cues.play('send');
+    this.messages.update((list) => [
+      ...list,
+      { kind: 'text', id: this.nextId++, text, attachments },
+    ]);
     this.draft.set('');
-    void this.answer({ text });
+    this.attachments.set([]);
+    this.notice.set(null);
+    void this.answer(
+      attachments.length ? { text, files: attachments.map((a) => a.file) } : { text },
+    );
   }
 
-  /** Typing dots while waiting, then the transcript and the answer type themselves. */
+  // --- Attachments -----------------------------------------------------------
+
+  /** Files from the document picker or the camera. */
+  addFiles(input: HTMLInputElement, fromCamera = false): void {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    const rejected: Rejection[] = [];
+    const added: Attachment[] = [];
+    for (const picked of files) {
+      const type = fileTypeOf(picked);
+      if (!type) {
+        rejected.push({ name: picked.name || this.t('files.photo'), reason: 'type' });
+        continue;
+      }
+      if (picked.size > MAX_FILE_MB * 1024 * 1024) {
+        const mb = (picked.size / 1024 / 1024).toFixed(1).replace(/\.0$/, '');
+        rejected.push({ name: picked.name, reason: 'size', mb });
+        continue;
+      }
+      if (this.attachments().length + added.length >= MAX_FILES) {
+        rejected.push({ name: picked.name || this.t('files.photo'), reason: 'count' });
+        continue;
+      }
+      // Phones name every camera shot alike ("image.jpg") or not at all.
+      const file =
+        fromCamera || !picked.name
+          ? new File([picked], `${this.t('files.photo')} ${++this.photoCount}.${type.ext}`, {
+              type: picked.type,
+              lastModified: picked.lastModified,
+            })
+          : picked;
+      const url = URL.createObjectURL(file);
+      this.objectUrls.add(url);
+      added.push({ id: this.nextId++, file, name: file.name, kind: type.kind, url });
+    }
+    if (added.length) this.attachments.update((list) => [...list, ...added]);
+    if (rejected.length) showToast(this.snackBar, this.rejectionMessage(rejected), 6000);
+    if (!this.voice()) this.draftInput()?.nativeElement.focus();
+  }
+
+  /** Which file was refused and why; several are listed with a short reason each. */
+  private rejectionMessage(rejected: Rejection[]): string {
+    const params = { max: MAX_FILES, limit: MAX_FILE_MB };
+    if (rejected.length === 1) {
+      const [r] = rejected;
+      return this.t(`files.rejected.${r.reason}` as const, {
+        ...params,
+        name: r.name,
+        mb: r.mb ?? '',
+      });
+    }
+    const list = rejected
+      .map((r) => `${r.name} (${this.t(`files.reason.${r.reason}` as const, params)})`)
+      .join(', ');
+    return this.t('files.rejectedMany', { count: rejected.length, list });
+  }
+
+  removeAttachment(id: number): void {
+    const gone = this.attachments().find((a) => a.id === id);
+    if (gone) {
+      URL.revokeObjectURL(gone.url);
+      this.objectUrls.delete(gone.url);
+    }
+    this.attachments.update((list) => list.filter((a) => a.id !== id));
+  }
+
+  /** Accessible type name of a file chip: "PDF" or "Bild". */
+  /**
+   * A sent file in the chat. The browser opens it in a new tab; the iOS and Android app
+   * cannot (the system has no app for a blob: link), so it shows the file in the viewer.
+   */
+  openFile(event: Event, a: Attachment): void {
+    if (!Capacitor.isNativePlatform()) return;
+    event.preventDefault();
+    this.closeKeyboard();
+    this.viewing.set(a);
+  }
+
+  protected fileLabel(a: Attachment): string {
+    return this.t(a.kind === 'pdf' ? 'files.kind.pdf' : 'files.kind.image');
+  }
+
+  protected readonly fileAccept = FILE_ACCEPT;
+
+  /**
+   * The answer bubble appears at once with a general "working on it" line that changes
+   * every few seconds (see WORKING); then the transcript and the answer type themselves.
+   */
+  /** The first reply has been given, with its greeting. */
+  private greeted = false;
+
   private async answer(question: Question, voiceId?: number): Promise<void> {
     const aiId = this.nextId++;
-    this.later(
-      () => {
-        if (this.messages().some((m) => m.id === aiId)) return;
-        this.messages.update((list) => [
-          ...list,
-          { kind: 'ai', id: aiId, typing: true, text: '', shown: 0, hotline: false },
-        ]);
-      },
-      voiceId === undefined ? 500 : 700,
-    );
+    this.messages.update((list) => [
+      ...list,
+      { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false },
+    ]);
+    this.startWorking();
 
     let reply: Reply;
     try {
       reply = await this.api.ask(question);
     } catch {
-      reply = {
-        transcript: '',
-        answer: 'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
-        offerHotline: false,
-      };
+      reply = { transcript: '', answer: this.t('chat.error'), offerHotline: false };
     }
     if (this.destroyed) return;
-
-    let delay = 0;
     if (voiceId !== undefined) {
       this.updateMessage(voiceId, (m) =>
         m.kind === 'voice'
           ? { ...m, transcribing: false, transcript: reply.transcript, shown: 0 }
           : m,
       );
-      this.ensureStream();
-      delay = Math.ceil(reply.transcript.length / 2) * STREAM_TICK_MS + 250;
     }
-    this.later(() => {
-      const ai: AiMessage = {
-        kind: 'ai',
-        id: aiId,
-        typing: false,
-        text: reply.answer,
-        shown: 0,
-        hotline: reply.offerHotline,
-      };
-      this.messages.update((list) =>
-        list.some((m) => m.id === aiId) ? list.map((m) => (m.id === aiId ? ai : m)) : [...list, ai],
-      );
-      this.ensureStream();
-    }, delay);
+    // Salus greets once, at the start of its first reply.
+    const text = this.greeted ? reply.answer : `Salut! ${reply.answer}`;
+    this.greeted = true;
+    this.updateMessage(aiId, () => ({
+      kind: 'ai',
+      id: aiId,
+      working: false,
+      text,
+      shown: 0,
+      hotline: reply.offerHotline,
+    }));
+    this.ensureStream();
+  }
+
+  /** Rotates the working line while any answer is being prepared. */
+  private startWorking(): void {
+    if (this.workTimer) return;
+    this.workStep.set(0);
+    this.workTimer = setInterval(() => {
+      if (!this.messages().some((m) => m.kind === 'ai' && m.working)) {
+        clearInterval(this.workTimer);
+        this.workTimer = undefined;
+        return;
+      }
+      this.workStep.update((step) => step + 1);
+    }, WORKING_MS);
   }
 
   private ensureStream(): void {
@@ -388,7 +749,7 @@ export class Assistant implements OnDestroy {
     this.streamTimer = setInterval(() => {
       let changed = false;
       const next = this.messages().map((m) => {
-        if (m.kind === 'ai' && !m.typing && m.shown < m.text.length) {
+        if (m.kind === 'ai' && !m.working && m.shown < m.text.length) {
           changed = true;
           return { ...m, shown: m.shown + 3 };
         }
@@ -411,65 +772,63 @@ export class Assistant implements OnDestroy {
     this.updateMessage(id, (m) => (m.kind === 'voice' ? { ...m, open: !m.open, fresh: false } : m));
   }
 
-  // --- Text <-> voice --------------------------------------------------------
+  // --- Typing (secondary to the microphone) -----------------------------------
+
+  /** The keyboard button: opens the text row above the microphone, or closes it. */
+  toggleText(): void {
+    if (this.voice()) this.toText();
+    else this.toVoice();
+  }
 
   toText(): void {
-    if (this.anim() || this.morphing()) return;
-    const update = () => {
-      this.inputMode.set('text');
-      this.textClosing.set(false);
-      this.rec.set('idle');
-    };
-    const focus = () => this.draftInput()?.nativeElement.focus();
-    if (this.empty()) {
-      void this.morph(update).then(focus);
-    } else {
-      update();
-      afterNextRender(focus, { injector: this.injector });
-    }
+    if (this.recording()) return;
+    this.inputMode.set('text');
+    if (this.notice() !== 'noisy') this.notice.set(null);
+    // Draw the field now and focus it within the tap: iOS only opens the keyboard
+    // for a focus() made while handling the user's gesture, not a frame later.
+    this.cdr.detectChanges();
+    this.draftInput()?.nativeElement.focus();
   }
 
   toVoice(): void {
-    if (this.textClosing() || this.morphing()) return;
-    if (this.empty()) {
-      void this.morph(() => {
-        this.inputMode.set('voice');
-        this.rec.set('idle');
-      });
-      return;
-    }
-    // In the chat the field folds away, then the microphone overlay opens.
-    this.textClosing.set(true);
-    this.later(() => {
-      this.inputMode.set('voice');
-      this.textClosing.set(false);
-      this.rec.set(this.empty() ? 'idle' : 'ready');
-    }, 260);
+    this.typingFocus.set(false);
+    this.inputMode.set('voice');
   }
 
   /**
-   * Start screen, voice <-> text: matching elements morph into each other with a view
-   * transition (names and timing in assistant.scss and styles.scss): the big microphone
-   * becomes the mic button, "Lieber schreiben" the text field, the title moves.
-   * Without view transitions, or with reduced motion, the screens simply switch.
+   * Focus left the text row (keyboard closed, tap elsewhere, a file picker opened):
+   * back to voice, so the field never shows without the keyboard. The draft stays for
+   * the next "Tippen". Not while the attach menu opened from the row has focus.
    */
-  private morph(update: () => void): Promise<void> {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (typeof document.startViewTransition !== 'function' || reduced) {
-      update();
-      return Promise.resolve();
-    }
-    // Names on and entrance animations off before the old state is captured.
-    this.morphing.set(true);
-    this.quietEntrances.set(true);
-    this.appRef.tick();
-    const transition = document.startViewTransition(() => {
-      update();
-      this.appRef.tick();
-    });
-    return transition.finished.finally(() => {
-      this.morphing.set(false);
-      this.later(() => this.quietEntrances.set(false), 1000);
+  onRowFocusOut(event: FocusEvent): void {
+    const row = event.currentTarget as HTMLElement;
+    if (row.contains(event.relatedTarget as Node | null)) return;
+    if (this.attachTrigger()?.menuOpen) return;
+    this.toVoice();
+  }
+
+  /**
+   * A tap on a button in the text row (send, +, camera, microphone) keeps the field
+   * focused and the keyboard up. iOS moves the focus on the mousedown that follows a
+   * tap, even when the pointerdown was prevented; a tap in the field itself goes through.
+   */
+  keepFieldFocus(event: MouseEvent): void {
+    if (event.target !== this.draftInput()?.nativeElement) event.preventDefault();
+  }
+
+  /**
+   * A tap in the chat while typing: the field lets go, the keyboard closes and the
+   * dock goes back to voice (onRowFocusOut). iOS does not blur a field for a tap on
+   * text or empty space by itself.
+   */
+  closeKeyboard(): void {
+    if (this.typing()) this.draftInput()?.nativeElement.blur();
+  }
+
+  /** The attach menu closed: back into the field, the keyboard stays up. */
+  refocusDraft(): void {
+    afterNextRender(() => this.draftInput()?.nativeElement.focus(), {
+      injector: this.injector,
     });
   }
 
@@ -514,6 +873,11 @@ export class Assistant implements OnDestroy {
 
   // --- Navigation and housekeeping ------------------------------------------
 
+  /** Escape, unless an overlay (the attach menu) already used it to close itself. */
+  onEscape(event: Event): void {
+    if (!event.defaultPrevented) this.goBack();
+  }
+
   /** Header arrow and Escape: one step back, or leave when there is nothing to undo. */
   goBack(): void {
     if (!this.stepBack()) this.leave();
@@ -521,21 +885,19 @@ export class Assistant implements OnDestroy {
 
   /**
    * Undoes the innermost open step. Returns false when nothing is open, so going back
-   * means leaving the assistant. While an animation runs, back waits (returns true).
+   * means leaving the assistant. While a message is being sent, back waits (returns true).
    */
   stepBack(): boolean {
-    if (this.anim() || this.sending || this.morphing() || this.textClosing()) return true;
-    switch (this.rec()) {
-      case 'press':
-      case 'locked':
-      case 'review':
-        this.trash();
-        return true;
-      case 'ready':
-        this.closeStage();
-        return true;
+    if (this.viewing()) {
+      this.viewing.set(null);
+      return true;
     }
-    if (!this.voice() && this.empty()) {
+    if (this.sending) return true;
+    if (this.rec() !== 'idle' || this.starting()) {
+      this.trash();
+      return true;
+    }
+    if (!this.voice()) {
       this.toVoice();
       return true;
     }
@@ -556,6 +918,7 @@ export class Assistant implements OnDestroy {
     this.clearTimers();
     this.stopPlayback();
     this.audio?.removeAttribute('src');
+    this.objectUrls.forEach((url) => URL.revokeObjectURL(url));
   }
 
   protected readonly formatDuration = formatDuration;
@@ -564,14 +927,10 @@ export class Assistant implements OnDestroy {
     this.messages.update((list) => list.map((m) => (m.id === id ? change(m) : m)));
   }
 
-  private later(fn: () => void, ms: number): void {
-    this.timers.push(setTimeout(fn, ms));
-  }
-
   private clearTimers(): void {
-    this.timers.forEach(clearTimeout);
-    this.timers = [];
     clearInterval(this.streamTimer);
     this.streamTimer = undefined;
+    clearInterval(this.workTimer);
+    this.workTimer = undefined;
   }
 }
