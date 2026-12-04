@@ -13,9 +13,9 @@ Where the information is:
 | CSS evaluation criteria | `docs/css_evaluation.md` |
 | Test questions and sample bills | `data/`, described in `data/data_description.md` |
 | Architecture, evaluation, limitations | `technical_report.md` |
-| Frontend code (Angular SPA) | `src/frontend/`; pages in `src/app/pages/`, chat in `pages/assistant/` (backend call: `assistant-api.ts`, rating of an answer: `rating-sheet/`) |
+| Frontend code (Angular SPA) | `src/frontend/`; pages in `src/app/pages/`, chat in `pages/assistant/` (backend call, reading the event stream: `assistant-api.ts`, rating of an answer: `rating-sheet/`) |
 | Frontend commands: install, run, build, test | `src/frontend/README.md` |
-| Backend API (FastAPI): `/ask` contract, run, configuration | `src/backend/README.md`; entry `app.py`, answers `pipeline.py`, response shapes `schemas.py`, prompts `prompts.py`, calculation `calculator.py`, its steps as text `explanation.py`, amounts of a statement of benefits `statement.py`, knowledge base `kb/`, demo answers `demo.py`, interaction records and ratings `interactions.py`, tests `tests/` |
+| Backend API (FastAPI): `/ask` contract, `/ask/stream` (the same answer in events, used by the chat), run, configuration | `src/backend/README.md`; entry `app.py`, answers `pipeline.py`, response shapes `schemas.py`, prompts `prompts.py`, calculation `calculator.py`, its steps as text `explanation.py`, amounts of a statement of benefits `statement.py`, knowledge base `kb/`, demo answers `demo.py`, interaction records and ratings `interactions.py`, tests `tests/` |
 | Speech-to-text service | `src/stt/`; entry `api.py` |
 | Apertus harness (local MLX / remote gateway backends, agent loop) | `src/apertus/`, see its `README.md` |
 | Evaluation against the CSS criteria: metrics, test cases, how to run, progress curve | `docs/evaluation_metrics.md`; code `src/eval/`, entry `run_eval.py`, blind review `blind_review.py`, test cases `test_cases*.json` |

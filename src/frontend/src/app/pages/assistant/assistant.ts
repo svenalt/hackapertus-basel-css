@@ -96,6 +96,8 @@ interface AiMessage {
   working: boolean;
   text: string;
   shown: number;
+  /** The text so far is a preview: the backend is still writing the answer. */
+  streaming?: boolean;
   hotline: boolean;
   /** The pages the answer rests on, linked below the text once it is written out. */
   sources: SourceLink[];
@@ -158,6 +160,13 @@ const TAP_MS = 350;
 /** Swiping this far to the left while holding deletes the recording. */
 const SWIPE_DELETE_PX = 110;
 const STREAM_TICK_MS = 28;
+
+/** How many characters two texts have in common at their start. */
+function sameStart(a: string, b: string): number {
+  let length = 0;
+  while (length < a.length && length < b.length && a[length] === b[length]) length++;
+  return length;
+}
 
 /**
  * Shown in turn while an answer is prepared: that we are working on it, nothing about
@@ -698,13 +707,32 @@ export class Assistant implements OnDestroy {
 
   protected readonly fileAccept = FILE_ACCEPT;
 
-  /**
-   * The answer bubble appears at once with a general "working on it" line that changes
-   * every few seconds (see WORKING); then the transcript and the answer type themselves.
-   */
   /** The first reply has been given, with its greeting. */
   private greeted = false;
 
+  /** The answer is written out: what belongs below it (sources, hotline, thumbs) may show. */
+  protected written(m: AiMessage): boolean {
+    return !m.working && !m.streaming && m.shown >= m.text.length;
+  }
+
+  /** What was understood of a voice message, once: it then types itself. */
+  private showTranscript(voiceId: number | undefined, transcript: string): void {
+    if (voiceId === undefined || this.destroyed) return;
+    this.updateMessage(voiceId, (m) =>
+      m.kind === 'voice' && m.transcribing
+        ? { ...m, transcribing: false, transcript, shown: 0 }
+        : m,
+    );
+    this.ensureStream();
+  }
+
+  /**
+   * The answer bubble appears at once with a general "working on it" line that changes
+   * every few seconds (see WORKING). The transcript types itself as soon as the speech is
+   * recognised, and the answer sentence by sentence while the backend writes it. The
+   * finished answer is the valid one: where it differs from what was typed (a check
+   * changed the text), it is typed again from there.
+   */
   private async answer(question: Question, voiceId?: number): Promise<void> {
     const aiId = this.nextId++;
     this.messages.update((list) => [
@@ -713,29 +741,41 @@ export class Assistant implements OnDestroy {
     ]);
     this.startWorking();
 
+    // Salus greets once, at the start of its first reply: the one whose text comes first.
+    let greeting: string | undefined;
+    const greet = () => {
+      greeting ??= this.greeted ? '' : 'Salut! ';
+      this.greeted = true;
+      return greeting;
+    };
+    let preview = '';
     let reply: Reply;
     try {
-      reply = await this.api.ask(question);
+      reply = await this.api.ask(question, {
+        transcript: (text) => this.showTranscript(voiceId, text),
+        text: (piece) => {
+          if (this.destroyed) return;
+          preview += piece;
+          const text = greet() + preview;
+          this.updateMessage(aiId, (m) =>
+            m.kind === 'ai' ? { ...m, working: false, streaming: true, text } : m,
+          );
+          this.ensureStream();
+        },
+      });
     } catch {
       reply = { transcript: '', answer: this.t('chat.error'), sources: [], offerHotline: false };
     }
     if (this.destroyed) return;
-    if (voiceId !== undefined) {
-      this.updateMessage(voiceId, (m) =>
-        m.kind === 'voice'
-          ? { ...m, transcribing: false, transcript: reply.transcript, shown: 0 }
-          : m,
-      );
-    }
-    // Salus greets once, at the start of its first reply.
-    const text = this.greeted ? reply.answer : `Salut! ${reply.answer}`;
-    this.greeted = true;
-    this.updateMessage(aiId, () => ({
+    this.showTranscript(voiceId, reply.transcript);
+    const text = greet() + reply.answer;
+    this.updateMessage(aiId, (m) => ({
       kind: 'ai',
       id: aiId,
       working: false,
       text,
-      shown: 0,
+      // What is typed of the preview stays, as far as the answer starts the same.
+      shown: m.kind === 'ai' ? Math.min(m.shown, sameStart(m.text, text)) : 0,
       hotline: reply.offerHotline,
       sources: reply.sources,
       turnId: reply.turnId,
