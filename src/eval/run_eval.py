@@ -58,11 +58,12 @@ def load_bot(spec: str):
     return getattr(module, fn or "respond")
 
 
-SUITES = ["official", "bill", "extended", "calc"]
+SUITES = ["official", "bill", "extended", "capabilities", "calc"]
 
 
 def load_cases(suites, n_calc: int, seed: int, only: list[str] | None) -> list[dict]:
-    suites = set(SUITES if "all" in ([suites] if isinstance(suites, str) else suites) else
+    # "all" leaves out capabilities: those cases need a bot that takes a document and history.
+    suites = set([s for s in SUITES if s != "capabilities"] if "all" in ([suites] if isinstance(suites, str) else suites) else
                  ([suites] if isinstance(suites, str) else suites))
     cases = []
     if "official" in suites:
@@ -71,6 +72,8 @@ def load_cases(suites, n_calc: int, seed: int, only: list[str] | None) -> list[d
         cases += json.loads((HERE / "test_cases_sample_bill.json").read_text())["cases"]
     if "extended" in suites:
         cases += json.loads((HERE / "test_cases_extended.json").read_text())["cases"]
+    if "capabilities" in suites:
+        cases += json.loads((HERE / "test_cases_capabilities.json").read_text())["cases"]
     if "calc" in suites:
         cases += generate_calc_cases(n_calc, seed)
     if only:
@@ -89,6 +92,14 @@ def call_bot(bot, case: dict, mode: str) -> tuple[dict, float, str | None]:
     # The app always sends the user's app language; bots that take it (e.g. the backend API) get the case's language.
     if "language" in inspect.signature(bot).parameters and case.get("language"):
         kwargs["language"] = case["language"]
+    # Capabilities cases: a document sent with the question, earlier turns of the conversation.
+    params = inspect.signature(bot).parameters
+    for key, arg, value in (("document", "document_path", str(HERE / "test_files" / case.get("document", ""))),
+                            ("history", "history", case.get("history"))):
+        if case.get(key):
+            if arg not in params:
+                return {}, 0.0, f"this bot cannot take a {key}"
+            kwargs[arg] = value
     t0 = time.perf_counter()
     try:
         resp, err = bot(**kwargs) or {}, None
@@ -201,6 +212,8 @@ def evaluate_run(bot, case, mode, judge, run, fact_threshold) -> dict:
         "criteria": case["criteria"],
         "acceptable_behaviors": case["acceptable_behaviors"],
         "input": case.get("audio") if mode == "audio" and case.get("audio") else question,
+        "document": case.get("document"),
+        "history": case.get("history"),
         "transcript": resp.get("transcript"),
         "answer": answer,
         "sources": resp.get("sources"),
@@ -436,6 +449,8 @@ def group_of(case_id: str) -> str:
     """official = the CSS test set + the CSS sample bill (the official score); the rest is ours."""
     if case_id.startswith(("Q", "B")):
         return "official"
+    if case_id.startswith("D"):
+        return "capabilities"
     return "calc" if case_id.startswith("calc") else "extended"
 
 
