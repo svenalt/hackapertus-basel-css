@@ -161,6 +161,37 @@ Only the Python 3 standard library is needed. Output goes to `src/eval/results/<
 
 The results folder is git-ignored. Commit the final run with `git add -f`.
 
+## Tracking progress over time
+
+Every run gets a folder `src/eval/results/<YYYYMMDD-HHMMSS>_<mode>_<suites>/` containing:
+
+| File | Contents |
+| --- | --- |
+| `progress.log` | One line per case with its result, time and estimated time remaining. Follow it with `tail -f <run folder>/progress.log`. |
+| `run.json` | Date and time, version label (`--label`), model, git commit, token limit |
+| `records.jsonl` | One line per answer, written as the run goes |
+| `summary.md` | The criteria table |
+| `summary_reviewed.md`, `records_reviewed.jsonl` | Written after rescoring with a review file |
+
+Every **scored** run adds one row to `src/eval/history.csv`. That happens either with an LLM judge, or with `--rescore … --review …` in phase 1. Each row has:
+- the date and time of the run and of the scoring
+- the version label, judge and model
+- the official score: CSS test set + sample bill
+- the extended score, the score per criterion, and the median response time
+
+`history.csv` is committed, so the progress history is kept in git.
+
+**Progress curve for the presentation:**
+
+```bash
+python3 src/eval/plot_progress.py            # -> docs/progress.svg (one point per version label)
+# PNG for slides (Chrome renders the SVG exactly like a browser):
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+  --window-size=960,540 --screenshot=docs/progress.png "file://$PWD/docs/progress.svg"
+```
+
+Use one `--label` per bot version, e.g. `"v2 prompt (CSS gaps + languages)"`. The part before " (" becomes the point's name on the chart, and the part in brackets the subtitle. If a version is scored more than once, the latest row counts.
+
 ## Bot interface
 
 The bot must be a Python function. If it runs as a service, wrap the HTTP call in one.
