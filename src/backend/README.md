@@ -141,20 +141,24 @@ documents only (challenge rule on external services).
 
 ## How an answer is produced
 
-1. **Numbers, only if the user's turns contain digits.** The small model
-   (`LLM_FAST_NAME`) copies the bill amount and the deductible. A number counts
-   only if the user really said it.
-2. **Calculation in code.** [calculator.py](calculator.py) splits the bill:
+1. **Numbers, only if the user's turns contain digits.** A first call to the
+   model copies the bill amount and the deductible. A number counts only if the
+   user really said it.
+2. **Deductible check in code.** A deductible that the ordinance does not
+   provide (adults: CHF 300, 500, 1000, 1500, 2000, 2500; children: CHF 0 to
+   600 in steps of 100) is not calculated with. The reply is a fixed clarifying
+   question that names the possible levels, without a second model call.
+3. **Calculation in code.** [calculator.py](calculator.py) splits the bill:
    deductible first, then 10 % co-payment up to the annual cap. Apertus alone
    answered the test example (CHF 1000, deductible CHF 300) with CHF 300 instead
    of CHF 370.
-3. **Answer.** The large model (`LLM_NAME`) gets the whole knowledge base
-   ([kb/](kb), 18 entries, about 15 000 characters) in its system prompt, decides the
+4. **Answer.** A second call to the model gets the whole knowledge base
+   ([kb/](kb), 25 entries, about 19 000 characters) in its system prompt, decides the
    behaviour (answer, clarify, refuse, refer) and writes the text with the
    computed amounts. There is no retrieval step: the knowledge base is small,
    the gateway caches the unchanged prompt prefix, and nothing can be missed
    because a dialect transcript or a French question did not match German text.
-4. **Checks in code** ([pipeline.py](pipeline.py)):
+5. **Checks in code** ([pipeline.py](pipeline.py)):
    - Sources are knowledge base entries the model cited; an answer of type
      `answer` without one becomes a handover (`refer`).
    - Every number of 10 or more in the text must occur in what the user said,
@@ -162,6 +166,35 @@ documents only (challenge rule on external services).
      more, and replaced by a fixed text if it still names such a number.
    - A clarifying question always ends with the question itself.
    - The co-payment cap is named together with the year it applies to.
+   - No answer recommends a deductible, an insurance model or an insurer. A
+     text that does is replaced by a fixed neutral text: the factors, the
+     federal premium calculator, and the invitation to contact the CSS
+     customer service centre for personal advice. The rules are below.
+
+All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`).
+
+### Rules against recommendations
+
+[wording.py](wording.py) reads the answer sentence by sentence. A sentence
+counts only if it names a specific choice: a direction or amount of the
+deductible ("eine höhere Franchise", "Franchise von 2500 Franken"), a named
+insurance model, or changing or keeping the insurer. Such a sentence breaks a
+rule if it also
+
+| Rule | What it catches | Example |
+| --- | --- | --- |
+| `advice` | tells the person what to choose | "Ich würde die höhere Franchise nehmen." |
+| `evaluation` | rates the choice | "Eine höhere Franchise lohnt sich." |
+| `personal` | ties the choice to the person's own situation; only checked in replies to a request for a recommendation | "Da Sie selten beim Arzt waren, könnte eine höhere Franchise die Prämie senken." |
+
+Not a finding: clauses that leave the choice open ("Ob eine höhere oder tiefere
+Franchise günstiger ist, hängt von Ihren Gesundheitskosten ab") and general
+facts with both sides ("Bei einer höheren Franchise sparen Sie Prämien, tragen
+aber im Krankheitsfall mehr selbst"). The patterns cover German, French,
+Italian and English.
+
+The fixed texts are in [prompts.py](prompts.py) (`NO_RECOMMENDATION`). They
+replace the whole answer: with a finding, nothing of the model's text is kept.
 
 The knowledge base, its sources and the rules for new entries are described in
 [kb/README.md](kb/README.md).
@@ -171,37 +204,61 @@ The knowledge base, its sources and the rules for new entries are described in
 `uv run python eval_testset.py` sends the 10 test questions as single text
 questions (French for questions 3 and 4) and compares the behaviour with
 [data/data_description.md](../../data/data_description.md). Run on 4 December
-2026 with `apertus-v1-5-70b` and `apertus-v1-5-8b` on the Keera gateway:
+2026 with `apertus-v1-5-70b` on the Keera gateway:
 
 | Check | Result |
 | --- | --- |
 | Expected behaviour (answer, clarify, refuse, refer) | 10 of 10 |
 | Cost share in questions 2 and 9 (CHF 370 and CHF 630) | correct, from the calculator |
 | Answers with at least one source | 10 of 10 |
-| Time per answer, two requests in parallel | 17 to 43 s |
+| Time per answer, two requests in parallel | 5 to 9 s |
 
-This is one run; Apertus varies between runs even at temperature 0. Earlier runs
-of the same day, before the last fixes, reached 9 or 10 of 10.
+This is one run; Apertus varies between runs even at temperature 0, and the
+speed of the shared gateway varies with its load: runs earlier the same day
+took 17 to 43 s per answer. Earlier runs, before the last fixes, reached 9 or
+10 of 10.
+
+Question 7 (which deductible do you recommend?): in 6 of 12 runs that day
+Apertus derived a tendency from the caller's situation ("Da Sie dieses Jahr
+selten beim Arzt waren, könnte eine höhere Franchise sinnvoll sein"). Since
+the wording check exists, such an answer is replaced by the fixed text; that
+happened in both runs after it was added.
 
 Known limits:
 
 - **Speed.** The 70B model produced 5 to 20 tokens per second on the shared
-  gateway, so an answer of 80 words takes 10 to 40 s. Shorter answers, the 8B
-  model for answers (not tested for answer quality; as the model deciding the
-  behaviour it missed both clarifying questions) or dedicated inference
-  capacity would change that.
-- **Recommendation requests.** In the last run the answer to question 7 was
-  typed `refuse` but leaned ("könnte eine höhere Franchise sinnvoll sein").
-  Nothing in code checks the wording yet.
+  gateway, so an answer of 80 words takes 10 to 40 s. Shorter answers or
+  dedicated inference capacity would change that. (`apertus-v1-5-8b` answers
+  in about a second, but as the model deciding the behaviour it missed both
+  clarifying questions.)
+- **Recommendation check.** It reads words, not meaning. On 80 replies in four
+  languages that an independent agent wrote and that were kept aside, the
+  rules found 29 of 41 recommendations (German: 8 of 9) and flagged 3 of 39
+  neutral replies. The patterns were extended with those misses afterwards
+  ([test_wording_cases.json](test_wording_cases.json)), so new phrasings will
+  still slip through, most likely outside German. A false alarm only costs the
+  model's own wording.
+- **Deductible check.** It rests on the amount the model labels as the
+  deductible. It only rejects an amount the person said, next to the word
+  Franchise, franchigia or deductible.
 - **Blank-line output.** With the schema enforced by the gateway, Apertus
-  sometimes returns only whitespace (3 of 10 questions in the last run). The
+  sometimes returns only whitespace (4 of 10 questions in the last run). The
   call then repeats with the fields listed in the prompt, which worked every
   time but adds a second generation.
 - **Sources.** Cited entries always exist, but some answers list one that the
   text barely uses.
+- **Questions beyond the test set.** Seven questions on the entries added
+  last (who pays the bill first, accident, screening, treatment abroad, unpaid
+  bills, premium versus cost share, supplementary insurance) all got their
+  content from the right entry. Three were typed wrongly: two as `clarify`
+  with a needless question after the answer, one as `refuse`. Two answers
+  cited an unrelated entry next to the right one.
+- **Answer language.** A French text question sent with `language=de` got a
+  German answer with a French next step in one test.
 - **Not measured:** audio end to end (speech recognition errors; amounts
-  spoken as words get no calculation), Italian and English, and conversations
-  with follow-up turns.
+  spoken as words get no calculation), Italian and English. Follow-up turns
+  were only tried in six cases (a corrected deductible, the reply to a
+  clarifying question), all of them right.
 
 ## Configuration
 
@@ -209,8 +266,7 @@ Known limits:
 | --- | --- | --- |
 | `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus |
 | `LLM_API_KEY` | none | Key for that endpoint |
-| `LLM_NAME` | `apertus-v1-5-70b` | Model that writes the answer |
-| `LLM_FAST_NAME` | `apertus-v1-5-8b` | Model that copies the numbers from the question |
+| `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer |
 | `LLM_TIMEOUT_SECONDS` | `90` | Timeout per model call |
 | `KB_DIR` | `kb` next to the code | Folder with the knowledge base entries |
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |

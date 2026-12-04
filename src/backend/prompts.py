@@ -1,9 +1,9 @@
 """Prompts and output schemas for the Apertus calls in pipeline.answer.
 
-1. Numbers (only when the question contains digits): the small, fast model
-   copies the amounts of a bill from the question. pipeline.py keeps only
-   numbers that really occur in the question, and calculator.py splits the bill.
-2. Answer: the large model decides the behaviour (answer, clarify, refuse,
+1. Numbers (only when the question contains digits): the model copies the
+   amounts of a bill from the question. pipeline.py keeps only numbers that
+   really occur in the question, and calculator.py splits the bill.
+2. Answer: the model decides the behaviour (answer, clarify, refuse,
    refer) and writes the reply from the knowledge base, with the computed cost
    share if there is one.
 
@@ -29,7 +29,10 @@ NUMBERS_SYSTEM = """\
 Lies die Frage an den Voicebot einer Krankenversicherung und übernimm die genannten \
 Beträge in Franken. Übernimm nur Zahlen, die in der Frage stehen. Fehlt eine Angabe, \
 ist sie null. Erfinde nichts und setze für fehlende Angaben nicht 0. Stehen vor der Frage \
-frühere Angaben der Person aus dem gleichen Gespräch, zählen sie wie die Frage.
+frühere Angaben der Person aus dem gleichen Gespräch, zählen sie wie die Frage. \
+Korrigiert die Person eine Angabe, gilt die neueste. Antwortet die Person auf eine \
+Rückfrage des Voicebots, gehört ihre Zahl zu der Angabe, nach der gefragt wurde; aus der \
+Rückfrage selbst übernimmst du keine Zahlen.
 - rechnung_chf: Betrag der Rechnung, um die es geht
 - franchise_chf: Höhe der Franchise der Person
 - franchise_bereits_angerechnet_chf: was dieses Kalenderjahr schon an die Franchise \
@@ -37,6 +40,7 @@ angerechnet wurde. Sagt die Person, die Franchise sei erreicht oder aufgebraucht
 die ganze Franchise.
 - selbstbehalt_bereits_bezahlt_chf: dieses Kalenderjahr schon bezahlter Selbstbehalt
 - kind: true, wenn es um ein Kind geht, false bei einer erwachsenen Person, sonst null
+- sprache: die Sprache der aktuellen Frage (de, fr, it, en); Schweizerdeutsch zählt als de
 """
 
 NUMBER_FIELDS = (
@@ -49,10 +53,11 @@ NUMBER_FIELDS = (
 NUMBERS_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": [*NUMBER_FIELDS, "kind"],
+    "required": [*NUMBER_FIELDS, "kind", "sprache"],
     "properties": {
         **{field: {"type": ["number", "null"]} for field in NUMBER_FIELDS},
         "kind": {"type": ["boolean", "null"]},
+        "sprache": {"type": "string", "enum": ["de", "fr", "it", "en"]},
     },
 }
 
@@ -78,7 +83,8 @@ eine medizinische Frage, oder die Wissensbasis reicht für die Frage nicht aus. 
 allgemeiner Hinweis auf eine Rechnung ist noch kein Grund für "weiterleiten".
 - "keine_empfehlung": Die Person bittet um eine persönliche Empfehlung oder \
 Entscheidung, zum Beispiel welche Franchise, welches Versicherungsmodell oder welche \
-Versicherung sie wählen soll.
+Versicherung sie wählen soll. Die Frage, ob etwas möglich oder erlaubt ist, ist keine Bitte \
+um eine Empfehlung.
 - "rueckfrage": Die Person möchte wissen, wie viel sie selbst bei einer konkreten, eigenen \
 Rechnung zahlen muss, aber der Rechnungsbetrag oder die Höhe ihrer Franchise fehlt, \
 oder es ist unklar, wie viel Franchise dieses Jahr schon angerechnet wurde, und genau \
@@ -86,7 +92,11 @@ das entscheidet die Antwort. Ebenso, wenn die Frage so unklar ist, dass keine si
 Antwort möglich ist.
 - "erklaeren": eine allgemeine Erklärung, oder ein Rechenbeispiel, bei dem \
 Rechnungsbetrag und Franchise genannt sind (auch hypothetisch, zum Beispiel "nehmen wir \
-an"). Liegt eine BERECHNUNG vor, ist es in der Regel "erklaeren".
+an"). Liegt eine BERECHNUNG vor, ist es in der Regel "erklaeren". Auch die Frage nach einer \
+Regel ist "erklaeren", wenn sie sich ohne Beträge beantworten lässt, selbst wenn die Person \
+von ihrer eigenen Situation spricht: zum Beispiel ob etwas an die Franchise zählt, ob bei \
+einem Unfall oder im Ausland eine Kostenbeteiligung anfällt oder was bei einer unbezahlten \
+Rechnung geschieht. Stell dann keine Rückfrage.
 
 REGELN
 1. Stütze jede Sachaussage auf die Wissensbasis. Was nicht in der Wissensbasis steht, \
@@ -135,7 +145,8 @@ Jahr schon angerechnet?"
 - keine_empfehlung: Sag freundlich, dass du keine persönliche Empfehlung gibst. Sei trotzdem \
 hilfreich: nenne die Faktoren aus der Wissensbasis, die bei der Entscheidung eine Rolle \
 spielen, und einen nächsten Schritt. Leite aus den Angaben der Person keine Tendenz ab, \
-weder für eine höhere noch für eine tiefere Franchise.
+weder für eine höhere noch für eine tiefere Franchise. Sag am Schluss, dass sich die Person \
+für eine persönliche Beratung gerne beim Kundenservice-Center der CSS melden kann.
 - weiterleiten: Sag freundlich, dass du das nicht beantworten kannst oder keinen Zugriff auf \
 persönliche Daten hast, und nenne den passenden Kontaktweg aus der Wissensbasis.
 
@@ -243,10 +254,12 @@ ANSWER_DOCUMENT = (
 )
 
 
-def numbers_user(stated: list[str], document: str | None = None) -> str:
+def numbers_user(stated: list[str], asked: str | None = None, document: str | None = None) -> str:
     """What the person said, for the number extraction: earlier turns first, then the question.
 
-    document is the text of a document the person sent, such as a bill.
+    asked is the voicebot's last turn. Without it, a reply such as "es sind 300
+    Franken" does not say which amount it corrects. document is the text of a
+    document the person sent, such as a bill.
     """
     if len(stated) == 1 and not document:
         return stated[0]
@@ -254,6 +267,8 @@ def numbers_user(stated: list[str], document: str | None = None) -> str:
     if len(stated) > 1:
         earlier = "\n".join(f"«{text}»" for text in stated[:-1])
         parts.append(f"FRÜHERE ANGABEN DER PERSON IM GLEICHEN GESPRÄCH:\n{earlier}")
+        if asked:
+            parts.append(f"RÜCKFRAGE DES VOICEBOTS DARAUF: «{asked}»")
     parts.append(f"AKTUELLE FRAGE: «{stated[-1]}»")
     return "\n".join(parts)
 
@@ -292,13 +307,13 @@ def answer_user(
 # Fixed texts for the cases where the model's output cannot be used as it is.
 NO_SOURCE_ANSWER = {
     "de": "Diese Frage kann ich mit meinen geprüften Informationen nicht zuverlässig beantworten. "
-    "Bitte wenden Sie sich an den Kundenservice Ihrer Krankenversicherung.",
+    "Bitte wenden Sie sich an das Kundenservice-Center der CSS.",
     "fr": "Je ne peux pas répondre de manière fiable à cette question avec les informations vérifiées "
-    "dont je dispose. Veuillez vous adresser au service clientèle de votre assurance-maladie.",
+    "dont je dispose. Veuillez vous adresser au Centre de service-clientèle de la CSS.",
     "it": "Non posso rispondere in modo affidabile a questa domanda con le informazioni verificate di cui "
-    "dispongo. La prego di rivolgersi al servizio clienti della sua cassa malati.",
+    "dispongo. La prego di rivolgersi al servizio clienti della CSS.",
     "en": "I cannot answer this question reliably with the verified information I have. "
-    "Please contact the customer service of your health insurer.",
+    "Please contact CSS customer service.",
 }
 
 CLARIFY_EXPLANATION = {
@@ -344,3 +359,116 @@ CALCULATION_SUMMARY = {
     "it": "Secondo il calcolo, lei paga {insured} e l'assicurazione copre {insurer}.",
     "en": "According to the calculation, you pay {insured} and the insurer covers {insurer}.",
 }
+
+# Replaces an answer in which wording.py finds a recommendation (V5). Franchise
+# version: the factors of the knowledge base entry "wahlfranchise-entscheidungsfaktoren",
+# official information and personal advice, as the test set expects for question 7.
+NO_RECOMMENDATION = {
+    "de": "Eine persönliche Empfehlung für eine bestimmte Franchise gebe ich nicht. Ich kann Ihnen aber "
+    "sagen, worauf es ankommt. Mit einer höheren Franchise ist die Prämie tiefer, dafür zahlen Sie im "
+    "Krankheitsfall mehr selbst. Mit einer tieferen Franchise ist es umgekehrt. Wichtig sind deshalb Ihre "
+    "Gesundheitskosten der letzten Jahre, absehbare Behandlungen und ob Sie die Franchise und den "
+    "Selbstbehalt kurzfristig selbst bezahlen könnten. Die Prämien für jede Franchise zeigt der "
+    "Prämienrechner des Bundes auf priminfo.admin.ch. Für eine persönliche Beratung können Sie sich gerne "
+    "beim Kundenservice-Center der CSS melden.",
+    "fr": "Je ne donne pas de recommandation personnelle pour une franchise précise. Je peux toutefois vous "
+    "dire ce qui compte. Avec une franchise plus élevée, la prime est plus basse, mais vous payez davantage "
+    "vous-même en cas de maladie. Avec une franchise plus basse, c'est l'inverse. Ce qui compte, ce sont "
+    "donc vos frais de santé des dernières années, les traitements prévisibles et la possibilité de payer "
+    "vous-même, à court terme, la franchise et la quote-part. Le calculateur de primes de la Confédération, "
+    "sur priminfo.admin.ch, indique les primes pour chaque franchise. Pour un conseil personnalisé, vous "
+    "pouvez volontiers vous adresser au Centre de service-clientèle de la CSS.",
+    "it": "Non do raccomandazioni personali per una franchigia precisa. Posso però dirle che cosa conta. Con "
+    "una franchigia più alta il premio è più basso, ma in caso di malattia lei paga di più di tasca "
+    "propria. Con una franchigia più bassa è il contrario. Contano quindi le sue spese sanitarie degli "
+    "ultimi anni, le cure prevedibili e la possibilità di pagare a breve termine la franchigia e l'aliquota "
+    "percentuale. Il calcolatore dei premi della Confederazione, su priminfo.admin.ch, mostra i premi per "
+    "ogni franchigia. Per una consulenza personale può rivolgersi volentieri al servizio clienti della CSS.",
+    "en": "I don't give a personal recommendation for a particular deductible. But I can tell you what "
+    "matters. With a higher deductible the premium is lower, but you pay more yourself when you are ill. "
+    "With a lower deductible it is the other way round. So what counts are your health costs of the last "
+    "few years, treatments you can foresee, and whether you could pay the deductible and the co-payment "
+    "yourself at short notice. The federal premium calculator on priminfo.admin.ch shows the premiums for "
+    "each deductible. For personal advice, you are welcome to contact CSS customer service.",
+}
+
+# The same for a request that is not about the deductible (insurance model, insurer).
+NO_RECOMMENDATION_GENERAL = {
+    "de": "Eine persönliche Empfehlung gebe ich nicht, weder für ein Versicherungsmodell noch für eine "
+    "Versicherung. Die Entscheidung hängt von Ihrer persönlichen Situation ab. Offizielle Informationen "
+    "und den Prämienrechner des Bundes finden Sie auf priminfo.admin.ch. Für eine persönliche Beratung "
+    "können Sie sich gerne beim Kundenservice-Center der CSS melden.",
+    "fr": "Je ne donne pas de recommandation personnelle, ni pour un modèle d'assurance ni pour un assureur. "
+    "La décision dépend de votre situation personnelle. Vous trouvez des informations officielles et le "
+    "calculateur de primes de la Confédération sur priminfo.admin.ch. Pour un conseil personnalisé, vous "
+    "pouvez volontiers vous adresser au Centre de service-clientèle de la CSS.",
+    "it": "Non do raccomandazioni personali, né per un modello assicurativo né per un assicuratore. La "
+    "decisione dipende dalla sua situazione personale. Trova informazioni ufficiali e il calcolatore dei "
+    "premi della Confederazione su priminfo.admin.ch. Per una consulenza personale può rivolgersi "
+    "volentieri al servizio clienti della CSS.",
+    "en": "I don't give a personal recommendation, neither for an insurance model nor for an insurer. The "
+    "decision depends on your personal situation. You find official information and the federal premium "
+    "calculator on priminfo.admin.ch. For personal advice, you are welcome to contact CSS customer service.",
+}
+
+NO_RECOMMENDATION_STEP = {
+    "de": "Prämien auf priminfo.admin.ch vergleichen oder das Kundenservice-Center der CSS anrufen: "
+    "0844 277 277, Montag bis Freitag, 8 bis 18 Uhr.",
+    "fr": "Comparer les primes sur priminfo.admin.ch ou appeler le Centre de service-clientèle de la CSS : "
+    "0844 277 277, du lundi au vendredi, de 8 h à 18 h.",
+    "it": "Confrontare i premi su priminfo.admin.ch o chiamare il servizio clienti della CSS: 0844 277 277, "
+    "dal lunedì al venerdì, dalle 8 alle 18.",
+    "en": "Compare premiums on priminfo.admin.ch or call CSS customer service: 0844 277 277, Monday to "
+    "Friday, 8 am to 6 pm.",
+}
+
+NO_RECOMMENDATION_UNCERTAINTY = {
+    "de": "Was insgesamt weniger kostet, hängt von Ihren künftigen Gesundheitskosten ab, und die kennt "
+    "niemand im Voraus.",
+    "fr": "Ce qui coûte le moins au total dépend de vos futurs frais de santé, que personne ne connaît "
+    "à l'avance.",
+    "it": "Che cosa costa meno in totale dipende dalle sue future spese sanitarie, che nessuno conosce "
+    "in anticipo.",
+    "en": "What costs less overall depends on your future health costs, which nobody knows in advance.",
+}
+
+# The knowledge base entries the fixed texts above rest on, by id.
+NO_RECOMMENDATION_SOURCES = ("wahlfranchise-entscheidungsfaktoren", "offizielle-informationen", "kontakt-kundenservice")
+NO_RECOMMENDATION_GENERAL_SOURCES = ("offizielle-informationen", "kontakt-kundenservice")
+
+# Clarifying question when the person names a deductible that the ordinance does not provide.
+# {group}: adults or children; {other}: the note on children when the age is unknown.
+IMPOSSIBLE_DEDUCTIBLE = {
+    "de": "Eine Franchise von {amount} Franken gibt es in der Grundversicherung für {group} nicht. Möglich "
+    "sind {levels} Franken, Stand {year}.{other} Wie hoch ist die Franchise auf {policy}?",
+    "fr": "Une franchise de {amount} francs n'existe pas dans l'assurance de base pour {group}. Les "
+    "franchises possibles sont de {levels} francs, état {year}.{other} Quelle est la franchise indiquée "
+    "sur {policy} ?",
+    "it": "Una franchigia di {amount} franchi non esiste nell'assicurazione di base per {group}. Le "
+    "franchigie possibili sono {levels} franchi, stato {year}.{other} Qual è la franchigia indicata "
+    "{policy}?",
+    "en": "There is no deductible of {amount} francs in basic insurance for {group}. The possible "
+    "deductibles are {levels} francs, as of {year}.{other} What is the deductible on {policy}?",
+}
+
+# Per language: (adults, children), the word before the last level, the note on
+# children, (the adult's policy, the child's policy).
+IMPOSSIBLE_DEDUCTIBLE_WORDS = {
+    "de": (("Erwachsene", "Kinder"), "oder", " Für Kinder gelten andere Stufen.", ("Ihrer Police", "der Police des Kindes")),
+    "fr": (("les adultes", "les enfants"), "ou", " D'autres montants s'appliquent aux enfants.", ("votre police", "la police de l'enfant")),
+    "it": (("gli adulti", "i bambini"), "o", " Per i bambini valgono altri importi.", ("sulla sua polizza", "sulla polizza del bambino")),
+    "en": (("adults", "children"), "or", " Other amounts apply to children.", ("your policy", "the child's policy")),
+}
+IMPOSSIBLE_DEDUCTIBLE_SOURCES = ("wahlfranchisen", "franchise", "kinder-junge-erwachsene")
+
+
+def impossible_deductible(language: str, amount: str, levels: list[str], child: bool, age_known: bool, year: object) -> str:
+    groups, last, other, policies = IMPOSSIBLE_DEDUCTIBLE_WORDS[language]
+    return IMPOSSIBLE_DEDUCTIBLE[language].format(
+        amount=amount,
+        group=groups[child],
+        levels=f"{', '.join(levels[:-1])} {last} {levels[-1]}",
+        year=year,
+        other="" if age_known else other,
+        policy=policies[child],
+    )
