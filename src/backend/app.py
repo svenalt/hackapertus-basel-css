@@ -13,15 +13,19 @@ The API keeps no conversation: the frontend sends the earlier turns in the
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 import secrets
 import time
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import TypeAdapter, ValidationError
 
 load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
@@ -29,8 +33,10 @@ load_dotenv()  # .env at the repo root; in a container, pass variables with --en
 import demo  # noqa: E402
 import documents  # noqa: E402
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
+import voice  # noqa: E402
 from schemas import AskResponse, Language, Transcript, Turn  # noqa: E402
 
+log = logging.getLogger(__name__)
 pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
 
 MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
@@ -149,4 +155,100 @@ async def ask(
         document=read,
         answer=result,
         timings=timings,
+    )
+
+
+def _turns(history: str | None) -> list[Turn]:
+    try:
+        return HISTORY.validate_json(history)[-MAX_HISTORY_TURNS:] if history else []
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in problem['loc']) or 'history'}: {problem['msg']}"
+            for problem in error.errors()
+        )
+        raise HTTPException(
+            422, f"history must be a JSON array of {{role: user|assistant, text}}: {problems}"
+        ) from error
+
+
+def _line(event: dict) -> bytes:
+    return (json.dumps(event, ensure_ascii=False) + "\n").encode()
+
+
+@app.post(
+    "/ask/stream",
+    dependencies=[Depends(require_api_key)],
+    response_class=StreamingResponse,
+    responses={200: {"content": {"application/x-ndjson": {}}}},
+)
+async def ask_stream(
+    language: Annotated[Language, Form()],
+    text: Annotated[str | None, Form(max_length=MAX_TEXT_CHARS)] = None,
+    audio: Annotated[UploadFile | None, File()] = None,
+    session_id: Annotated[str | None, Form(max_length=100)] = None,
+    history: Annotated[str | None, Form(max_length=MAX_HISTORY_CHARS)] = None,
+) -> StreamingResponse:
+    """The answer sentence by sentence, for the phone call (voice.py). One JSON object per line:
+
+    {"type": "transcript", "transcript": {...}}   only for audio, right after speech recognition
+    {"type": "sentence", "text": "..."}           each sentence as soon as it is written and checked
+    {"type": "final", "response": {...}}          the whole AskResponse; its answer text is what was spoken
+    {"type": "error", "status": 502, "detail": "..."}   instead of final, when the model fails
+
+    Same fields as /ask, without a document. Errors before the answer starts
+    (input, speech recognition) are plain HTTP errors, as with /ask.
+    """
+    started = time.perf_counter()
+    turns = _turns(history)
+    question = text.strip() if text else ""
+    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else b""
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, f"audio is larger than {MAX_AUDIO_BYTES // (1024 * 1024)} MB")
+    if bool(question) == bool(audio_bytes):
+        raise HTTPException(422, "send exactly one of the form fields 'text' or 'audio'")
+
+    timings: dict[str, float] = {}
+    transcript = None
+    if audio_bytes and pipeline.backend() == "dummy":
+        transcript = Transcript(text=demo.spoken_question(turns), language=language)
+        question = transcript.text
+    elif audio_bytes:
+        step = time.perf_counter()
+        try:
+            transcript = await pipeline.transcribe(audio_bytes, audio.filename or "audio", audio.content_type, language)
+        except pipeline.InvalidAudio as error:
+            raise HTTPException(422, f"could not transcribe audio: {error}") from error
+        except httpx.HTTPError as error:
+            raise HTTPException(502, f"speech-to-text service failed: {error!r}") from error
+        timings["stt_seconds"] = round(time.perf_counter() - step, 3)
+        question = transcript.text.strip()
+        if not question:
+            raise HTTPException(422, "no speech recognised in the audio")
+
+    async def events() -> AsyncIterator[bytes]:
+        if transcript:
+            yield _line({"type": "transcript", "transcript": transcript.model_dump()})
+        step = time.perf_counter()
+        try:
+            async for event in voice.answer_stream(question, language, session_id, turns):
+                if event["type"] == "sentence":
+                    timings.setdefault("first_sentence_seconds", round(time.perf_counter() - started, 3))
+                    yield _line(event)
+                    continue
+                timings["answer_seconds"] = round(time.perf_counter() - step, 3)
+                timings["total_seconds"] = round(time.perf_counter() - started, 3)
+                response = AskResponse(
+                    input_type="audio" if transcript else "text",
+                    transcript=transcript,
+                    answer=event["answer"],
+                    timings=timings,
+                )
+                yield _line({"type": "final", "response": response.model_dump()})
+        except pipeline.LLMError as error:
+            log.warning("streamed answer failed: %s", error)
+            yield _line({"type": "error", "status": 502, "detail": f"language model failed: {error}"})
+
+    # No buffering on the way (nginx reads X-Accel-Buffering): each sentence leaves at once.
+    return StreamingResponse(
+        events(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     )

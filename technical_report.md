@@ -37,6 +37,35 @@ inference, text-to-speech), and the estimated hardware and operating cost.
 Jury criterion: "Value, cost, scalability". See
 [docs/css_evaluation.md](docs/css_evaluation.md).
 
+### Text-to-speech: reading the answer aloud (prototype)
+
+- **Model:** Qwen3-TTS, `Qwen/Qwen3-TTS-12Hz-1.7B-Base` for the cloned voice
+  (Hub revision `fd4b254` as of 2026-12-04) and
+  `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` as fallback with a ready-made speaker
+  (revision `0c0e305`); the 0.6B variants for laptop tests. Python package
+  `qwen-tts` 0.1.1. The service loads the current revision from the Hub; it
+  does not pin one.
+- **Licence:** Apache-2.0 (weights and code).
+- **Role:** reads the voicebot's answer aloud. It does not take part in
+  understanding or answering: the text comes unchanged from `/ask`, and
+  `src/tts/text_prep.py` only rewrites it for speaking (phone numbers,
+  amounts, law references, abbreviations). The frontend fetches the audio from
+  `POST /speak`, separately from `/ask`, so the chat works without it.
+- **Where it runs:** for the prototype on a Hugging Face Inference Endpoint
+  (one Nvidia L4 GPU, scaled to zero when idle); alternatives behind the same
+  interface are the public Space Qwen/Qwen3-TTS, Together via Hugging Face
+  Inference Providers, and local inference (`src/tts/README.md`).
+- **Data sent:** to the endpoint only the answer text goes out, which is built
+  from public sources and invented test data, plus the reference audio for the
+  clone. No customer data.
+- **Voice clone:** the reference audio comes from a member of the team, with
+  their consent. It is kept outside the repository (`*.ref.wav` is
+  git-ignored) and its path is set in `QWEN_TTS_REF_AUDIO`.
+- **Production:** the same open model runs on-premise or in a Swiss cloud on
+  one GPU, with the same handler or `TTS_BACKEND=local`; no text then leaves
+  the infrastructure. Timings per answer: `src/tts/speak_samples.py`, first
+  numbers in `src/tts/README.md`.
+
 ## 3. Use of Apertus
 
 - **Model:** `e.g. swiss-ai/Apertus-v1.5-8B`

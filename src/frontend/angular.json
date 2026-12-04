@@ -28,10 +28,24 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "{silero_vad_v5.onnx,vad.worklet.bundle.min.js}",
+                "input": "node_modules/@ricky0123/vad-web/dist",
+                "output": "vad"
+              },
+              {
+                "glob": "ort-wasm-simd-threaded.{mjs,wasm}",
+                "input": "node_modules/onnxruntime-web/dist",
+                "output": "vad"
               }
             ],
             "styles": [
               "src/styles.scss"
+            ],
+            "allowedCommonJsDependencies": [
+              "onnxruntime-web",
+              "@ricky0123/vad-web"
             ]
           },
           "configurations": {

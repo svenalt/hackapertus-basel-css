@@ -86,6 +86,22 @@ describe('AssistantApi', () => {
     expect((sent[0]['document'] as File).name).toBe('rechnung.pdf');
   });
 
+  it('names a conversation turn frage.wav', async () => {
+    const sent = fakeBackend([{ text: 'Antwort', transcript: 'Hallo' }]);
+    await api.ask({ audio: new Blob(['RIFF'], { type: 'audio/wav' }) });
+    expect((sent[0]['audio'] as File).name).toBe('frage.wav');
+  });
+
+  it('keeps an aborted question out of the history', async () => {
+    const sent = fakeBackend([{ text: 'Erste' }, { text: 'Zweite' }]);
+    const controller = new AbortController();
+    controller.abort();
+    vi.mocked(fetch).mockRejectedValueOnce(new DOMException('', 'AbortError'));
+    await expect(api.ask({ text: 'Abgebrochen' }, controller.signal)).rejects.toThrow();
+    await api.ask({ text: 'Neu' });
+    expect(JSON.parse(sent[0]['history'] as string)).toEqual([]);
+  });
+
   it('offers the hotline for a handover', async () => {
     fakeBackend([{ text: 'Lassen Sie sich beraten.', type: 'refer' }]);
     expect((await api.ask({ text: 'Halsschmerzen' })).offerHotline).toBe(true);
@@ -106,5 +122,104 @@ describe('AssistantApi', () => {
       vi.fn(async () => new Response('{"detail":"language model failed"}', { status: 502 })),
     );
     await expect(api.ask({ text: 'Frage' })).rejects.toThrow('502');
+  });
+});
+
+/** A response body that arrives in the given pieces, as a stream does. */
+function streamed(pieces: string[]): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream({
+    start(controller) {
+      pieces.forEach((piece) => controller.enqueue(encoder.encode(piece)));
+      controller.close();
+    },
+  });
+}
+
+const FINAL = {
+  type: 'final',
+  response: {
+    input_type: 'audio',
+    transcript: { text: 'Was ist die Franchise?' },
+    answer: { text: 'Erster Satz. Zweiter Satz.', type: 'answer' },
+    timings: {},
+  },
+};
+
+describe('AssistantApi.askStream', () => {
+  let api: AssistantApi;
+
+  beforeEach(() => {
+    api = TestBed.inject(AssistantApi);
+    TestBed.inject(I18n).lang.set('de');
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reports the transcript and each sentence as it arrives, lines split anywhere', async () => {
+    const lines = [
+      { type: 'transcript', transcript: { text: 'Was ist die Franchise?' } },
+      { type: 'sentence', text: 'Erster Satz.' },
+      { type: 'sentence', text: 'Zweiter Satz.' },
+      FINAL,
+    ]
+      .map((line) => JSON.stringify(line) + '\n')
+      .join('');
+    const pieces = [lines.slice(0, 30), lines.slice(30, 95), lines.slice(95)];
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(streamed(pieces), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const heard: string[] = [];
+    const reply = await api.askStream(
+      { audio: new Blob(['RIFF'], { type: 'audio/wav' }) },
+      { transcript: (text) => heard.push(`T:${text}`), sentence: (text) => heard.push(text) },
+    );
+    expect(fetchMock.mock.calls[0][0]).toBe('/ask/stream');
+    expect(heard).toEqual(['T:Was ist die Franchise?', 'Erster Satz.', 'Zweiter Satz.']);
+    expect(reply).toEqual({
+      transcript: 'Was ist die Franchise?',
+      answer: 'Erster Satz. Zweiter Satz.',
+      offerHotline: false,
+    });
+
+    // The finished turn is in the history of the next question.
+    fetchMock.mockImplementationOnce(
+      async () => new Response(streamed([JSON.stringify(FINAL)]), { status: 200 }),
+    );
+    await api.askStream({ text: 'Und?' }, { sentence: () => undefined });
+    const form = fetchMock.mock.calls[1][1]!.body as FormData;
+    expect(JSON.parse(form.get('history') as string)).toEqual([
+      { role: 'user', text: 'Was ist die Franchise?' },
+      { role: 'assistant', text: 'Erster Satz. Zweiter Satz.' },
+    ]);
+  });
+
+  it('fails on an error event', async () => {
+    const lines = [
+      JSON.stringify({ type: 'sentence', text: 'Erster Satz.' }),
+      JSON.stringify({ type: 'error', status: 502, detail: 'language model failed' }),
+    ].join('\n');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(streamed([lines]), { status: 200 })),
+    );
+    await expect(api.askStream({ text: 'Hallo' }, { sentence: () => undefined })).rejects.toThrow(
+      'language model failed',
+    );
+  });
+
+  it('falls back to /ask when the backend has no stream', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url === '/ask/stream'
+        ? new Response('Not Found', { status: 404 })
+        : new Response(JSON.stringify(FINAL.response), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const heard: string[] = [];
+    const reply = await api.askStream({ text: 'Hallo' }, { sentence: (text) => heard.push(text) });
+    expect(heard).toEqual(['Erster Satz. Zweiter Satz.']);
+    expect(reply.answer).toBe('Erster Satz. Zweiter Satz.');
   });
 });

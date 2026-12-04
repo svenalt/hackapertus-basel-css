@@ -565,6 +565,8 @@ async def answer(
     session_id: str | None,
     history: Sequence[Turn] = (),
     document: str | None = None,
+    spoken: bool = False,
+    on_text: Callable[[str, bool], None] | None = None,
 ) -> Answer:
     """Question to sourced answer.
 
@@ -584,6 +586,12 @@ async def answer(
     the calculation is the one on the statement, whatever else the person said
     about that bill. Only a bill of another amount that the person describes
     in the current question is calculated instead.
+
+    For the phone call (voice.py): spoken asks for the short spoken format
+    (prompts.spoken_answer_schema, prompts.SPOKEN_NOTE), and on_text gets the
+    answer call's output so far after every chunk, with whether a bill was
+    calculated, so the first sentences can be read aloud while the rest is
+    written. Every check below runs as without them.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -691,6 +699,8 @@ async def answer(
         code writes the text, its sources and its assumptions (explanation.py),
         so the 10 to 15 seconds for a text that is dropped are not waited for.
         """
+        if on_text:
+            on_text(so_far, bill is not None)
         medical = _medical_concern(so_far)
         if medical or not bill:
             return medical
@@ -706,8 +716,9 @@ async def answer(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
                 question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document
-            ),
-            prompts.answer_schema(list(sources)),
+            )
+            + (f"\n{prompts.SPOKEN_NOTE}" if spoken else ""),
+            (prompts.spoken_answer_schema if spoken else prompts.answer_schema)(list(sources)),
             "antwort",
             max_tokens=500,
             model=model,

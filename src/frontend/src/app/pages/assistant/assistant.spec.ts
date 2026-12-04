@@ -6,6 +6,7 @@ import { I18n } from '../../i18n/i18n';
 import { AssistantApi, Question, Reply } from './assistant-api';
 import { fileTypeOf } from './assistant';
 import { formatDuration, liveIssue, micErrorOf, recordingIssue, toBars } from './recorder';
+import { SpeechApi, SpeechError } from './speech-api';
 
 class FakeApi {
   ask = vi.fn(async (question: Question): Promise<Reply> => {
@@ -17,6 +18,10 @@ class FakeApi {
     };
   });
   newConversation = vi.fn();
+}
+
+class FakeSpeech {
+  speak = vi.fn(async (_text: string): Promise<Blob> => new Blob(['RIFF'], { type: 'audio/wav' }));
 }
 
 /** Pretends the browser answers navigator.permissions.query for the microphone with state. */
@@ -38,12 +43,18 @@ const fakeStream = () => ({ getTracks: () => [{ stop: vi.fn() }] }) as unknown a
 
 describe('Assistant', () => {
   let api: FakeApi;
+  let speech: FakeSpeech;
 
   beforeEach(() => {
     api = new FakeApi();
+    speech = new FakeSpeech();
     micPermissionIs('prompt');
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), { provide: AssistantApi, useValue: api }],
+      providers: [
+        provideRouter(routes),
+        { provide: AssistantApi, useValue: api },
+        { provide: SpeechApi, useValue: speech },
+      ],
     });
     TestBed.inject(I18n).lang.set('de');
   });
@@ -225,6 +236,62 @@ describe('Assistant', () => {
     // "Lieber schreiben": straight into the field.
     el.querySelectorAll<HTMLButtonElement>('.feedback-actions button')[1].click();
     expect(document.activeElement?.id).toBe('ka-draft');
+  });
+
+  async function askByText(harness: RouterTestingHarness, el: HTMLElement) {
+    leftButton(el).click();
+    await harness.fixture.whenStable();
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Was ist eine Franchise?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('.read-aloud')).not.toBeNull();
+    });
+    return el.querySelector<HTMLButtonElement>('.read-aloud')!;
+  }
+
+  it('reads a finished answer aloud through the TTS service', async () => {
+    // jsdom cannot make URLs for Blobs; the audio element only needs some URL.
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:antwort');
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
+    const { harness, el } = await open();
+    const button = await askByText(harness, el);
+    expect(button.textContent).toContain('Vorlesen');
+
+    button.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('.read-aloud')?.textContent).toContain('Vorlesen stoppen');
+    });
+    expect(speech.speak).toHaveBeenCalledWith('Salut! Eine Antwort.');
+    harness.fixture.destroy();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:antwort');
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the chat working when reading aloud fails', async () => {
+    speech.speak.mockRejectedValueOnce(new SpeechError('Vorlesen ist gerade nicht erreichbar.'));
+    const { harness, el } = await open();
+    const button = await askByText(harness, el);
+
+    button.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(document.body.textContent).toContain('Vorlesen ist gerade nicht erreichbar.');
+    });
+    expect(el.querySelector('.read-aloud')?.textContent).toContain('Vorlesen');
+    expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Eine Antwort.');
+  });
+
+  it('offers a hands-free conversation in the header and on the empty screen', async () => {
+    const { el } = await open();
+    expect(el.querySelector('.header .call-start')?.getAttribute('aria-label')).toBe(
+      'Gespräch starten',
+    );
+    expect(el.querySelector('.empty .call-pill')?.textContent).toContain('Gespräch starten');
   });
 
   async function switchToText(harness: RouterTestingHarness, el: HTMLElement) {

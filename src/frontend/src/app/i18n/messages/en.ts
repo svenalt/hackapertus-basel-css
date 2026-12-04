@@ -126,4 +126,37 @@ export const en: Messages = {
   'progress.working': 'We’re working on your request …',
   'progress.checking': 'We’re checking the relevant health information …',
   'progress.almost': 'One moment, your answer is almost ready …',
+
+  // Reading an answer aloud (src/tts)
+  'read.aloud': 'Read aloud',
+  'read.stop': 'Stop reading',
+  'read.loading': 'Loading …',
+  'read.unavailable': 'Reading aloud is not possible right now.',
+  'read.unreachable': 'Reading aloud cannot be reached right now.',
+  'read.warming': 'The voice is starting up. Please try again in a minute.',
+
+  // Hands-free conversation (call)
+  'call.title': 'Conversation',
+  'call.intro':
+    'Just start talking. I answer as soon as you pause briefly, and you can interrupt me at any time. Best with headphones.',
+  'call.start': 'Start a conversation',
+  'call.hangUp': 'End conversation',
+  'call.done': 'Done',
+  'call.noMic': 'No access to the microphone',
+  'call.failed': 'The conversation could not start.',
+  'call.starting': 'Connecting …',
+  'call.starting.sub': 'Turning on the microphone.',
+  'call.listening': 'I’m listening',
+  'call.listening.sub': 'Just start speaking.',
+  'call.userSpeaking': 'I’m listening …',
+  'call.userSpeaking.sub': 'Pause briefly when you’re done.',
+  'call.thinking': 'One moment',
+  'call.thinking.sub': 'I’m looking for the answer.',
+  'call.botSpeaking': 'I’m answering',
+  'call.botSpeaking.sub': 'You can interrupt me at any time.',
+  // Said while the answer is still being written, and when it cannot be read aloud
+  'call.filler1': 'One moment, please.',
+  'call.filler2': 'Let me check.',
+  'call.filler3': 'I’m checking my sources.',
+  'call.cannotSpeak': 'I can’t read the answer aloud right now. It’s in the chat.',
 };

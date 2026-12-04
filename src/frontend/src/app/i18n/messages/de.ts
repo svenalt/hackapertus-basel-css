@@ -131,6 +131,39 @@ export const de = {
   'progress.working': 'Wir bearbeiten Ihre Anfrage …',
   'progress.checking': 'Wir prüfen die passenden Gesundheitsinformationen …',
   'progress.almost': 'Einen Moment, Ihre Antwort ist gleich da …',
+
+  // Reading an answer aloud (src/tts)
+  'read.aloud': 'Vorlesen',
+  'read.stop': 'Vorlesen stoppen',
+  'read.loading': 'Wird geladen …',
+  'read.unavailable': 'Vorlesen ist gerade nicht möglich.',
+  'read.unreachable': 'Vorlesen ist gerade nicht erreichbar.',
+  'read.warming': 'Die Stimme startet gerade. Bitte in einer Minute nochmals versuchen.',
+
+  // Hands-free conversation (call)
+  'call.title': 'Gespräch',
+  'call.intro':
+    'Sprechen Sie einfach los. Ich antworte, sobald Sie eine kurze Pause machen, und Sie können mich jederzeit unterbrechen. Am besten mit Kopfhörern.',
+  'call.start': 'Gespräch starten',
+  'call.hangUp': 'Gespräch beenden',
+  'call.done': 'Fertig',
+  'call.noMic': 'Kein Zugriff auf das Mikrofon',
+  'call.failed': 'Das Gespräch konnte nicht starten.',
+  'call.starting': 'Verbinde …',
+  'call.starting.sub': 'Das Mikrofon wird eingeschaltet.',
+  'call.listening': 'Ich höre zu',
+  'call.listening.sub': 'Sprechen Sie einfach los.',
+  'call.userSpeaking': 'Ich höre zu …',
+  'call.userSpeaking.sub': 'Machen Sie eine kurze Pause, wenn Sie fertig sind.',
+  'call.thinking': 'Einen Moment',
+  'call.thinking.sub': 'Ich suche die Antwort.',
+  'call.botSpeaking': 'Ich antworte',
+  'call.botSpeaking.sub': 'Sie können mich jederzeit unterbrechen.',
+  // Said while the answer is still being written, and when it cannot be read aloud
+  'call.filler1': 'Einen Moment, bitte.',
+  'call.filler2': 'Ich schaue kurz nach.',
+  'call.filler3': 'Ich prüfe das in meinen Quellen.',
+  'call.cannotSpeak': 'Ich kann die Antwort gerade nicht vorlesen. Sie steht im Chat.',
 };
 
 export type Messages = Record<keyof typeof de, string>;

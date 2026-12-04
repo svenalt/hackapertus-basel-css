@@ -224,6 +224,46 @@ expects the voicebot not to take personal bills or insurance numbers. A real
 bill holds personal data, and it goes to the gateway: test this with synthetic
 documents only (challenge rule on external services).
 
+## `POST /ask/stream`: the answer sentence by sentence (phone call)
+
+The call in the app speaks the answer while Apertus is still writing it
+([voice.py](voice.py)). Same form fields as `/ask` without `document`; the
+response is one JSON object per line (`application/x-ndjson`):
+
+```text
+{"type": "transcript", "transcript": {...}}          only for audio, right after speech recognition
+{"type": "sentence", "text": "..."}                  each sentence as soon as it is written and checked
+{"type": "final", "response": {...AskResponse}}      answer.text is exactly what was spoken
+{"type": "error", "status": 502, "detail": "..."}    instead of final, when the model fails
+```
+
+```bash
+curl -N -F language=de -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask/stream
+```
+
+How it differs from `/ask` (which stays unchanged):
+
+- **Spoken format.** The schema puts `anliegen`, `antwortart`, `sprache` and
+  `verwendete_quellen` before `text` and leaves out `naechster_schritt` and
+  `unsicherheit` (the final answer gets the default uncertainty). The user
+  prompt asks for at most three short sentences. The system prompt is the same.
+- **Checks per sentence, before it is released:** medical concern (fixed
+  handover as soon as the first field says so), a factual answer without a
+  source, invented numbers, recommendations (wording.py). A sentence that fails
+  is never spoken. Before the first sentence, the fixed text of `/ask` takes the
+  answer's place (invented numbers: after one rewrite, as in `/ask`); later, the
+  answer stops there and a fixed closing sentence follows.
+- **Faster start.** The document check and the copying of amounts run at the
+  same time; the first piece may end at a comma once it has 10 words.
+
+Measured on 2026-12-04 with Apertus 70B on CSCS: first sentence 2.6 to 3.2 s
+after the question for a general question (6.7 s with a bill to split), against
+15 to 60 s for the whole answer through `/ask`. In the app call, from the end of
+the question to the first spoken word of the answer: 3.4 s (speech recognition
+with `STT_BACKEND=mlx`, voice through `TTS_BACKEND=hf_provider`). Tests:
+`tests/test_voice.py` (including the same decisions as `/ask` for the same model
+output) and `tests/test_app_stream.py`.
+
 ## How an answer is produced
 
 0. **Missing document, only if the question has a word for sending one and
