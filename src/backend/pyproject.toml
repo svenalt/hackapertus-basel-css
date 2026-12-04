@@ -20,3 +20,8 @@ claude = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+# Tests live in tests/ and import the API modules (app, pipeline, ...) from this folder.
+testpaths = ["tests"]
+pythonpath = ["."]

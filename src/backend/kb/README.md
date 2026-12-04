@@ -15,7 +15,7 @@ not loaded.
   the entries restate their content in our own words and link to them.
 - No synthetic examples. The challenge's sample bills (`data/synthetic_leistungsabrechnung*.pdf`)
   were cited as if they were sources, so they are not in the knowledge base;
-  `test_calculator.py` checks both of them, and the bot works a bill through
+  `tests/test_calculator.py` checks both of them, and the bot works a bill through
   `calculator.py` when the caller names the amounts.
 - No recommendations. The CSS rule of thumb on css.ch ("Krankheitskosten unter
   CHF 2'000: Franchise CHF 2'500") is deliberately left out: the bot must not

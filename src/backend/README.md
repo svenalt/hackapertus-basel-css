@@ -265,7 +265,7 @@ Known limits:
   languages that an independent agent wrote and that were kept aside, the
   rules found 29 of 41 recommendations (German: 8 of 9) and flagged 3 of 39
   neutral replies. The patterns were extended with those misses afterwards
-  ([test_wording_cases.json](test_wording_cases.json)), so new phrasings will
+  ([test_wording_cases.json](tests/test_wording_cases.json)), so new phrasings will
   still slip through, most likely outside German. A false alarm only costs the
   model's own wording.
 - **Deductible check.** It rests on the amount the model labels as the
