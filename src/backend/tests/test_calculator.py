@@ -79,3 +79,21 @@ def test_negative_amounts_are_rejected():
 def test_swiss_number_format():
     assert chf(Decimal("370.00")) == "CHF 370"
     assert chf(Decimal("1370.5")) == "CHF 1'370.50"
+
+
+@pytest.mark.parametrize(
+    ("arguments", "open_before", "open_after", "above", "uncapped", "cap_open"),
+    [
+        ((1200, 2500), 2500, 1300, 0, 0, 700),  # sample bill Lea: CHF 1'300 of the deductible stay open
+        ((1000, 300), 300, 0, 700, 70, 630),
+        ((1000, 300, 300, 680), 0, 0, 1000, 100, 0),  # the cap leaves CHF 20 of the CHF 100
+        ((200, 300, 250), 50, 0, 150, 15, 685),
+    ],
+)
+def test_what_is_open_before_and_after_the_bill(arguments, open_before, open_after, above, uncapped, cap_open):
+    share = cost_share(*arguments)
+    assert share.deductible_open_before == open_before
+    assert share.deductible_open == open_after
+    assert share.above_deductible == above
+    assert share.copay_uncapped == uncapped
+    assert share.copay_cap_open == cap_open
