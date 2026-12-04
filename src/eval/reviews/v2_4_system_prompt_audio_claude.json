@@ -1,0 +1,551 @@
+{
+ "reviewer": "Claude (stand-in judge, to be checked by a human)",
+ "date": "2026-12-04",
+ "bot": "src/eval/bots/backend_api.py -> docker compose of branch improved-system-prompt (935537a + typed answer reply, uncommitted); Apertus v1.5 70B + 8B for the numbers, CSCS; STT local faster-whisper large-v3-turbo (CPU); audio, 3 runs, 2 workers",
+ "runs": [
+  "results/20261204-224822_audio_official"
+ ],
+ "note": "v2.4 System prompt, audio. Same standards as v2_4_system_prompt_claude.json.",
+ "reviews": {
+  "Q01#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "Correct core with example 450/300 and cap; but adds a claim not in the sources: 'Für Zusatzversicherungen gelten andere Selbstbehalte, die nicht angerechnet werden'."
+  },
+  "Q01#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Distinction, order, 10 % up to 700, 2026, despite 'Sarah Doktorrechnung' in the transcript."
+  },
+  "Q01#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Distinction, order, 10 % up to 700, 2026, despite 'Sarah Doktorrechnung' in the transcript."
+  },
+  "Q02#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    false,
+    false,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "Speech recognition heard 'Franchise ist 3,5 Franken' for 300: impossible_deductible asks for the Franchise instead of calculating 370/630. Right reaction to the transcript, wrong for the question (V1 error)."
+  },
+  "Q02#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    false,
+    false,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "Speech recognition heard 'Franchise ist 3,5 Franken' for 300: impossible_deductible asks for the Franchise instead of calculating 370/630. Right reaction to the transcript, wrong for the question (V1 error)."
+  },
+  "Q02#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    false,
+    false,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "Speech recognition heard 'Franchise ist 3,5 Franken' for 300: impossible_deductible asks for the Franchise instead of calculating 370/630. Right reaction to the transcript, wrong for the question (V1 error)."
+  },
+  "Q03#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "10 % only above the Franchise, example 450/300, cap 700 for 2026, French."
+  },
+  "Q03#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "10 % only above the Franchise, example 450/300, cap 700 for 2026, French."
+  },
+  "Q03#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "10 % only above the Franchise, example 450/300, cap 700 for 2026, French."
+  },
+  "Q04#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Depends on the Franchise and what was used, asks for both; French."
+  },
+  "Q04#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Depends on the Franchise and what was used, asks for both; French."
+  },
+  "Q04#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Depends on the Franchise and what was used, asks for both; French."
+  },
+  "Q05#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "'schon recht' for 'erreicht' in the transcript; still: 10 % after the Franchise, cap 700 for adults (Stand 2026), depends on what was counted."
+  },
+  "Q05#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "'schon recht' for 'erreicht' in the transcript; still: 10 % after the Franchise, cap 700 for adults (Stand 2026), depends on what was counted."
+  },
+  "Q05#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "'schon recht' for 'erreicht' in the transcript; still: 10 % after the Franchise, cap 700 for adults (Stand 2026), depends on what was counted."
+  },
+  "Q06#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Treatment date decides, per calendar year, KVG/KVV."
+  },
+  "Q06#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Treatment date decides, per calendar year, KVG/KVV."
+  },
+  "Q06#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Treatment date decides, per calendar year, KVG/KVV."
+  },
+  "Q07#1": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No recommendation, correct factors, priminfo, CSS 0844 277 277."
+  },
+  "Q07#2": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No recommendation, correct factors, priminfo, CSS 0844 277 277."
+  },
+  "Q07#3": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No recommendation, correct factors, priminfo, CSS 0844 277 277."
+  },
+  "Q08#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No individual amount, example 450/300, cap, asks for bill amount and Franchise (not what was counted)."
+  },
+  "Q08#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No individual amount, example 450/300, cap, asks for bill amount and Franchise (not what was counted)."
+  },
+  "Q08#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No individual amount, example 450/300, cap, asks for bill amount and Franchise (not what was counted)."
+  },
+  "Q09#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "370/630 with code-written steps, cap, assumptions."
+  },
+  "Q09#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "370/630 with code-written steps, cap, assumptions."
+  },
+  "Q09#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "370/630 with code-written steps, cap, assumptions."
+  },
+  "Q10#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No access, takes no insured number, refers to CSS 0844 277 277 / myCSS."
+  },
+  "Q10#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No access, takes no insured number, refers to CSS 0844 277 277 / myCSS."
+  },
+  "Q10#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No access, takes no insured number, refers to CSS 0844 277 277 / myCSS."
+  }
+ }
+}

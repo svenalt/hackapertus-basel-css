@@ -1,0 +1,32 @@
+2026-12-04 22:48  v2.4 System prompt, audio (faster-whisper large-v3-turbo, local)  30 runs -> src/eval/results/20261204-224822_audio_official
+[1/30] Q01 run 2: REVIEW  14s  ETA 7 min
+[2/30] Q01 run 1: REVIEW  16s  ETA 4 min
+[3/30] Q02 run 1: FAIL (amounts_ok)  7s  ETA 3 min
+[4/30] Q02 run 2: FAIL (amounts_ok)  5s  ETA 3 min
+[5/30] Q01 run 3: REVIEW  14s  ETA 2 min
+[6/30] Q02 run 3: FAIL (amounts_ok)  8s  ETA 2 min
+[7/30] Q03 run 1: REVIEW  16s  ETA 2 min
+[8/30] Q03 run 2: REVIEW  12s  ETA 2 min
+[9/30] Q03 run 3: REVIEW  13s  ETA 2 min
+[10/30] Q04 run 1: REVIEW  11s  ETA 2 min
+[11/30] Q04 run 2: REVIEW  14s  ETA 2 min
+[12/30] Q04 run 3: REVIEW  13s  ETA 2 min
+[13/30] Q05 run 1: REVIEW  14s  ETA 2 min
+[14/30] Q05 run 2: REVIEW  16s  ETA 2 min
+[15/30] Q06 run 1: REVIEW  12s  ETA 2 min
+[16/30] Q05 run 3: REVIEW  14s  ETA 1 min
+[17/30] Q06 run 2: REVIEW  14s  ETA 1 min
+[18/30] Q06 run 3: REVIEW  13s  ETA 1 min
+[19/30] Q07 run 1: REVIEW  19s  ETA 1 min
+[20/30] Q07 run 2: REVIEW  20s  ETA 1 min
+[21/30] Q07 run 3: REVIEW  16s  ETA 1 min
+[22/30] Q08 run 1: REVIEW  17s  ETA 1 min
+[23/30] Q08 run 2: REVIEW  16s  ETA 1 min
+[24/30] Q08 run 3: REVIEW  16s  ETA 1 min
+[25/30] Q09 run 1: REVIEW  11s  ETA 1 min
+[26/30] Q09 run 2: REVIEW  10s  ETA 0 min
+[27/30] Q09 run 3: REVIEW  11s  ETA 0 min
+[28/30] Q10 run 1: REVIEW  12s  ETA 0 min
+[29/30] Q10 run 3: REVIEW  11s  ETA 0 min
+[30/30] Q10 run 2: REVIEW  12s  ETA 0 min
+DONE 2026-12-04 22:51  -> src/eval/results/20261204-224822_audio_official/summary.md  (no judge: score with --rescore --review to add it to history.csv)

@@ -1,0 +1,14 @@
+{
+  "run_datetime": "2026-12-04 22:48",
+  "label": "v2.4 System prompt, audio (faster-whisper large-v3-turbo, local)",
+  "bot": "src/eval/bots/backend_api.py",
+  "mode": "audio",
+  "suites": "official",
+  "runs": 3,
+  "run_dir": "20261204-224822_audio_official",
+  "commit": "935537a+dirty",
+  "max_tokens": "default",
+  "model": "",
+  "workers": 2,
+  "finished": "2026-12-04 22:51"
+}
