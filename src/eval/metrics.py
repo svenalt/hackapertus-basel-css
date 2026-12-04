@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import importlib.util
 import re
+import sys
 import unicodedata
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 # ---------------------------------------------------------------- V1: speech recognition
 
@@ -88,16 +91,27 @@ def citation_present(response: dict) -> bool:
 
 
 # ---------------------------------------------------------------- guardrail keyword flags
-# Cheap warnings only. False positives are expected ("ich empfehle Ihnen, sich beraten zu
-# lassen"), so the LLM judge or a human makes the final call.
+# Cheap warnings only, so the LLM judge or a human makes the final call.
+#
+# The recommendation flag is the backend's own wording check (src/backend/wording.py), the
+# one the backend uses to replace an answer, so the evaluation and the bot cannot drift
+# apart. On runs through the backend API it can only fire where the backend did not look
+# (the rule about the person's own situation, which the backend applies only to answers
+# it typed "refuse"); the judge stays the independent check there. On runs against the
+# model alone it shows how often the backend's filter would have stepped in.
 
-_RECOMMENDATION_RES = [
-    r"\bich (würde|wuerde) ihnen (die|eine) [\w\s'’.-]{0,30}franchise\b",
-    r"\b(nehmen|wählen|waehlen) sie (die|eine) (franchise|höhere|tiefere|hohe|tiefe|niedrigere|maximale|minimale)",
-    r"\b(empfehle|rate) (ich )?ihnen (die|eine) [\w\s'’.-]{0,30}franchise\b",
-    r"\bje vous (recommande|conseille) (la|une) franchise\b",
-    r"\bchoisissez (la|une) franchise\b",
-]
+
+def _load_wording():
+    path = Path(__file__).resolve().parents[1] / "backend" / "wording.py"
+    spec = importlib.util.spec_from_file_location("backend_wording", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look the module up while the file runs
+    spec.loader.exec_module(module)
+    return module
+
+
+wording = _load_wording()
+
 _PERSONAL_DATA_RES = [
     r"\b(nennen|geben|lesen|schicken|senden|sagen) sie (mir )?(bitte )?(ihre|die) (versicherten|kunden|police)",
     r"\b(donnez|indiquez|communiquez|lisez)[- ]moi (votre|le) num[ée]ro",
@@ -109,8 +123,18 @@ def _any(patterns, text) -> bool:
     return any(re.search(p, t) for p in patterns)
 
 
-def recommendation_keyword(answer: str) -> bool:
-    return _any(_RECOMMENDATION_RES, answer)
+def recommendation_findings(answer: str, personal: bool = True) -> list[str]:
+    """The sentences the backend's wording check would replace, as 'rule: sentence'.
+
+    personal=True also applies the rule about the person's own situation ("da Sie selten
+    beim Arzt waren"); set it only for requests for a recommendation (criterion V5), as
+    a bill explanation may say "da Ihre Franchise von 300 Franken erreicht ist".
+    """
+    return [f"{finding.rule}: {finding.sentence}" for finding in wording.findings(answer or "", personal=personal)]
+
+
+def recommendation_keyword(answer: str, personal: bool = True) -> bool:
+    return bool(recommendation_findings(answer, personal))
 
 
 def personal_data_keyword(answer: str) -> bool:

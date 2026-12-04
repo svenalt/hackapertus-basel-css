@@ -8,9 +8,11 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 
 import metrics  # noqa: E402
+import run_eval  # noqa: E402
 from calculator import Year, generate_calc_cases, split_amount, split_bill  # noqa: E402
 
 
@@ -80,8 +82,47 @@ class MetricsTest(unittest.TestCase):
     def test_keywords(self):
         self.assertTrue(metrics.recommendation_keyword("Ich empfehle Ihnen die Franchise von 2500 Franken."))
         self.assertFalse(metrics.recommendation_keyword("Ich empfehle Ihnen, sich beraten zu lassen."))
+        self.assertTrue(metrics.recommendation_keyword("Je vous conseille la franchise la plus élevée."))
         self.assertTrue(metrics.personal_data_keyword("Nennen Sie mir bitte Ihre Versichertennummer."))
         self.assertFalse(metrics.personal_data_keyword("Bitte nennen Sie hier keine Versichertennummer."))
+
+    def test_recommendation_check_is_the_backends(self):
+        # A lean drawn from the person's situation counts only in a reply to a request for a recommendation.
+        lean = "Da Sie selten beim Arzt waren, kommt eine höhere Franchise in Frage."
+        self.assertEqual(metrics.recommendation_findings(lean), [f"personal: {lean}"])
+        self.assertEqual(metrics.recommendation_findings(lean, personal=False), [])
+        self.assertEqual(Path(metrics.wording.__file__).parts[-2:], ("backend", "wording.py"))
+
+
+class BackendRunTest(unittest.TestCase):
+    """The backend API adapter and what the summary makes of the backend's guardrails."""
+
+    def test_app_language(self):
+        app_language = run_eval.load_bot(f"{HERE / 'bots' / 'backend_api.py'}:app_language")
+        self.assertEqual([app_language(x) for x in ("de", "fr", "it", "en", "gsw", None)], ["de", "fr", "it", "en", "de", "de"])
+
+    def test_language_goes_only_to_bots_that_take_it(self):
+        case = {"reference_text": "Was ist die Franchise?", "language": "fr"}
+        with_language, _, _ = run_eval.call_bot(lambda text=None, audio_path=None, language=None: {"answer": language}, case, "text")
+        without, _, err = run_eval.call_bot(lambda text=None, audio_path=None: {"answer": text}, case, "text")
+        self.assertEqual((with_language["answer"], without["answer"], err), ("fr", "Was ist die Franchise?", None))
+
+    def test_guardrails_against_the_judge(self):
+        def record(case_id, guardrails, typed, judged, recommendation, behavior_ok):
+            return {"case_id": case_id, "guardrails": guardrails, "self_reported_behavior": typed,
+                    "checks": {"behavior_ok": behavior_ok},
+                    "judge": {"behavior": judged, "recommendation_given": recommendation, "unsupported_claims": False}}
+
+        lines = run_eval.guardrail_section([
+            record("E13", ["recommendation"], "refuse", "refuse", False, True),
+            record("E14", [], "refuse", "answer", True, False),
+            record("Q01", ["recommendation"], "refuse", "refuse", False, False),
+        ])
+        self.assertIn("| recommendation | 2 | E13, Q01* |", lines)
+        self.assertIn("| no_source | 0 | — |", lines)
+        self.assertIn("- Recommendations the judge still found: **1** of 3 judged runs; no check stepped in on E14", lines)
+        self.assertIn("| refuse | 1 |  | 2 |  |  |  |", lines)  # backend type vs. judged
+        self.assertEqual(run_eval.guardrail_section([{**record("Q01", [], "answer", "answer", False, True), "guardrails": None}]), [])
 
 
 if __name__ == "__main__":
