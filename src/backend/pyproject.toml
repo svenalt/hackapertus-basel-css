@@ -16,5 +16,15 @@ dependencies = [
     "rawpy>=0.24",
 ]
 
+[project.optional-dependencies]
+claude = [
+    "claude-agent-sdk>=0.2.189",
+]
+
 [dependency-groups]
 dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+# Tests live in tests/ and import the API modules (app, pipeline, ...) from this folder.
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -26,9 +26,12 @@ from pydantic import TypeAdapter, ValidationError
 
 load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
 
+import demo  # noqa: E402
 import documents  # noqa: E402
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
-from schemas import AskResponse, Language, Turn  # noqa: E402
+from schemas import AskResponse, Language, Transcript, Turn  # noqa: E402
+
+pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
 
 MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
 MAX_DOCUMENT_BYTES = int(os.environ.get("MAX_DOCUMENT_MB", "30")) * 1024 * 1024  # a raw photo (DNG) has 15 to 25 MB
@@ -93,8 +96,12 @@ async def ask(
         raise HTTPException(413, f"document is larger than {MAX_DOCUMENT_BYTES // (1024 * 1024)} MB")
 
     timings: dict[str, float] = {}
+    dummy = pipeline.backend() == "dummy"
     read = None
-    if document_bytes:
+    if document_bytes and dummy:
+        # The demo reads nothing: a photo would otherwise go to the gateway.
+        read = demo.document(document_bytes, document.filename)
+    elif document_bytes:
         step = time.perf_counter()
         try:
             read = await documents.read(document_bytes, document.filename)
@@ -106,7 +113,11 @@ async def ask(
             raise HTTPException(502, f"reading the document failed: {error}") from error
         timings["document_seconds"] = round(time.perf_counter() - step, 3)
     transcript = None
-    if audio_bytes:
+    if audio_bytes and dummy:
+        # The demo plays its script: the recording stands for the next script question.
+        transcript = Transcript(text=demo.spoken_question(turns), language=language)
+        question = transcript.text
+    elif audio_bytes:
         step = time.perf_counter()
         try:
             transcript = await pipeline.transcribe(
@@ -123,7 +134,10 @@ async def ask(
 
     step = time.perf_counter()
     try:
-        result = await pipeline.answer(question, language, session_id, turns, read.text if read else None)
+        if dummy:
+            result = demo.answer(question, with_document=read is not None)
+        else:
+            result = await pipeline.answer(question, language, session_id, turns, read.text if read else None)
     except pipeline.LLMError as error:
         raise HTTPException(502, f"language model failed: {error}") from error
     timings["answer_seconds"] = round(time.perf_counter() - step, 3)

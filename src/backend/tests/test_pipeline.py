@@ -32,6 +32,7 @@ def kb(tmp_path, monkeypatch):
     ]:
         (tmp_path / f"{entry_id}.md").write_text(ENTRY.format(id=entry_id, title=title, text=text), encoding="utf-8")
     monkeypatch.setenv("KB_DIR", str(tmp_path))
+    monkeypatch.setenv("CSS_APP_BACKEND", "apertus")
     monkeypatch.setenv("LLM_BASE_URL", "http://llm.test")
     knowledge.entries.cache_clear()
     yield
@@ -423,6 +424,69 @@ def test_real_knowledge_base_is_valid(monkeypatch):
         assert len(entry.text) > 40, entry.id
     assert sum(len(entry.text) for entry in entries.values()) < 30_000, "too large for the prompt"
     assert Path(knowledge.__file__).parent.joinpath("kb").is_dir()
+
+
+# CSS_APP_BACKEND=claude: the same pipeline, with Claude through a fake Claude Agent SDK.
+
+
+class _FakeSDKError(Exception):
+    pass
+
+
+class _FakeResult:
+    def __init__(self, result, is_error=False, subtype="success"):
+        self.result, self.is_error, self.subtype = result, is_error, subtype
+
+
+def fake_claude_sdk(monkeypatch, results: list[str], is_error=False) -> list[dict]:
+    """Installs a fake claude_agent_sdk module answering with the given texts; returns the calls."""
+    import sys
+    import types
+
+    calls = []
+
+    def options(**kwargs):
+        return kwargs
+
+    async def query(*, prompt, options):
+        calls.append({"prompt": prompt, "options": options})
+        yield object()  # an assistant message, ignored
+        yield _FakeResult(results[len(calls) - 1], is_error=is_error, subtype="error_during_execution" if is_error else "success")
+
+    module = types.SimpleNamespace(
+        ClaudeAgentOptions=options, ClaudeSDKError=_FakeSDKError, ResultMessage=_FakeResult, query=query
+    )
+    monkeypatch.setitem(sys.modules, "claude_agent_sdk", module)
+    monkeypatch.setenv("CSS_APP_BACKEND", "claude")
+    monkeypatch.delenv("LLM_BASE_URL")
+    return calls
+
+
+def test_claude_answers_through_the_same_pipeline(kb, monkeypatch):
+    import json
+
+    calls = fake_claude_sdk(monkeypatch, ["Hier: " + json.dumps(reply("Die Franchise ist ein fester Jahresbetrag."))])
+    result = ask()
+    assert result.type == "answer"
+    assert result.text == "Die Franchise ist ein fester Jahresbetrag."
+    assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)"]
+    options = calls[0]["options"]
+    assert options["tools"] == [] and options["max_turns"] == 1 and options["setting_sources"] == []
+    assert options["model"] == "claude-opus-5-5"
+    assert '"antwortart"' in options["system_prompt"]  # fields listed in the prompt
+    assert "Was ist die Franchise?" in calls[0]["prompt"]
+
+
+def test_claude_error_result_is_an_llm_error(kb, monkeypatch):
+    fake_claude_sdk(monkeypatch, ["Not logged in · Please run /login"], is_error=True)
+    with pytest.raises(pipeline.LLMError, match="error_during_execution: Not logged in"):
+        ask()
+
+
+def test_claude_output_without_json_is_an_llm_error(kb, monkeypatch):
+    fake_claude_sdk(monkeypatch, ["Die Franchise ist ein Jahresbetrag."])
+    with pytest.raises(pipeline.LLMError, match="unusable Claude output"):
+        ask()
 
 
 LEANING = (

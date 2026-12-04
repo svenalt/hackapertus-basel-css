@@ -14,7 +14,23 @@ uv run uvicorn app:app --reload --port 8000
 uv run pytest
 ```
 
-As a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
+The whole voicebot (frontend, this API, speech-to-text) starts with one command from
+the repo root, then runs at http://localhost:8080 (see `docker-compose.yml`):
+
+```bash
+docker compose up --build
+```
+
+Without a `.env`, the API answers from the demo script. With `STT_BACKEND=local`
+(the default), the first spoken question downloads the Whisper model into the
+`whisper-models` volume; `STT_BACKEND=hf` with `HF_TOKEN` avoids that. The image
+includes the `claude` extra (about 1.6 GB in all), but in a container
+`CSS_APP_BACKEND=claude` needs `ANTHROPIC_API_KEY` in `.env`: a Claude Code login on the
+host does not reach it. Without that key, the API in the container (marked by
+`CSS_APP_IN_CONTAINER`, set in the Dockerfile) uses `apertus` when `LLM_API_KEY` is set,
+else `dummy`, and logs a warning.
+
+This API alone as a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
 
 ```bash
 cd src/backend
@@ -24,6 +40,20 @@ docker run --rm -p 8000:8000 --env-file ../../.env voicebot-api
 
 In a container, `localhost` is the container itself. To reach the STT service on
 the host, set `STT_URL=http://host.docker.internal:8001`.
+
+### Choosing what answers: `CSS_APP_BACKEND`
+
+| Value | Answers with | Needs |
+| --- | --- | --- |
+| `dummy` (default) | The scripted demo conversation in [demo.py](demo.py): a script question gets its answer, any other question a fallback text. Audio is not transcribed: the n-th spoken question counts as the n-th script question. A document is not read: the answer says it arrived | Nothing |
+| `apertus` | Apertus through the gateway, as described below | `LLM_BASE_URL`, `LLM_API_KEY`; `STT_URL` for audio |
+| `claude` | Claude through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), with the same prompts, knowledge base and calculator. For development and comparison only: the submission answers with Apertus, and questions are sent to Anthropic | The `claude` extra; `ANTHROPIC_API_KEY`, or outside Docker a Claude Code login; `CLAUDE_MODEL` (default `claude-opus-5-5`); `STT_URL` for audio |
+
+An unknown value stops the API at startup. With `claude`, start the API with the extra:
+
+```bash
+CSS_APP_BACKEND=claude uv run --extra claude uvicorn app:app --reload --port 8000
+```
 
 ## `POST /ask`
 
@@ -297,7 +327,7 @@ Known limits:
   languages that an independent agent wrote and that were kept aside, the
   rules found 29 of 41 recommendations (German: 8 of 9) and flagged 3 of 39
   neutral replies. The patterns were extended with those misses afterwards
-  ([test_wording_cases.json](test_wording_cases.json)), so new phrasings will
+  ([test_wording_cases.json](tests/test_wording_cases.json)), so new phrasings will
   still slip through, most likely outside German. A false alarm only costs the
   model's own wording.
 - **Deductible check.** It rests on the amount the model labels as the
@@ -334,6 +364,8 @@ Known limits:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `CSS_APP_BACKEND` | `dummy` | `dummy`, `apertus` or `claude`: what answers (see Run) |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Model for `CSS_APP_BACKEND=claude` |
 | `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus: the Keera gateway (`https://gateway.keera.ch/api/v1`) or the CSCS inference service (`https://api.inference.cscs.ch/v1`) |
 | `LLM_API_KEY` | none | Key for that endpoint; each endpoint has its own |
 | `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer. The default is the name on the Keera gateway; on CSCS the model is `swiss-ai/Apertus-v1.5-70B` |
