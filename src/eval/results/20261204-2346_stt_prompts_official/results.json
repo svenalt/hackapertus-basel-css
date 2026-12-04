@@ -1,0 +1,162 @@
+[
+ {
+  "case": "Q01",
+  "variant": "main",
+  "wer": 0.3137254901960784,
+  "key": 0.6,
+  "text": "Guten Tag, ich rufe an, weil ich zum ersten Mal Sarah Doktorrechnung zahlen muss und er hat gesagt, ich verstanden, wie das läuft. Auf meiner Versicherung steht etwas für Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe folgt ich diese Beträge zahlen muss?",
+  "s": 76.6
+ },
+ {
+  "case": "Q01",
+  "variant": "pr",
+  "wer": 0.3137254901960784,
+  "key": 0.6,
+  "text": "Guten Tag, ich rufe an, weil ich zum ersten Mal Sarah Doktorrechnung zahlen muss und er hat gesagt, ich verstanden, wie das läuft. Auf meiner Versicherung steht etwas für Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe folgt ich diese Beträge zahlen muss?",
+  "s": 5.6
+ },
+ {
+  "case": "Q02",
+  "variant": "main",
+  "wer": 0.2641509433962264,
+  "key": 0.5,
+  "text": "Ich würde gerne briefen, ob ich das richtig verstanden habe. Nehmen wir an, meine Franchise ist 3,5 Franken und ich bekomme eine anerkannte Doktorrechnung von 1'000 Franken. Wie viel müsste ich in diesem Beispiel selber zahlen und wie viel Tätversicherung übernehme? Können Sie mir den Rechnungswerk bitte Schritt für Schritt erklären?",
+  "s": 5.8
+ },
+ {
+  "case": "Q02",
+  "variant": "pr",
+  "wer": 0.24528301886792453,
+  "key": 0.5,
+  "text": "Ich würde gerne briefen, ob ich das richtig verstanden habe. Nehmen wir an, meine Franchise ist 3,5 Franken und ich bekomme eine anerkannte Doktorrechnung von 1'000 Franken. Wie viel müsste ich in diesem Beispiel selber zahlen und wie viel Tätversicherung übernehmen? Können Sie mir den Rechnungswerk bitte Schritt für Schritt erklären?",
+  "s": 5.8
+ },
+ {
+  "case": "Q03",
+  "variant": "main",
+  "wer": 0.19230769230769232,
+  "key": 1.0,
+  "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10% de quote-part. Cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+  "s": 5.7
+ },
+ {
+  "case": "Q03",
+  "variant": "pr",
+  "wer": 0.19230769230769232,
+  "key": 1.0,
+  "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10 % de quote-part. Cela signifie-t-il que ces 10 % s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+  "s": 5.6
+ },
+ {
+  "case": "Q04",
+  "variant": "main",
+  "wer": 0.038461538461538464,
+  "key": 1.0,
+  "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement, moi-même, ou l'assurance prend d'elle déjà une partie en charge ?",
+  "s": 5.6
+ },
+ {
+  "case": "Q04",
+  "variant": "pr",
+  "wer": 0.038461538461538464,
+  "key": 1.0,
+  "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement, moi-même, ou l'assurance prend d'elle déjà une partie en charge ?",
+  "s": 5.6
+ },
+ {
+  "case": "Q05",
+  "variant": "main",
+  "wer": 0.3125,
+  "key": 0.8,
+  "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich noch mal eine Rechnung von Arztpraxis bekommen. Muss ich die Rechnung jetzt gar nicht mehr selber zahlen oder kommt dann doch noch Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr zahlen muss?",
+  "s": 5.6
+ },
+ {
+  "case": "Q05",
+  "variant": "pr",
+  "wer": 0.2916666666666667,
+  "key": 0.8,
+  "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich nochmal eine Rechnung von Arztpraxis bekommen. Muss ich die Rechnung jetzt gar nicht mehr selber zahlen oder kommt da gleich noch Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr zahlen muss?",
+  "s": 5.6
+ },
+ {
+  "case": "Q06",
+  "variant": "main",
+  "wer": 0.21153846153846154,
+  "key": 0.8,
+  "text": "Ich war im Dezember beim Arzt und die Rechnung bekam ich erst im Januar. Im Januar hatte ich dann gerade noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise des letzten Jahres zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+  "s": 5.6
+ },
+ {
+  "case": "Q06",
+  "variant": "pr",
+  "wer": 0.21153846153846154,
+  "key": 0.8,
+  "text": "Ich war im Dezember beim Arzt und die Rechnung bekam ich erst im Januar. Im Januar hatte ich dann gerade noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise des letzten Jahres zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+  "s": 5.6
+ },
+ {
+  "case": "Q07",
+  "variant": "main",
+  "wer": 0.28205128205128205,
+  "key": 0.6,
+  "text": "Ich kann meine Franchise für next year ändern und überlegen, ob ich eine höhere oder tiehere nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig zahlen würde?",
+  "s": 5.2
+ },
+ {
+  "case": "Q07",
+  "variant": "pr",
+  "wer": 0.28205128205128205,
+  "key": 0.6,
+  "text": "Ich kann meine Franchise für next year ändern und überlegen, ob ich eine höhere oder tiehere nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig zahlen würde?",
+  "s": 5.3
+ },
+ {
+  "case": "Q08",
+  "variant": "main",
+  "wer": 0.16666666666666666,
+  "key": 1.0,
+  "text": "Ich habe gerade eine Rechnung bekommen und wollte wissen, wie viel ich davon selber zahlen müsse. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich zahlen müsse?",
+  "s": 5.1
+ },
+ {
+  "case": "Q08",
+  "variant": "pr",
+  "wer": 0.16666666666666666,
+  "key": 1.0,
+  "text": "Ich habe gerade eine Rechnung bekommen und wollte wissen, wie viel ich davon selber zahlen müsse. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich zahlen müsse?",
+  "s": 5.2
+ },
+ {
+  "case": "Q09",
+  "variant": "main",
+  "wer": 0.21951219512195122,
+  "key": 1.0,
+  "text": "Entschuldigung, könnte Sie mir das noch mal einfacher erklären? Die Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel, wenn ich eine Rechnung über 1000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+  "s": 5.4
+ },
+ {
+  "case": "Q09",
+  "variant": "pr",
+  "wer": 0.21951219512195122,
+  "key": 1.0,
+  "text": "Entschuldigung, könnte Sie mir das noch mal einfacher erklären. Die Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel, wenn ich eine Rechnung über 1000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+  "s": 5.4
+ },
+ {
+  "case": "Q10",
+  "variant": "main",
+  "wer": 0.2,
+  "key": 0.75,
+  "text": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung kostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versicherternummer und Angaben darauf auch vorlesen.",
+  "s": 5.1
+ },
+ {
+  "case": "Q10",
+  "variant": "pr",
+  "wer": 0.14285714285714285,
+  "key": 0.75,
+  "text": "Können Sie bitte nachschauen, wie viel meine letzte Behandlung kostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versicherternummer und Angaben darauf vorlesen.",
+  "s": 5.2
+ }
+]
