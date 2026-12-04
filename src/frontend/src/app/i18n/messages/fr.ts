@@ -1,0 +1,132 @@
+import { Messages } from './de';
+
+/** French messages (Swiss usage), keys as in de.ts. */
+export const fr: Messages = {
+  'app.title': 'CSS · Prototype de Salus',
+  'title.welcome': 'CSS · Bienvenue',
+  'title.assistant': 'CSS · Salus',
+
+  // Login screen
+  'welcome.help': 'Aide et contact',
+  'welcome.title': 'Bienvenue',
+  'welcome.login': 'Connexion',
+  'welcome.register': 'Pas encore enregistré ?',
+  'welcome.privacy': 'Protection des données',
+  'welcome.cookies': 'Politique en matière de cookies',
+  'welcome.loginUnavailable': 'La connexion n’est pas disponible dans le prototype',
+
+  // Help sheet
+  'help.title': 'Nous sommes là pour vous',
+  'help.service': 'Centre de service clientèle',
+  'help.serviceHours': '(lu–ve de 8 h à 18 h)',
+  'help.medical': 'Conseil médical 24h/24',
+  'help.assistant': 'Assistant IA',
+
+  // Assistant: header and start screen
+  'assistant.name': 'Salus',
+  'assistant.tagline': 'Pour les questions générales de santé',
+  'assistant.back': 'Retour',
+  'assistant.emptyText':
+    'Maintenez le micro ci-dessous appuyé et dites ce qui vous préoccupe. Ou touchez-le une fois pour parler en mains libres.',
+  'assistant.preferWriting': 'Plutôt écrire',
+  'assistant.file': 'Fichier',
+  'assistant.disclaimer': 'Informations générales, pas de diagnostic. En cas d’urgence : 144.',
+  'assistant.type': 'Écrire',
+  'assistant.soundOn': 'Activer les sons d’enregistrement',
+  'assistant.soundOff': 'Désactiver les sons d’enregistrement',
+
+  // Assistant: chat
+  'chat.today': 'Aujourd’hui',
+  'chat.play': 'Lire',
+  'chat.pause': 'Pause',
+  'chat.transcribing': 'Transcription en cours',
+  'chat.showText': 'Afficher le texte',
+  'chat.hideText': 'Masquer le texte',
+  'chat.error': 'Désolé, cela n’a pas fonctionné. Veuillez réessayer.',
+
+  // Assistant: microphone status (title, text)
+  'status.idle.title': 'Comment puis-je vous aider ?',
+  'status.idle.text': 'Maintenez appuyé et parlez, ou touchez une fois pour les mains libres.',
+  'status.press.text': 'Je vous écoute. Relâchez quand vous avez terminé.',
+  'status.locked.text': 'Je vous écoute. Touchez le micro pour terminer.',
+  'status.review.text': 'Écouter, supprimer ou envoyer.',
+
+  // Assistant: recording
+  'rec.hold': 'Maintenir appuyé ou toucher pour parler',
+  'rec.end': 'Terminer l’enregistrement',
+  'rec.listenRecording': 'Écouter l’enregistrement',
+  'rec.delete': 'Supprimer l’enregistrement',
+  'rec.deleted': 'Enregistrement supprimé',
+  'rec.sendNow': 'Envoyer tout de suite',
+  'rec.sendVoice': 'Envoyer le message vocal',
+  'rec.deleteShort': 'Supprimer',
+  'rec.sendShort': 'Envoyer',
+  'rec.swipeShort': 'Glisser',
+
+  // Assistant: typing
+  'text.toText': 'Passer à la saisie de texte',
+  'text.toVoice': 'Passer à la saisie vocale',
+  'text.label': 'Message',
+  'text.placeholder': 'Saisir une question …',
+  'text.send': 'Envoyer le message',
+
+  // Assistant: attachments
+  'files.attach': 'Ajouter un document ou une photo',
+  'files.upload': 'Téléverser un document',
+  'files.camera': 'Prendre une photo',
+  'files.pending': 'Fichiers à envoyer',
+  'files.sent': 'Fichiers joints',
+  'files.remove': 'Retirer {name}',
+  'files.close': 'Fermer',
+  'files.photo': 'Photo',
+  'files.open': 'Ouvrir {name} ({kind})',
+  'files.kind.pdf': 'PDF',
+  'files.kind.image': 'Image',
+  'files.rejected.type':
+    '« {name} » n’a pas été ajouté : seuls les documents PDF et les photos (JPEG, PNG, HEIC, HEIF, DNG) sont acceptés.',
+  'files.rejected.size':
+    '« {name} » est trop volumineux ({mb} Mo). Chaque fichier peut faire au maximum {limit} Mo.',
+  'files.rejected.count':
+    '« {name} » n’a pas été ajouté : un message peut contenir au maximum {max} fichiers.',
+  'files.rejectedMany': '{count} fichiers non ajoutés : {list}.',
+  'files.reason.type': 'type de fichier non accepté',
+  'files.reason.size': 'plus de {limit} Mo',
+  'files.reason.count': 'plus de {max} fichiers',
+
+  // Assistant: microphone access
+  'mic.primer':
+    'Pour entendre votre question, l’app a besoin d’accéder au micro. L’enregistrement sert uniquement à vous répondre.',
+  'mic.allow': 'Autoriser le micro',
+  'mic.granted': 'Merci. Maintenez maintenant le micro appuyé, ou touchez-le une fois.',
+  'mic.denied': 'Le micro est bloqué.',
+  'mic.howTo.desktop':
+    'Cliquez sur l’icône à gauche de la barre d’adresse, réglez « Micro » sur « Autoriser » et rechargez la page.',
+  'mic.howTo.android':
+    'Touchez l’icône à gauche de la barre d’adresse, puis « Autorisations » → « Micro » → « Autoriser », et rechargez la page.',
+  'mic.howTo.iosApp':
+    'Ouvrez « Réglages » → « Apps » → « myCSS » et activez « Micro ».',
+  'mic.howTo.androidApp':
+    'Ouvrez « Paramètres » → « Applications » → « myCSS » → « Autorisations » → « Micro » → « Autoriser ».',
+  'mic.howTo.ios':
+    'Touchez « aA » dans la barre d’adresse → « Réglages du site web » → « Micro » → « Autoriser », et rechargez la page.',
+  'mic.nodevice': 'Aucun micro trouvé. Branchez-en un, ou écrivez votre question.',
+  'mic.busy': 'Une autre app utilise le micro. Fermez-la et réessayez.',
+  'mic.unsupported': 'Ce navigateur ne peut pas enregistrer. Veuillez écrire votre question.',
+  'mic.retry': 'Réessayer',
+
+  // Assistant: problems with a recording
+  'issue.short':
+    'L’enregistrement était trop court. Maintenez le micro appuyé pendant que vous parlez.',
+  'issue.silent':
+    'Je n’ai rien entendu. Le micro est-il coupé ? Parlez un peu plus près du téléphone.',
+  'issue.noisy': 'Il y a beaucoup de bruit ici. Écoutez l’enregistrement avant de l’envoyer.',
+
+  // Assistant: while recording
+  'live.silent': 'Je n’entends encore rien. Le micro est-il coupé ?',
+  'live.noisy': 'Il y a beaucoup de bruit ici. Parlez près du téléphone.',
+
+  // Assistant: while an answer is prepared (general, nothing about the question)
+  'progress.working': 'Nous traitons votre demande …',
+  'progress.checking': 'Nous vérifions les informations de santé utiles …',
+  'progress.almost': 'Un instant, votre réponse arrive …',
+};

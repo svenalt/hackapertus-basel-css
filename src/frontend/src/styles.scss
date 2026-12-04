@@ -24,6 +24,8 @@ html {
   --ka-mid: #4d70a4;
   --ka-blue: #0078bb;
   --ka-cyan: #00a4e0;
+  /* Recording in progress. */
+  --ka-rec: #d6203a;
   --ka-bg: #f7f7f4;
   --ka-soft: #f2f2ed;
   --ka-line: #ececea;
@@ -36,6 +38,12 @@ html {
     0 2px 2px rgba(98, 104, 116, 0.02);
   --ka-shadow-action: 0 8px 16px rgba(0, 50, 125, 0.18);
   --ka-font: MuseoSans, 'Nunito Sans', helvetica, arial, sans-serif;
+  /* Space for the home indicator; none while the keyboard covers it (iOS app, native.ts). */
+  --ka-safe-bottom: env(safe-area-inset-bottom);
+}
+
+:root.ka-keyboard-open {
+  --ka-safe-bottom: 0px;
 }
 
 body {
@@ -158,6 +166,17 @@ html:has(app-assistant) .ka-sheet-backdrop {
   background: rgba(0, 0, 0, 0.25);
 }
 
+// Menus (attach file): a white card like the sheet, set off from the page by
+// border and shadow instead of Material's tinted surface.
+.ka-menu.mat-mdc-menu-panel {
+  --mat-menu-container-color: #fff;
+  --mat-menu-container-shape: 10px;
+  --mat-menu-item-label-text-color: var(--ka-navy);
+  --mat-menu-item-icon-color: var(--ka-mid);
+  border: 1px solid var(--ka-chip-line);
+  box-shadow: var(--ka-shadow-card), 0 4px 12px rgba(0, 50, 125, 0.08);
+}
+
 // Toast ("Aufnahme gelöscht"): small navy pill at the top.
 .ka-toast.mat-mdc-snack-bar-container {
   --mat-snack-bar-container-color: var(--ka-navy);
@@ -207,69 +226,6 @@ html.ka-vt-close {
     animation: ka-return 0.44s cubic-bezier(0.65, 0, 0.35, 1) both;
     transform-origin: 50% 60%;
   }
-}
-
-// Start screen of the assistant, voice <-> text (names set in assistant.scss): the big
-// microphone flies into the mic button, "Lieber schreiben" stretches into the text
-// field, the title glides to its new place, the composer bar slides in or out.
-::view-transition-group(ka-mic),
-::view-transition-group(ka-field),
-::view-transition-group(ka-title),
-::view-transition-group(ka-text) {
-  animation-duration: 0.55s;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-// Elements only in the new view are painted last by default: keep the composer bar
-// below the microphone and field that fly into it.
-::view-transition-group(ka-composer) {
-  z-index: 1;
-}
-
-::view-transition-group(ka-mic),
-::view-transition-group(ka-field),
-::view-transition-group(ka-send) {
-  z-index: 2;
-}
-
-::view-transition-old(ka-field),
-::view-transition-new(ka-field),
-::view-transition-old(ka-text),
-::view-transition-new(ka-text) {
-  // Do not stretch text while the box changes size: crossfade it instead.
-  height: 100%;
-  object-fit: none;
-}
-
-::view-transition-old(ka-field),
-::view-transition-old(ka-text) {
-  animation: ka-fade-out 0.22s ease both;
-}
-
-::view-transition-new(ka-field),
-::view-transition-new(ka-text) {
-  animation: ka-fade-in 0.3s ease 0.18s both;
-}
-
-::view-transition-new(ka-composer):only-child {
-  animation: ka-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both;
-}
-
-::view-transition-old(ka-composer):only-child {
-  animation: ka-down 0.35s cubic-bezier(0.4, 0, 1, 1) both;
-}
-
-::view-transition-new(ka-send):only-child {
-  animation: ka-pop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.3s both;
-}
-
-::view-transition-old(ka-send):only-child,
-::view-transition-old(ka-note):only-child {
-  animation: ka-fade-out 0.18s ease both;
-}
-
-::view-transition-new(ka-note):only-child {
-  animation: ka-fade-in 0.3s ease 0.3s both;
 }
 
 // Keyframes shared by the pages (names as in the design).
