@@ -79,6 +79,7 @@ def respond(text=None, audio_path=None):
         "timings_ms": {"llm": round((time.perf_counter() - t0) * 1000)},
         "truncated": any(t.truncated for t in turns),
         "meta": {
+            "model": agent.backend.name,
             "tokens_out": sum(t.tokens_out for t in turns),
             "raw": "\n---\n".join(t.raw for t in turns),  # including hidden reasoning
         },

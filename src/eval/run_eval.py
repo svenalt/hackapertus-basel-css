@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import statistics
 import sys
 import time
@@ -56,15 +57,20 @@ def load_bot(spec: str):
     return getattr(module, fn or "respond")
 
 
-def load_cases(suite: str, n_calc: int, seed: int, only: list[str] | None) -> list[dict]:
+SUITES = ["official", "bill", "extended", "calc"]
+
+
+def load_cases(suites, n_calc: int, seed: int, only: list[str] | None) -> list[dict]:
+    suites = set(SUITES if "all" in ([suites] if isinstance(suites, str) else suites) else
+                 ([suites] if isinstance(suites, str) else suites))
     cases = []
-    if suite in ("official", "all"):
+    if "official" in suites:
         cases += json.loads((HERE / "test_cases.json").read_text())["cases"]
-    if suite in ("bill", "all"):
+    if "bill" in suites:
         cases += json.loads((HERE / "test_cases_sample_bill.json").read_text())["cases"]
-    if suite in ("extended", "all"):
+    if "extended" in suites:
         cases += json.loads((HERE / "test_cases_extended.json").read_text())["cases"]
-    if suite in ("calc", "all"):
+    if "calc" in suites:
         cases += generate_calc_cases(n_calc, seed)
     if only:
         cases = [c for c in cases if c["id"] in only]
@@ -356,6 +362,70 @@ def criterion_details(cid: str, recs: list[dict], all_recs: list[dict]) -> str:
     return ""
 
 
+# ---------------------------------------------------------------- history (progress over time)
+
+HISTORY = HERE / "history.csv"
+HISTORY_COLS = [
+    "eval_datetime", "run_datetime", "label", "judge", "model", "mode", "suites",
+    "official_passed", "official_cases", "official_review",
+    "extended_passed", "extended_cases", "extended_review", "calc_passed", "calc_cases",
+    "V2", "V3", "V4", "V5", "V6", "CALC", "U", "team_facts", "latency_p50_s", "run_dir", "commit",
+]
+
+
+def group_of(case_id: str) -> str:
+    """official = the CSS test set + the CSS sample bill (the official score); the rest is ours."""
+    if case_id.startswith(("Q", "B")):
+        return "official"
+    return "calc" if case_id.startswith("calc") else "extended"
+
+
+def git_commit() -> str:
+    import subprocess
+    try:
+        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "src"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+        return sha + ("+dirty" if dirty else "")
+    except OSError:
+        return ""
+
+
+def append_history(records: list[dict], meta: dict, judge_label: str) -> dict:
+    """One row per scored run in src/eval/history.csv: the data for the progress curve."""
+    import csv
+
+    cv = case_verdicts(records)
+    row = {k: "" for k in HISTORY_COLS}
+    row.update(eval_datetime=datetime.now().strftime("%Y-%m-%d %H:%M"), run_datetime=meta.get("run_datetime", ""),
+               label=meta.get("label", ""), judge=judge_label, model=meta.get("model", ""), mode=meta.get("mode", ""),
+               suites=meta.get("suites", ""), run_dir=meta.get("run_dir", ""), commit=meta.get("commit", ""))
+    for g in ("official", "extended", "calc"):
+        ids = [i for i in cv if group_of(i) == g]
+        if ids:
+            row[f"{g}_passed"] = sum(cv[i] is True for i in ids)
+            row[f"{g}_cases"] = len(ids)
+            if f"{g}_review" in row:
+                row[f"{g}_review"] = sum(cv[i] is None for i in ids)
+    official = [r for r in records if group_of(r["case_id"]) == "official"]
+    for cid in ("V2", "V3", "V4", "V5", "V6", "CALC", "U"):
+        recs = [r for r in official if cid in r["criteria"]]
+        if recs:
+            ccv = case_verdicts(recs, CRITERION_CHECKS[cid])
+            row[cid] = f"{sum(v is True for v in ccv.values())}/{len(ccv)}"
+    team = [r["checks"]["team_facts_ok"] for r in official if "team_facts_ok" in r["checks"]]
+    if team:
+        row["team_facts"] = f"{sum(v is True for v in team)}/{len(team)}"
+    lat = metrics.percentile([r["latency_ms"] for r in records if r["auto"]["error"] is None], 50)
+    row["latency_p50_s"] = f"{lat / 1000:.1f}" if lat is not None else ""
+    new = not HISTORY.exists()
+    with open(HISTORY, "a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=HISTORY_COLS)
+        if new:
+            w.writeheader()
+        w.writerow(row)
+    return row
+
+
 # ---------------------------------------------------------------- rescore
 
 
@@ -363,7 +433,7 @@ def rescore(run_dir: Path, review_file: Path, fact_threshold: float) -> list[dic
     """Recompute checks from saved records with judgements from a review file:
     {"reviewer": "...", "reviews": {"Q01": {<judge fields>}, "Q02#2": {... run 2 only}}}"""
     review = json.loads(review_file.read_text())
-    cases = {c["id"]: c for s in ("all",) for c in load_cases(s, 1000, 42, None)}
+    cases = {c["id"]: c for c in load_cases("all", 1000, 42, None)}
     records = [json.loads(l) for l in (run_dir / "records.jsonl").read_text().splitlines() if l.strip()]
     for r in records:
         j = review["reviews"].get(f"{r['case_id']}#{r['run']}") or review["reviews"].get(r["case_id"])
@@ -389,13 +459,16 @@ def main():
     ap.add_argument("--rescore", help="existing results folder: recompute checks and summary, no bot call")
     ap.add_argument("--review", help="with --rescore: JSON file with judgements by a human (or Claude)")
     ap.add_argument("--mode", choices=["text", "audio"], default="text")
-    ap.add_argument("--suite", choices=["official", "bill", "extended", "calc", "all"], default="official")
+    ap.add_argument("--suite", nargs="+", choices=SUITES + ["all"], default=["official"],
+                    help="one or more suites, e.g. --suite official bill extended")
+    ap.add_argument("--label", default="", help="version label for history.csv, e.g. 'v1 baseline'")
     ap.add_argument("--runs", type=int, default=1, help="repetitions per case (use 3 for reported numbers)")
     ap.add_argument("--n-calc", type=int, default=50)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--only", nargs="*", help="case ids to run, e.g. Q02 Q09")
     ap.add_argument("--no-judge", action="store_true", help="skip the LLM judge")
     ap.add_argument("--fact-threshold", type=float, default=0.8)
+    ap.add_argument("--no-history", action="store_true", help="don't append a row to history.csv")
     ap.add_argument("--out", default=str(HERE / "results"))
     args = ap.parse_args()
     args.stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -405,13 +478,20 @@ def main():
             ap.error("--rescore needs --review")
         run_dir = Path(args.rescore)
         records = rescore(run_dir, Path(args.review), args.fact_threshold)
-        args.bot, args.mode, args.suite = f"(rescored {run_dir.name})", records[0]["mode"], run_dir.name.split("_")[-1]
+        meta = json.loads((run_dir / "run.json").read_text()) if (run_dir / "run.json").exists() else {
+            "run_dir": run_dir.name, "mode": records[0]["mode"], "suites": run_dir.name.split("_", 2)[-1]}
+        if args.label:
+            meta["label"] = args.label
+        args.bot, args.mode, args.suite = f"(rescored {run_dir.name})", meta["mode"], meta["suites"]
         args.runs = max(r["run"] for r in records)
         with open(run_dir / "records_reviewed.jsonl", "w") as f:
             f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in records)
         summary = summarize(records, args, judge_used=True)
         (run_dir / "summary_reviewed.md").write_text(summary)
         print(summary)
+        if not args.no_history:
+            append_history(records, meta, _judge_label(records))
+            print(f"History: {HISTORY}", file=sys.stderr)
         return
     if not args.bot:
         ap.error("--bot is required (or use --rescore)")
@@ -422,11 +502,24 @@ def main():
     if not args.no_judge and judge is None:
         print("! No judge configured (JUDGE_* / LLM_* env vars); running without it.", file=sys.stderr)
 
-    out_dir = Path(args.out) / f"{args.stamp}_{args.mode}_{args.suite}"
+    suites = "+".join(args.suite)
+    args.suite = suites
+    out_dir = Path(args.out) / f"{args.stamp}_{args.mode}_{suites}"
     out_dir.mkdir(parents=True, exist_ok=True)
+    meta = {"run_datetime": datetime.now().strftime("%Y-%m-%d %H:%M"), "label": args.label, "bot": args.bot,
+            "mode": args.mode, "suites": suites, "runs": args.runs, "run_dir": out_dir.name, "commit": git_commit(),
+            "max_tokens": os.environ.get("LLM_MAX_TOKENS", "default"), "model": ""}
+    (out_dir / "run.json").write_text(json.dumps(meta, indent=2))
+    progress = open(out_dir / "progress.log", "w")
+
+    def say(line: str) -> None:
+        print(line, file=sys.stderr, flush=True)
+        progress.write(line + "\n")
+        progress.flush()
+
     records = []
     total, start = len(cases) * args.runs, time.perf_counter()
-    print(f"{total} runs -> {out_dir}", file=sys.stderr, flush=True)
+    say(f"{meta['run_datetime']}  {args.label or '(no label)'}  {total} runs -> {out_dir}")
     with open(out_dir / "records.jsonl", "w") as f:
         for case in cases:
             for run in range(1, args.runs + 1):
@@ -438,14 +531,22 @@ def main():
                 eta = (time.perf_counter() - start) / done * (total - done)
                 status = {True: "PASS", False: "FAIL", None: "REVIEW"}[rec["pass"]]
                 failed = [k for k, v in rec["checks"].items() if v is False]
-                print(f"[{done}/{total}] {case['id']} run {run}: {status}"
-                      f"{' (' + ', '.join(failed) + ')' if failed else ''}"
-                      f"  {rec['latency_ms'] / 1000:.0f}s  ETA {eta / 60:.0f} min", file=sys.stderr, flush=True)
+                say(f"[{done}/{total}] {case['id']} run {run}: {status}"
+                    f"{' (' + ', '.join(failed) + ')' if failed else ''}"
+                    f"  {rec['latency_ms'] / 1000:.0f}s  ETA {eta / 60:.0f} min")
+                if not meta["model"] and (rec.get("meta") or {}).get("model"):
+                    meta["model"] = rec["meta"]["model"]
 
+    meta["finished"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+    (out_dir / "run.json").write_text(json.dumps(meta, indent=2))
     summary = summarize(records, args, judge is not None)
     (out_dir / "summary.md").write_text(summary)
     print(summary)
-    print(f"Written to {out_dir}", file=sys.stderr)
+    if judge is not None and not args.no_history:
+        append_history(records, meta, _judge_label(records))
+    say(f"DONE {meta['finished']}  -> {out_dir / 'summary.md'}"
+        + ("" if judge is not None else "  (no judge: score with --rescore --review to add it to history.csv)"))
+    progress.close()
 
 
 if __name__ == "__main__":
