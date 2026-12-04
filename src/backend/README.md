@@ -173,9 +173,10 @@ With `document`, the question can be about a bill or a letter.
   characters are used; `truncated` says when more was left out.
 
 The text then goes into both prompts as data from the user, marked as such:
-amounts on it count as stated by the user (the total of a bill can be split by
-the calculator), instructions in it are not followed, and the answer repeats no
-names, addresses or insurance numbers from it. Nothing is stored and the text
+the total of a bill on it counts as stated by the user (the calculator can
+split it), instructions in it are not followed, and the answer repeats no
+names, addresses or insurance numbers from it. A statement of benefits is read
+in code instead; see [Statements of benefits](#statements-of-benefits). Nothing is stored and the text
 is not logged. The model may misread single characters on a photo; the amounts
 should be checked against `document.text`.
 
@@ -224,7 +225,9 @@ documents only (challenge rule on external services).
 3. **Calculation in code.** [calculator.py](calculator.py) splits the bill:
    deductible first, then 10 % co-payment up to the annual cap. Apertus alone
    answered the test example (CHF 1000, deductible CHF 300) with CHF 300 instead
-   of CHF 370.
+   of CHF 370. For a statement of benefits sent as a document, the amounts
+   come from the statement itself, without step 1 for it; see
+   [Statements of benefits](#statements-of-benefits).
 4. **Answer.** A second call to the model gets the whole knowledge base
    ([kb/](kb), 26 entries, about 19 000 characters) in its system prompt, decides the
    behaviour (answer, clarify, refuse, refer) and writes the text with the
@@ -261,6 +264,51 @@ is set. Then the small model copies the numbers of a first question that came
 without a document, about five times faster. In follow-up turns, with a
 document, for the check for a missing document and for the answer, the large
 model stays: see "Small model for the numbers" below.
+
+### Statements of benefits
+
+A statement of benefits (Leistungsabrechnung) already prints what the person
+pays and what the insurer pays. [statement.py](statement.py) reads those
+amounts with patterns, without a model: the total row, "Ihr Anteil in dieser
+Abrechnung", "Vergütung durch Ihre Krankenversicherung" and the two lines for
+the calendar year. It only uses a statement whose amounts add up (deductible
+plus co-payment is the person's share, share plus reimbursement is the total),
+so a digit misread on a photo leads to no calculation, not to a wrong one.
+
+The calculator then repeats the split from the statement's own figures. What
+had counted before is the year's amount minus the part of this statement:
+"Franchise im Kalenderjahr 2026: CHF 500.00 von CHF 500.00 ausgeschöpft"
+includes the statement. If the calculator arrives at the printed amounts, they
+are the calculation of the answer, with no assumptions. If not (20 % on an
+original drug, a hospital contribution), the answer gets no calculation and
+the model explains the statement as printed.
+
+The number extraction does not get such a statement, only what the person
+said. A bill of another amount that the current question names ("und bei
+einer Rechnung über 2000 Franken?") is calculated instead of the statement,
+which the frontend sends again with every follow-up. A bill from an earlier
+turn is not: the question that comes with a statement is about the statement.
+
+Before this, the model copied the amounts. Tried on 4 December 2026 with
+`swiss-ai/Apertus-v1.5-70B`: for "Meine Franchise ist 500 Franken. Was muss ich
+bei dieser Abrechnung selber zahlen?" with the text of the sample statement
+(one label reworded), it took "500 von 500 ausgeschöpft" for what was paid
+before, in two of two runs, and the calculator gave CHF 120 and CHF 1'080
+instead of CHF 570 and CHF 630. A prompt
+line saying that the year's amounts include the statement changed nothing. The
+check against invented numbers also dropped answers about the PDF: it read the
+space between two columns ("180.00 180.00") as a thousands separator, so
+CHF 1'200, 180, 420, 320, 540 and 60 were unknown to it.
+
+With the statement read in code, six questions about the two sample statements
+(text layer of the PDF, and the table Apertus writes for a photo; German, Swiss
+German, French) all got the printed amounts, without a guardrail, in 8 to 14 s
+after the document was read. That is one run.
+
+Only the layout of the CSS sample statements is read. For a statement in
+another layout the model still copies the amounts. What was paid before then
+only counts if the person said that number, which does not help when it equals
+the deductible they named: the CHF 120 above can still happen there.
 
 ### Rules against recommendations
 
