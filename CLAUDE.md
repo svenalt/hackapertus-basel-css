@@ -15,11 +15,11 @@ Where the information is:
 | Architecture, evaluation, limitations | `technical_report.md` |
 | Frontend code (Angular SPA) | `src/frontend/`; pages in `src/app/pages/`, chat in `pages/assistant/` (backend call: `assistant-api.ts`, rating of an answer: `rating-sheet/`) |
 | Frontend commands: install, run, build, test | `src/frontend/README.md` |
-| Backend API (FastAPI): `/ask` contract, run, configuration | `src/backend/README.md`; entry `app.py`, answers `pipeline.py`, response shapes `schemas.py`, prompts `prompts.py`, calculation `calculator.py`, its steps as text `explanation.py`, amounts of a statement of benefits `statement.py`, knowledge base `kb/`, demo answers `demo.py`, interaction records and ratings `interactions.py`, tests `tests/` |
+| Backend API (FastAPI): `/ask` contract, run, configuration | `src/backend/README.md`; entry `app.py`, answers `pipeline.py`, response shapes `schemas.py`, prompts `prompts.py`, calculation `calculator.py`, its steps as text `explanation.py`, amounts of a statement of benefits `statement.py`, knowledge base `kb/`, demo answers `demo.py`, interaction records and ratings `interactions.py`, anonymization before a text is stored (rules and GLiNER2, `PII_MODEL`) `anonymize.py` with its test cases `tests/anonymize_cases.json`, tests `tests/` |
 | Speech-to-text service | `src/stt/`; entry `api.py` |
 | Apertus harness (local MLX / remote gateway backends, agent loop) | `src/apertus/`, see its `README.md` |
 | Evaluation against the CSS criteria: metrics, test cases, how to run, progress curve | `docs/evaluation_metrics.md`; code `src/eval/`, entry `run_eval.py`, blind review `blind_review.py`, test cases `test_cases*.json` |
-| Improving the voicebot from its use: what is recorded (`INTERACTION_LOG_DIR`), ratings (`POST /feedback`), report | `src/backend/README.md` (Interaction records and ratings); report `scripts/interaction_report.py`; loop diagram `docs/improvement_loop.svg` |
+| Improving the voicebot from its use: what is recorded (`INTERACTION_LOG_DIR`), ratings (`POST /feedback`), anonymization of comments (`PII_MODEL`), report | `src/backend/README.md` (Interaction records and ratings); report `scripts/interaction_report.py`; loop diagram `docs/improvement_loop.svg` |
 | Screenshots of the myCSS app login screen | `screenshots/` |
 | Whole app in containers (frontend, API, speech-to-text): `docker compose up --build` | `docker-compose.yml`; explained in `src/backend/README.md` (Run). With the iOS simulator too (Mac with Xcode): `scripts/start.sh` |
 | Settings and keys: `scripts/setup_env.sh` creates the git-ignored `.env` at the repo root from `.env.example` | `.env.example`; script described in `README.md` (Environment); backend variables in `src/backend/README.md` |

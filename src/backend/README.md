@@ -656,6 +656,7 @@ Known limits:
 | `MAX_DOCUMENT_MB` | `30` | Upload limit for documents |
 | `DOCUMENT_MAX_PAGES` | `5` | PDF pages, or scans in a Word document, that are read; later ones are left out |
 | `INTERACTION_LOG_DIR` | unset: nothing is recorded | Folder for the [interaction records](#interaction-records-and-ratings), one `.jsonl` file per day |
+| `PII_MODEL` | unset: rules only | GLiNER2 model that takes names, addresses and other personal data out of a rating comment before it is kept: `fastino/gliner2-privacy-filter-PII-multi`, or a local folder with it; needs the `anonymize` extra. See [Interaction records and ratings](#interaction-records-and-ratings) |
 | `APP_VERSION` | unset | A name for the running version in the records and in `/health`, e.g. the commit of the image |
 
 ## Interaction records and ratings
@@ -692,14 +693,93 @@ A line for a rating names the answer by its `turn_id`:
 
 ```json
 {"event": "feedback", "time": "2026-12-04T21:56:42+00:00", "turn_id": "3f600253-…", "rating": "down",
- "reason": "wrong", "comment": "Die Brille wurde nicht beantwortet. Meine Nummer ist [removed]"}
+ "reason": "wrong", "comment": "Die Brille wurde nicht beantwortet. Meine Nummer ist [ID_NUMBER]",
+ "comment_removed": {"ID_NUMBER": 1}}
 ```
 
 The comment is the only text of a person that is kept. The person wrote it to
-be read, the form asks for no personal details, and before it is written
-`interactions.redact` replaces e-mail addresses and every run of six or more
-digits (insurance, AHV and phone numbers, dates of birth; also an amount of
-that length) by `[removed]`. Names and addresses in words are not recognised.
+be read and the form asks for no personal details; still, before it is written
+it goes through [anonymize.py](anonymize.py), and only its output may be
+stored. Two detectors read the same original text, and what either finds is
+replaced by its label. For storage a missed name is a leak and an extra
+`[CITY]` costs almost nothing, so recall comes before precision.
+
+1. **Rules**, always:
+   - Swiss formats: AHV number (`[AHV_NUMBER]`), CH IBAN, Swiss phone numbers,
+     e-mail addresses.
+   - Words that announce what follows: a name after "ich heisse", "mein Name
+     ist", "je m'appelle", "mi chiamo", "Frau", "Monsieur", "Dr." and the
+     like (`[PERSON]`); a number after "Policennummer", "Versicherten-Nr.",
+     "numéro d'assurée", "numero di polizza", "policy number" (`[ID_NUMBER]`,
+     also when shorter than six digits); a place after "wohne in", "j'habite
+     à", "abito a" (`[CITY]`); the name of a hospital after "Spital", "Klinik",
+     "hôpital de", "ospedale" (`[PLACE]`). The word itself stays readable.
+   - Every run of six or more digits (`[ID_NUMBER]`: insurance, policy and
+     claim numbers, dates of birth; also an amount of that length), as the
+     formats of the CSS numbers are not known here.
+2. **Fastino GLiNER2-PII**
+   ([fastino/gliner2-privacy-filter-PII-multi](https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi),
+   307M, Apache-2.0), with `PII_MODEL` set: trained on DE/FR/IT/EN/ES/PT/NL
+   with 42 PII types. Of these, 33 that identify a person (names, addresses,
+   ID and account numbers, dates tied to a person) and 7 secrets (passwords,
+   card codes) are replaced; dates of a document or a transaction are not
+   asked for. Name labels and `country` need a confidence of 0.5, the others
+   0.35. The model runs in the API process, on CUDA, Apple Silicon or the
+   CPU, about 0.08 seconds per comment on a laptop; nothing leaves the server.
+
+Neither may replace the names of insurers, CSS products and terms of the
+insurance (`KEEP`: "myCSS", "Helsana", "Medgate", "LAMal", "Schweiz" ...),
+which the model took for names or usernames.
+
+```bash
+uv sync --extra anonymize        # gliner2 with PyTorch and transformers
+PII_MODEL=fastino/gliner2-privacy-filter-PII-multi uv run uvicorn app:app --port 8000
+```
+
+| Comment | Kept |
+| --- | --- |
+| Grüezi, ich bin Anna Müller, AHV 756.1234.5678.97. Meine Nummer ist 079 123 45 67 und ich wohne an der Rue du Rhône 12 in Sion. | Grüezi, ich bin [PERSON], AHV [AHV_NUMBER]. Meine Nummer ist [PHONE_NUMBER] und ich wohne an der [STREET_ADDRESS] in [CITY]. |
+| Ich wurde am 12. März im Spital Sion am Knie operiert, die Rechnung vom Oktober stimmt nicht. | Ich wurde am [SENSITIVE_DATE] im Spital [PLACE] am Knie operiert, die Rechnung vom [SENSITIVE_DATE] stimmt nicht. |
+| Meine Policennummer ist 12345, die Antwort hat das nicht berücksichtigt. | Meine Policennummer ist [ID_NUMBER], die Antwort hat das nicht berücksichtigt. |
+| Grüessech, i bi dr Hansruedi Bärtschi vo Langnau, d Antwort isch falsch gsi. | Grüessech, i bi dr [PERSON] vo [CITY], d Antwort isch falsch gsi. |
+| Die App myCSS zeigt meine Franchise von 300 Franken nicht an. | unchanged |
+
+**How the rules and thresholds were chosen.**
+[tests/anonymize_cases.json](tests/anonymize_cases.json) holds 33 made-up
+comments in German, Swiss German, French, Italian and English, each with what
+must go and what must stay. With the model alone at these thresholds, two of
+95 identifying pieces stayed: "Sion" in "im Spital Sion" and a five-digit
+policy number. Lower thresholds would have caught them only below 0.30, where
+the model also takes "Knie" and "Kundenportal". The rules for hospitals and for
+numbers after a number word catch both without that. With rules, model and
+`KEEP`, nothing identifying stays and only one word too many goes: "die
+Rechnung vom Oktober", which the model scores as a sensitive date (0.62). That
+is left as it is, as a month next to a treatment can point to a person. The
+rules alone, without the model, found nothing in the 37 test questions and
+knowledge base entries except two phone numbers of offices.
+
+`comment_removed` counts what was replaced per label. It holds no text, and a
+sudden drop of `PERSON` after a model update is a red flag.
+
+The model is loaded at startup (a few seconds; the first start downloads it),
+so a missing extra stops the API at once instead of at the first rating. If
+the model fails on a comment, the rating is kept without the comment: an error
+never lets the text through. Without `PII_MODEL`, only the rules run: names
+then go only after a cue word.
+
+This is pseudonymisation, not anonymity: "my knee surgery in March at the Sion
+hospital" names no one and can still point to one person. Keeping messages
+with concrete health details shorter, or not at all, needs a classifier of
+such details, which is not built. Romansh and written Swiss German are not in
+the training data of the model, and 33 made-up comments are no measurement of
+real ones. That is why level 3 below has a person read the text before use.
+Any text a later version keeps, such as the questions of level 3, has to go
+through `anonymize()` the same way.
+
+`uv run pytest` tests the rules and the model step against a stand-in. With
+the extra installed,
+`PII_MODEL=fastino/gliner2-privacy-filter-PII-multi uv run pytest tests/test_anonymize.py`
+also runs the real model on every case of `anonymize_cases.json`.
 
 What may be kept is a decision of the insurer, so the design has three levels
 and the prototype stops at the second:
@@ -707,7 +787,7 @@ and the prototype stops at the second:
 | Level | What is kept | State |
 | --- | --- | --- |
 | 1 | What the voicebot did (the `turn` line) and the rating | Built, off by default |
-| 2 | The comment a person writes with a rating, redacted | Built, kept with level 1 |
+| 2 | The comment a person writes with a rating, anonymized | Built, kept with level 1 |
 | 3 | The question and the answer of a conversation the person agrees to share, with personal data taken out and read by a person before use | Not built |
 
 Level 3 is what new test cases and knowledge base entries would be written
@@ -728,7 +808,11 @@ API containers can write to a shared folder. In operation a database or an
 event stream takes its place.
 
 With `docker compose`, set `INTERACTION_LOG_DIR=/data/interactions` in `.env`:
-the `api` service keeps that folder in the volume `interactions`.
+the `api` service keeps that folder in the volume `interactions`. For the
+model, also set `ANONYMIZE=true` (the image is built with the `anonymize`
+extra; it gets several GB larger, as PyTorch for Linux brings CUDA) and
+`PII_MODEL`; the model is downloaded into the volume `pii-models` on the
+first start.
 
 ## Scaling
 
