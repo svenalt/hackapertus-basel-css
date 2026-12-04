@@ -216,7 +216,7 @@ async def _turn(asked: Asked, emit: Callable[[AskEvent], None] | None = None) ->
             result = demo.answer(question, with_document=read is not None)
         else:
             result = await pipeline.answer(
-                question, language, asked.session_id, turns, read.text if read else None, **({"preview": preview} if emit else {})
+                question, language, asked.session_id, turns, read, **({"preview": preview} if emit else {})
             )
     except pipeline.LLMError as error:
         raise HTTPException(502, f"language model failed: {error}") from error

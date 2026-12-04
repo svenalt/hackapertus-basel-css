@@ -40,6 +40,8 @@ Guardrail = Literal[
     "recommendation",
     "medical_referral",
     "personal_data_question",
+    "uncertain_document_amount",
+    "conflicting_document_amount",
 ]
 
 
@@ -66,6 +68,16 @@ class Transcript(BaseModel):
     language: str | None = None
 
 
+class DocumentPart(BaseModel):
+    """One page, the text of a Word document, or one picture: where its text came from decides how reliable it is."""
+
+    label: str = Field(description='"page 2", "body", "picture 1" or "image"')
+    method: Literal["text", "image"] = Field(
+        description="text: PDF text layer or Word XML, exact characters; image: read off a scan or photo by the model"
+    )
+    text: str
+
+
 class DocumentText(BaseModel):
     """The text read from an uploaded document; the answer works with this text."""
 
@@ -74,8 +86,11 @@ class DocumentText(BaseModel):
     pages: int = Field(
         description="Pages read; an image counts as one, a Word document as one plus one per scan read in it"
     )
+    pages_total: int | None = Field(None, description="Pages of a PDF in all; more than pages when later ones were left out")
     text: str
     truncated: bool = Field(description="Pages or text beyond the limits were left out")
+    # For the prompts (prompts.document_block), not part of the API response.
+    parts: list[DocumentPart] = Field(default_factory=list, exclude=True)
 
 
 class Calculation(BaseModel):

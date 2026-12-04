@@ -61,7 +61,7 @@ def respond(text=None, audio_path=None, language=None, document_path=None, histo
         path = Path(document_path)
         read = asyncio.run(documents.read(path.read_bytes(), path.name))
     turns = [Turn(**turn) for turn in history or []]
-    answer = asyncio.run(pipeline.answer(text, language, None, turns, read.text if read else None))
+    answer = asyncio.run(pipeline.answer(text, language, None, turns, read))  # the whole reading, as app.py passes it (part C)
     shown = answer.text
     if answer.uncertainty:
         shown += f"\n\n{answer.uncertainty}"
