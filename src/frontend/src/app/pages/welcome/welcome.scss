@@ -4,13 +4,14 @@
   background: #fff;
 }
 
+// Proportions of the design's 390 × 844 login screen, on any height.
 .welcome {
   position: relative;
   box-sizing: border-box;
   max-width: 480px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 72px 24px 32px;
+  padding: calc(95px + env(safe-area-inset-top)) 24px calc(74px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -19,66 +20,68 @@
 
 .help {
   position: absolute;
-  top: 16px;
-  right: 12px;
-  color: var(--app-navy);
+  top: calc(57px + env(safe-area-inset-top));
+  right: 18px;
+  color: var(--ka-navy);
+
+  mat-icon {
+    font-size: 28px;
+    width: 28px;
+    height: 28px;
+  }
 }
 
-.brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.logo {
+  display: block;
+  width: 140px;
+  height: 59px;
+}
 
-  .logo {
-    font-size: 72px;
-  }
-
-  .tag {
-    margin-top: 6px;
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: var(--app-navy-soft);
-  }
-
-  h1 {
-    margin: 28px 0 0;
-    font-weight: 300;
-    font-size: 34px;
-    color: var(--app-navy);
-  }
+h1 {
+  margin: 26px 0 0;
+  font-size: 33px;
+  line-height: 40px;
+  font-weight: 300;
+  color: var(--ka-navy);
 }
 
 .actions {
   margin-top: auto;
+  padding-top: 48px;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
 
-  .login {
+  .login.mat-mdc-unelevated-button {
+    --mat-button-filled-container-shape: 6px;
+    --mat-button-filled-container-height: 48px;
+    --mat-button-filled-label-text-size: 17px;
+    --mat-button-filled-label-text-weight: 500;
+    --mat-button-filled-label-text-color: #fff;
     width: 100%;
-    height: 52px;
-    font-size: 16px;
+    background: var(--ka-login-gradient);
   }
 }
 
 .link {
-  color: var(--app-navy);
   font-size: 16px;
+  line-height: 28px;
   font-weight: 500;
+  color: var(--ka-navy);
   text-decoration: none;
 }
 
 .legal {
-  margin-top: 96px;
+  margin-top: 74px;
   display: flex;
-  gap: 40px;
+  gap: 32px;
 
   a {
-    color: var(--app-navy-soft);
-    font-size: 14px;
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--ka-mid);
     text-decoration: none;
   }
 }

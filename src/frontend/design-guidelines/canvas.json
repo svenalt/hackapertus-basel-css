@@ -1,0 +1,98 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Prototyp: kompletter Flow (Play)",
+      "is_interactive": true
+    },
+    {
+      "file": "S1-Sheet.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "1 · Hilfe-Sheet mit KI-Assistent",
+      "is_interactive": true
+    },
+    {
+      "file": "S2-Start.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "2 · Assistent, Start (Voice first)",
+      "is_interactive": true
+    },
+    {
+      "file": "S3b-Freihand.dc.html",
+      "x": 0,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "3b · Einmal getippt: freihändig",
+      "is_interactive": true
+    },
+    {
+      "file": "S4-Pruefen.dc.html",
+      "x": 470,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "4 · Aufnahme prüfen / verwerfen",
+      "is_interactive": true
+    },
+    {
+      "file": "S5-Chat.dc.html",
+      "x": 940,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "5 · Chat mit Transkript",
+      "is_interactive": true
+    },
+    {
+      "file": "S6-Text.dc.html",
+      "x": 1410,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "6 · Umgeschaltet auf Texteingabe",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t1",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 1800,
+      "text": "KI-Assistent · Einstieg & Aufnahme",
+      "kind": "title1"
+    },
+    {
+      "id": "t2",
+      "x": 0,
+      "y": 964,
+      "w": 240,
+      "maxW": 1800,
+      "text": "KI-Assistent · Prüfen, Chat & Text",
+      "kind": "title1"
+    },
+    {
+      "id": "spec",
+      "x": 1410,
+      "y": 0,
+      "w": 440,
+      "text": "So funktioniert's\n\n• Prototyp (ganz links) mit Play starten: ? oben rechts → Sheet → KI-Assistent.\n• 1 → 2: Zeile hebt sich, Login tritt zurück (Tiefe + Unschärfe), Kreis-Reveal ab der Zeile, Header fällt gestaffelt ein, Mikrofon federt hoch mit Lichtring.\n• Halten = aufnehmen, loslassen = prüfen. Nach links wischen = löschen.\n• Einmal tippen = freihändig: Löschen · Stopp · Senden.\n• Löschen: Mikrofon verschwindet, Papierkorb springt auf, Deckel öffnet sich, Aufnahme fliegt hinein, Deckel schliesst, Korb wackelt.\n• 4 → 5 (erstes Senden): Clip fliegt zur Blase, Mikrofon dockt unten rechts an, Bühne blendet aus, Eingabeleiste fährt hoch.\n• Im Chat: Mikrofon antippen → Overlay mit Unschärfe, Mikrofon fliegt in die Mitte.\n• Tastatur-Symbol: Feld öffnet sich zur Seite, dann fährt die Tastatur hoch (Tasten tippen wirklich). Mikrofon links oder in der Tastatur → zurück zur Sprache.\n• Senden: Blase federt aus der Ecke, Wellenform wächst Balken für Balken, Transkript schreibt sich. Antwort: Punkte, dann gleitet die Karte ein und der Text streamt Wort für Wort, Avatar leuchtet.\n• Tweak «Loslassen sendet sofort» = exaktes WhatsApp-Verhalten.",
+      "fill": "blue"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}
