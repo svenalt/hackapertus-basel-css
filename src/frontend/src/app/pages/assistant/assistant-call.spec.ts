@@ -171,6 +171,25 @@ describe('Assistant in a call', () => {
     });
   });
 
+  it('mutes the microphone with the button left of hanging up', async () => {
+    const { harness, el } = await inCall();
+    const buttons = [...el.querySelectorAll('app-call-bar button')];
+    const mute = el.querySelector<HTMLButtonElement>('app-call-bar .mute')!;
+    expect(buttons.indexOf(mute)).toBe(buttons.indexOf(el.querySelector('.hang-up')!) - 1);
+    expect(mute.getAttribute('aria-label')).toBe('Stummschalten');
+
+    mute.click();
+    harness.fixture.detectChanges();
+    expect(mute.getAttribute('aria-pressed')).toBe('true');
+    expect(mute.getAttribute('aria-label')).toBe('Stummschaltung aufheben');
+    vad.say();
+    expect(ask).not.toHaveBeenCalled();
+
+    mute.click();
+    harness.fixture.detectChanges();
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('hangs up with the button and with Escape, back to the normal composer', async () => {
     const { harness, el } = await inCall();
     el.querySelector<HTMLButtonElement>('.hang-up')!.click();

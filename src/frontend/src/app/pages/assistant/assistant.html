@@ -242,7 +242,9 @@
   <app-call-bar
     [state]="conversation.state()"
     [levels]="conversation.levels()"
+    [muted]="conversation.muted()"
     (done)="conversation.endTurn()"
+    (mute)="conversation.toggleMute()"
     (hangUp)="hangUp()"
   />
 } @else {

@@ -157,6 +157,8 @@ export const en: Messages = {
   'call.intro':
     'Just start talking. I answer as soon as you pause briefly, and you can interrupt me at any time. Best with headphones.',
   'call.start': 'Start a conversation',
+  'call.mute': 'Mute',
+  'call.unmute': 'Unmute',
   'call.hangUp': 'End conversation',
   'call.done': 'Done',
   'call.noMic': 'No access to the microphone',

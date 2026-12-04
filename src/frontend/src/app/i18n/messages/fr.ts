@@ -160,6 +160,8 @@ export const fr: Messages = {
   'call.intro':
     'Parlez simplement. Je réponds dès que vous faites une courte pause, et vous pouvez m’interrompre à tout moment. Idéalement avec des écouteurs.',
   'call.start': 'Démarrer une conversation',
+  'call.mute': 'Couper le micro',
+  'call.unmute': 'Réactiver le micro',
   'call.hangUp': 'Terminer la conversation',
   'call.done': 'Terminé',
   'call.noMic': 'Pas d’accès au microphone',
