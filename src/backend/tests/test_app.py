@@ -133,8 +133,10 @@ def _record_answer_calls(monkeypatch) -> list[dict]:
     """Replaces the answer step and returns what it was called with."""
     calls = []
 
-    async def answer(question, language, session_id, history, document=None):
-        calls.append({"question": question, "language": language, "session_id": session_id, "history": history})
+    async def answer(question, language, session_id, history, document=None, source=None):
+        calls.append(
+            {"question": question, "language": language, "session_id": session_id, "history": history, "source": source}
+        )
         return Answer(text="ok", type="answer", language="fr")
 
     monkeypatch.setattr(app_module.pipeline, "answer", answer)
@@ -153,6 +155,7 @@ def test_history_and_session_reach_the_answer_step(monkeypatch):
     assert calls[0]["question"] == "300 Franken"
     assert calls[0]["language"] == "de"
     assert calls[0]["session_id"] == "7f3c"
+    assert calls[0]["source"] == "text"
     assert [turn.model_dump() for turn in calls[0]["history"]] == history
 
 

@@ -129,6 +129,7 @@ def test_document_is_acknowledged_not_read(monkeypatch, upload, kind):
         "filename": upload[0],
         "kind": kind,
         "pages": 1,
+        "pages_total": None,
         "text": demo.DOCUMENT_PLACEHOLDER,
         "truncated": False,
     }

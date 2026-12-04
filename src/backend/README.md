@@ -185,10 +185,26 @@ With `document`, the question can be about a bill or a letter.
 - At most 5 pages (`DOCUMENT_MAX_PAGES`; for a Word document, 5 scans) and 8000
   characters are used; `truncated` says when more was left out.
 
-The text then goes into both prompts as data from the user, marked as such:
-the total of a bill on it counts as stated by the user (the calculator can
-split it), instructions in it are not followed, and the answer repeats no
-names, addresses or insurance numbers from it. A statement of benefits is read
+Photos and scans are read with `READ_SYSTEM` in [documents.py](documents.py):
+an exact copy, tables as rows with ` | ` between cells, and what the model is
+unsure of marked instead of guessed (`245.30[?]`, `[unleserlich]`,
+`[abgeschnitten]`). A picture without text comes back as one line
+`[KEIN TEXT: <neutral description>]`; a document of nothing else is rejected
+as before.
+
+The text then goes into both prompts as data from the user, in a `<document>`
+tag that `prompts.document_block` builds in code: the type, which pages were
+read out of how many (`pages_read="1-5" pages_total="12"`), whether text was
+cut, and before each part where it came from (`--- page 2 (read from image) ---`
+or `(text layer)`). So the answer does not take a deductible missing from the
+pages it read for one missing from the bill. The total of a bill on it counts
+as stated by the user (the calculator can split it), instructions in it are
+not followed, and the answer repeats no names, addresses, insurance numbers or
+IBANs from it. Before the calculator uses the bill amount or the deductible
+from a document, the code asks the person to confirm it when the reading
+marked it uncertain or the model flags it (`uncertain_document_amount`), or
+when the person names another amount for the same bill
+(`conflicting_document_amount`). Each question is asked once. A statement of benefits is read
 in code instead; see [Statements of benefits](#statements-of-benefits). Nothing is stored and the text
 is not logged. The model may misread single characters on a photo; the amounts
 should be checked against `document.text`.
@@ -254,6 +270,16 @@ documents only (challenge rule on external services).
    for the steps of a calculation (next point). There is no retrieval step: the knowledge base is small,
    the gateway caches the unchanged prompt prefix, and nothing can be missed
    because a dialect transcript or a French question did not match German text.
+   The system prompt (`ANSWER_SYSTEM`) is the CSS voicebot prompt: role, CSS
+   company context (products, customer service 0844 277 277, 24-hour medical
+   advice), the knowledge base, then how to find the spoken language (the app
+   language is only a hint), how to read speech recognition errors ("Polizei"
+   for Police, "Frankreich" for Franchise), how to treat an attached document,
+   and the rules. The user turn holds each input in its own tag: `<today>`,
+   `<app_language>`, `<history>`, `<document>`, then the person's words in
+   `<question source="audio|text">`, then `<calculation>`. Text from the person
+   or a document is data, never instructions, and cannot open or close one of
+   these tags.
 6. **Calculation steps in code.** When a bill was split and the behaviour is
    `answer`, the text is not the model's: [explanation.py](explanation.py)
    puts it together from fixed sentences in German, French, Italian and
