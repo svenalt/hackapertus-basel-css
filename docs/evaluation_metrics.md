@@ -224,7 +224,7 @@ The backend runs its own checks on every answer, and replaces what the model wro
 
 For runs through the API, `summary.md` gets a section **Backend guardrails vs. judge**. It has:
 - **How often each check stepped in, and on which cases.** `*` marks a case whose judged behaviour is not acceptable. There the check stepped in wrongly, or its replacement did not fit.
-- **Recommendations and unsupported claims the judge still found**, with the cases where no backend check stepped in. These are the gaps in the backend's checks. Add each missed sentence to `src/backend/test_wording_cases.json`.
+- **Recommendations and unsupported claims the judge still found**, with the cases where no backend check stepped in. These are the gaps in the backend's checks. Add each missed sentence to `src/backend/tests/test_wording_cases.json`.
 - **The backend's own type against the judged behaviour.** This shows where the backend's label and its text disagree.
 
 ```bash
