@@ -88,6 +88,15 @@
       "audio_part": "input_audio",
       "processing_seconds": 1.75,
       "wer": 0.154
+    },
+    "whisper large-v3-turbo": {
+      "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement, moi-même, où l'assurance prend d'elle déjà une partie en charge ?",
+      "language": "fr",
+      "language_probability": 0.999,
+      "model": "large-v3-turbo",
+      "audio_seconds": 22.37,
+      "processing_seconds": 147.17,
+      "wer": 0.058
     }
   },
   "05_bern_frage05.wav": {
@@ -104,6 +113,15 @@
       "audio_part": "input_audio",
       "processing_seconds": 2.01,
       "wer": 0.542
+    },
+    "whisper large-v3-turbo": {
+      "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich noch mal eine Rechnung von Arztpraxis bekommen. Muss ich die Rechnung jetzt gar nicht mehr selber zahlen? Oder kommt dann doch noch Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr zahlen muss?",
+      "language": "de",
+      "language_probability": 0.997,
+      "model": "large-v3-turbo",
+      "audio_seconds": 15.97,
+      "processing_seconds": 212.1,
+      "wer": 0.312
     }
   },
   "06_bern_frage06.wav": {
