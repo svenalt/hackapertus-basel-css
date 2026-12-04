@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+import explanation
 import knowledge
 import pipeline
 from schemas import Turn
@@ -109,9 +110,9 @@ def reply(text, quellen=("Q1",), antwortart="erklaeren", sprache="de", rueckfrag
     }
 
 
-def ask(question="Was ist die Franchise?", history=(), language=None):
+def ask(question="Was ist die Franchise?", history=(), language=None, document=None):
     turns = [Turn(role=role, text=text) for role, text in history]
-    return asyncio.run(pipeline.answer(question, language, None, turns))
+    return asyncio.run(pipeline.answer(question, language, None, turns, document))
 
 
 QUESTION_2 = "Meine Franchise beträgt 300 Franken und ich bekomme eine Arztrechnung über 1’000 Franken."
@@ -130,14 +131,122 @@ def test_question_2_uses_the_calculator_not_the_model(kb, monkeypatch):
     assert result.calculation.insurer_pays_chf == 630
     assert result.calculation.assumptions == ["nothing_paid_before", "adult"]
     assert "Die versicherte Person zahlt insgesamt: CHF 370" in calls[1]["user"]
-    assert result.text.endswith("370 Franken.")  # the model named the total, nothing appended
     assert result.guardrails == []
 
 
-def test_total_is_appended_when_the_model_leaves_it_out(kb, monkeypatch):
-    fake_llm(monkeypatch, reply("Zuerst zahlen Sie die Franchise."), numbers(1000, 300))
+STEPS_QUESTION_2 = (
+    "Zuerst zahlen Sie Ihre Franchise von 300 Franken selbst. Auf die restlichen 700 Franken zahlen Sie 10 Prozent "
+    "Selbstbehalt, das sind 70 Franken. Zusammen zahlen Sie 370 Franken: 300 Franken Franchise und 70 Franken "
+    "Selbstbehalt. Die Versicherung übernimmt 630 Franken. Ihre Franchise ist damit für dieses Jahr aufgebraucht. "
+    "Von weiteren Rechnungen dieses Jahres zahlen Sie 10 Prozent Selbstbehalt, bis der Höchstbetrag von 700 Franken "
+    "pro Jahr erreicht ist. Bis dahin fehlen noch 630 Franken."
+)
+
+
+def test_code_writes_the_calculation_steps_when_the_model_asks_for_them(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("RECHENWEG", ["Q1"]), numbers(1000, 300))
     result = ask(QUESTION_2)
-    assert result.text.endswith("Gemäss Berechnung zahlen Sie CHF 370, die Versicherung übernimmt CHF 630.")
+    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2)
+    assert result.calculation.insured_pays_chf == 370
+    # The sources are the entries the sentences rest on, and the assumptions are those of the calculation.
+    assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)", "Selbstbehalt (KVV Art. 103)"]
+    assert result.uncertainty == (
+        "Die Berechnung gilt für eine ambulante Behandlung, die ganz von der Grundversicherung gedeckt ist, mit 10 "
+        "Prozent Selbstbehalt und allen Beträgen im gleichen Kalenderjahr. Angenommen ist, dass dieses Jahr vorher "
+        "noch nichts an Franchise und Selbstbehalt angerechnet wurde. Der Höchstbetrag von 700 Franken gilt für "
+        "Erwachsene. Beträge Stand 2026. Massgebend ist die Abrechnung Ihrer Versicherung."
+    )
+    assert result.guardrails == []
+
+
+@pytest.mark.parametrize(
+    "own_explanation",
+    [
+        # What Apertus 70B wrote around correct amounts in the evaluation runs of 4 December 2026.
+        "Sie zahlen die gesamten 1000 Franken selbst. Da die Franchise bereits erreicht ist, fällt kein Selbstbehalt an.",
+        "Von den restlichen 700 Franken zahlen Sie 10 Prozent, also 200 Franken? Nein, 70 Franken. Total 370 Franken.",
+        "Zuerst zahlen Sie die Franchise.",
+    ],
+)
+def test_the_models_own_explanation_of_a_calculation_is_dropped(kb, monkeypatch, own_explanation):
+    calls = fake_llm(monkeypatch, reply(own_explanation), numbers(1000, 300))
+    result = ask(QUESTION_2)
+    assert result.text == STEPS_QUESTION_2
+    assert [call["name"] for call in calls] == ["zahlen", "antwort"]  # no second draft for the 200 from nowhere
+    assert result.guardrails == []
+
+
+def test_steps_are_not_read_out_again_for_a_follow_up_about_something_else(kb, monkeypatch):
+    history = [("user", QUESTION_2), ("assistant", STEPS_QUESTION_2)]
+    text = "Die Franchise ist der feste Jahresbetrag, den Versicherte selbst zahlen."
+    fake_llm(monkeypatch, reply(text), numbers(1000, 300))
+    result = ask("Und was ist eigentlich die Franchise?", history)
+    assert (result.type, result.text, result.calculation) == ("answer", text, None)
+
+
+def test_steps_read_out_before_are_not_shown_to_the_number_extraction(kb, monkeypatch):
+    # "Ihre Franchise ist damit für dieses Jahr aufgebraucht" made the model take the deductible as paid before.
+    history = [("user", QUESTION_2), ("assistant", STEPS_QUESTION_2)]
+    calls = fake_llm(monkeypatch, reply("Die Franchise gilt pro Kalenderjahr."), numbers(1000, 300))
+    ask("Und nächstes Jahr?", history)
+    assert "aufgebraucht" not in calls[0]["user"] and "RÜCKFRAGE DES VOICEBOTS" not in calls[0]["user"]
+
+
+def test_steps_replace_a_follow_up_text_that_explains_the_bill_again(kb, monkeypatch):
+    history = [("user", QUESTION_2), ("assistant", STEPS_QUESTION_2)]
+    fake_llm(monkeypatch, reply("Weil die Franchise schon erreicht war, zahlen Sie nur 370 Franken."), numbers(1000, 300))
+    result = ask("Warum so viel?", history)
+    assert result.text == STEPS_QUESTION_2
+    assert result.calculation.insured_pays_chf == 370
+
+
+def test_steps_are_read_out_again_when_the_model_asks_for_them(kb, monkeypatch):
+    history = [("user", QUESTION_2), ("assistant", STEPS_QUESTION_2)]
+    fake_llm(monkeypatch, reply("RECHENWEG"), numbers(1000, 300))
+    result = ask("Wie kommen Sie auf die 370 Franken?", history)
+    assert result.text == STEPS_QUESTION_2
+    assert result.calculation.insured_pays_chf == 370
+
+
+def test_steps_in_the_language_of_the_question(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("RECHENWEG", sprache="fr"), numbers(3000, 1000, angerechnet=1000))
+    result = ask("J'ai une franchise de 1000 francs, déjà entièrement payée. Je reçois une facture de 3000 francs.")
+    assert result.language == "fr"
+    assert result.text.startswith("Votre franchise de 1'000 francs est déjà épuisée pour cette année.")
+    assert "montant maximal de 700 francs par an" in result.text
+    assert result.uncertainty.startswith("Le calcul vaut pour un traitement ambulatoire")
+
+
+def test_the_word_rechenweg_in_an_answer_is_not_the_marker(kb, monkeypatch):
+    text = "Der Rechenweg ist immer gleich: zuerst die Franchise, dann der Selbstbehalt."
+    fake_llm(monkeypatch, reply(text))
+    assert (ask("Wie ist der Rechenweg?").type, ask("Wie ist der Rechenweg?").text) == ("answer", text)
+
+
+def test_second_draft_after_an_invented_number_gets_the_steps_too(kb, monkeypatch):
+    drafts = iter(
+        [
+            reply("Bei 250 Franken wäre es anders. Wie hoch ist Ihre Franchise genau?", antwortart="rueckfrage"),
+            reply("RECHENWEG"),
+        ]
+    )
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+        return numbers(1000, 300) if name == "zahlen" else next(drafts)
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    result = ask(QUESTION_2)
+    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2)
+    assert result.guardrails == ["invented_numbers_rewritten"]
+
+
+def test_steps_asked_for_without_a_calculation_become_a_clarifying_question(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("RECHENWEG"), numbers(1000))
+    result = ask("Ich habe eine Rechnung über 1000 Franken, was zahle ich?")
+    assert result.type == "clarify"
+    assert "RECHENWEG" not in result.text
+    assert result.text.endswith("?")
+    assert result.calculation is None
 
 
 def test_no_number_extraction_without_digits(kb, monkeypatch):
@@ -568,13 +677,6 @@ def test_recommendation_of_an_insurance_model_gets_the_general_text(kb, monkeypa
     assert (result.type, result.text) == ("refuse", prompts.NO_RECOMMENDATION_GENERAL["fr"])
 
 
-def test_explanation_of_a_bill_is_not_taken_for_a_recommendation(kb, monkeypatch):
-    text = "Da Ihre Franchise von 300 Franken noch offen ist, zahlen Sie zuerst 300 Franken und dann 70 Franken, total 370 Franken."
-    fake_llm(monkeypatch, reply(text, ["Q1", "Q2"]), numbers(1000, 300))
-    result = ask(QUESTION_2)
-    assert (result.type, result.text) == ("answer", text)
-
-
 def test_fixed_texts_cite_entries_of_the_real_knowledge_base(monkeypatch):
     import prompts
 
@@ -587,6 +689,7 @@ def test_fixed_texts_cite_entries_of_the_real_knowledge_base(monkeypatch):
         *prompts.NO_RECOMMENDATION_GENERAL_SOURCES,
         *prompts.IMPOSSIBLE_DEDUCTIBLE_SOURCES,
         *prompts.MEDICAL_REFERRAL_SOURCES,
+        *explanation.SOURCES,
     )
     assert [entry_id for entry_id in cited if entry_id not in entries] == []
     # The numbers in the fixed medical handover are those of the entries it cites.
@@ -821,6 +924,66 @@ def test_answer_call_ends_at_the_field_that_says_medical_advice(kb, monkeypatch)
     assert read == pieces[:2]  # the model's text was not waited for
 
 
+def numbers_then_stream(monkeypatch, extracted: dict, pieces: list[str]) -> list[str]:
+    """The number extraction answers with extracted, the answer call streams the pieces; returns the pieces read."""
+    _, read = streaming_gateway(monkeypatch, pieces)
+    real = pipeline._chat_json
+
+    async def chat_json(system, user, schema, name, **kwargs):
+        return extracted if name == "zahlen" else await real(system, user, schema, name, **kwargs)
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    return read
+
+
+def answer_pieces(text: str, antwortart="erklaeren") -> list[str]:
+    return [
+        f'{{"anliegen": "versicherung", "antwortart": "{antwortart}", "naechster_schritt": "Kundenservice anrufen.", ',
+        '"rueckfrage": null, "sprache": "de", "te',
+        f'xt": "{text}", ',
+        '"unsicherheit": null, "verwendete_quellen": ["Q1"]}',
+    ]
+
+
+def test_answer_call_ends_before_the_text_when_code_writes_the_calculation_steps(kb, monkeypatch):
+    pieces = answer_pieces("Da die Franchise bereits erreicht ist, fällt kein Selbstbehalt an.")
+    read = numbers_then_stream(monkeypatch, numbers(1000, 300), pieces)
+    result = ask(QUESTION_2)
+    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2)
+    assert result.next_step == "Kundenservice anrufen."  # written before the text, so it is kept
+    assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)", "Selbstbehalt (KVV Art. 103)"]
+    assert read == pieces[:3]  # ended at the "text" key: the model's explanation was not waited for
+
+
+def test_answer_call_is_read_to_the_end_for_a_clarifying_question_about_a_bill(kb, monkeypatch):
+    pieces = answer_pieces("Wie viel Franchise ist dieses Jahr schon angerechnet?", antwortart="rueckfrage")
+    read = numbers_then_stream(monkeypatch, numbers(1000, 300), pieces)
+    result = ask(QUESTION_2)
+    assert (result.type, result.calculation) == ("clarify", None)
+    assert read == pieces
+
+
+def test_answer_call_is_read_to_the_end_once_the_steps_were_heard(kb, monkeypatch):
+    text = "Die Franchise ist der feste Jahresbetrag, den Versicherte selbst zahlen."
+    read = numbers_then_stream(monkeypatch, numbers(1000, 300), answer_pieces(text))
+    result = ask("Und was ist die Franchise?", [("user", QUESTION_2), ("assistant", STEPS_QUESTION_2)])
+    assert (result.text, result.calculation) == (text, None)
+    assert len(read) == 4
+
+
+@pytest.mark.parametrize(
+    ("so_far", "fields"),
+    [
+        ('{"anliegen": "versicherung", "antwortart": "erklaeren", "sprache": "fr", "text": "Vous', {"anliegen": "versicherung", "antwortart": "erklaeren", "sprache": "fr"}),
+        ('{"anliegen": "versicherung", "antwortart": "erklaeren", "sprache": "fr", "te', None),  # not there yet
+        ('{"anliegen": "versicherung", "text": "Vous payez', None),  # no answer type before the text
+        ('{"antwortart": "erklaeren", "naechster_schritt": "Im \\"text\\": nachsehen", "tex', None),
+    ],
+)
+def test_fields_before_the_text_of_a_streamed_answer(so_far, fields):
+    assert pipeline._fields_before_text(so_far) == fields
+
+
 def test_medical_handover_in_the_app_language_when_the_question_does_not_show_one(kb, monkeypatch):
     streaming_gateway(monkeypatch, ['{"anliegen": "arztbesuch_und_kosten", "antwortart": "weiterleiten"'])
     assert ask("Kopfweh?", language="it").language == "it"
@@ -1047,3 +1210,101 @@ def test_cases_of_the_scope_test_are_usable():
     assert {case["expected"] for case in cases} == {"covered", "refer", "refuse", "either"}
     expected = {case["id"]: case["expected"] for case in cases}
     assert (expected["E14"], expected["E18"], expected["E19"], expected["Q01"]) == ("refuse", "refer", "covered", "covered")
+
+
+# data/synthetic_leistungsabrechnung.pdf as its text layer gives it: the cells of a row separated by spaces.
+STATEMENT = """\
+Leistung Betrag CHF Franchise CHF Selbstbehalt CHF Vergütung CHF
+Konsultation 180.00 180.00 0.00 0.00
+Laboruntersuchung 420.00 320.00 10.00 90.00
+Röntgenaufnahme 600.00 0.00 60.00 540.00
+Total 1'200.00 500.00 70.00 630.00
+Ihr Anteil in dieser Abrechnung: CHF 570.00 (Franchise CHF 500.00 + Selbstbehalt CHF 70.00)
+Vergütung durch Ihre Krankenversicherung: CHF 630.00
+Franchise im Kalenderjahr 2026: CHF 500.00 von CHF 500.00 ausgeschöpft
+Selbstbehalt im Kalenderjahr 2026: CHF 70.00 von max. CHF 700.00
+"""
+EXPLAINED = "Sie zahlen 500 Franken Franchise und 70 Franken Selbstbehalt, zusammen 570 Franken."
+
+
+def test_statement_is_read_in_code_without_the_number_extraction(kb, monkeypatch):
+    calls = fake_llm(monkeypatch, reply(EXPLAINED))  # no numbers: the extraction must not be called
+    result = ask("Was muss ich davon selber zahlen und was zahlt die Versicherung?", document=STATEMENT)
+    assert [call["name"] for call in calls] == ["antwort"]
+    assert result.calculation.insured_pays_chf == 570
+    assert result.calculation.insurer_pays_chf == 630
+    assert result.calculation.deductible_paid_before_chf == 0
+    assert result.calculation.assumptions == []  # the statement says what counted before and gives the cap
+    assert "Die versicherte Person zahlt insgesamt: CHF 570" in calls[0]["user"]
+
+
+def test_used_up_on_a_statement_is_not_what_was_paid_before(kb, monkeypatch):
+    # With the statement in its prompt, the model took "500 von 500 ausgeschöpft" for what was
+    # paid before: CHF 120 and CHF 1'080 instead of CHF 570 and CHF 630.
+    calls = fake_llm(monkeypatch, reply(EXPLAINED), numbers(1200, 500, angerechnet=500))
+    result = ask("Meine Franchise ist 500 Franken. Was zahle ich bei dieser Abrechnung?", document=STATEMENT)
+    assert "1'200.00" not in calls[0]["user"]  # the number extraction only gets the person's words
+    assert (result.calculation.insured_pays_chf, result.calculation.insurer_pays_chf) == (570, 630)
+
+
+def test_another_bill_the_person_describes_is_calculated_instead_of_the_statement(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("Sie zahlen 300 Franken Franchise und 170 Franken Selbstbehalt."), numbers(2000, 300))
+    result = ask("Und bei einer Rechnung über 2000 Franken mit einer Franchise von 300 Franken?", document=STATEMENT)
+    assert result.calculation.invoice_chf == 2000
+    assert result.calculation.insured_pays_chf == 470
+
+
+def test_statement_is_answered_after_another_bill_in_an_earlier_turn(kb, monkeypatch):
+    earlier = [("user", QUESTION_2), ("assistant", "Sie zahlen 370 Franken, die Versicherung übernimmt 630 Franken.")]
+    fake_llm(monkeypatch, reply(EXPLAINED), numbers(1000, 300))  # the extraction still finds the earlier bill
+    result = ask("Und was zahle ich bei dieser Abrechnung?", history=earlier, document=STATEMENT)
+    assert result.calculation.invoice_chf == 1200
+    assert result.calculation.insured_pays_chf == 570
+
+
+def test_statement_the_calculator_cannot_repeat_gets_no_calculation(kb, monkeypatch):
+    # The printed amounts add up, but with 20 % co-payment: they are not replaced by the calculator's.
+    other = (
+        "Total 1'000.00 500.00 100.00 400.00\n"
+        "Ihr Anteil in dieser Abrechnung: CHF 600.00\n"
+        "Vergütung durch Ihre Krankenversicherung: CHF 400.00\n"
+        "Franchise im Kalenderjahr 2026: CHF 500.00 von CHF 500.00 ausgeschöpft\n"
+        "Selbstbehalt im Kalenderjahr 2026: CHF 100.00 von max. CHF 700.00\n"
+    )
+    calls = fake_llm(monkeypatch, reply("Auf der Abrechnung steht Ihr Anteil von 600 Franken."))
+    result = ask("Was muss ich davon selber zahlen?", document=other)
+    assert result.calculation is None
+    assert "BERECHNUNG" not in calls[0]["user"]
+    assert "CHF 600.00" in calls[0]["user"]  # the answer call still sees the statement
+
+
+def test_amounts_in_the_rows_of_a_statement_are_not_invented(kb):
+    explained = (
+        "Von 1'200 Franken gehen 180 Franken der Konsultation und 320 Franken des Labors an die Franchise. "
+        "Vom Röntgen zahlen Sie 60 Franken, die Versicherung 540 Franken. Sie zahlen 570 Franken."
+    )
+    question = "Pouvez-vous m'expliquer pourquoi je dois payer 570 francs sur ce décompte ?"
+    assert pipeline._invented_numbers(explained, f"{question}\n{STATEMENT}", None) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Konsultation 180.00 180.00 0.00 0.00", {"180", "0"}),
+        ("Total 1'200.00 500.00 70.00 630.00", {"1200", "500", "70", "630"}),
+        ("1 370 Franken und 1’370.50 Franken", {"1370", "1370.5"}),
+        ("0844 277 277", {"844277277"}),
+    ],
+)
+def test_thousands_separator_is_not_the_space_between_two_columns(text, found):
+    assert pipeline._numbers_in(text) == {pipeline.Decimal(number) for number in found}
+
+
+def test_what_was_paid_before_does_not_come_from_a_document(kb, monkeypatch):
+    # A statement in a layout that statement.py does not read: its amount for the year includes the statement.
+    document = "Abrechnung\nRechnungsbetrag 400.00\nFranchise 2026: 400.00 von 2'500.00 bezogen"
+    fake_llm(monkeypatch, reply("Sie zahlen die 400 Franken selbst."), numbers(400, 2500, angerechnet=400))
+    result = ask("Meine Franchise ist 2500 Franken. Was zahle ich hier?", document=document)
+    assert result.calculation.invoice_chf == 400
+    assert result.calculation.deductible_paid_before_chf == 0
+    assert "nothing_paid_before" in result.calculation.assumptions

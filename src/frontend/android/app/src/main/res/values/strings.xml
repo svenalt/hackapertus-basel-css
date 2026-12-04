@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">myCSS</string>
+    <string name="title_activity_main">myCSS</string>
+    <string name="package_name">ch.hackapertus.voicebot</string>
+    <string name="custom_url_scheme">ch.hackapertus.voicebot</string>
+</resources>

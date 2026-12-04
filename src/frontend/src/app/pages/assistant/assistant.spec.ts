@@ -2,26 +2,54 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
+import { I18n } from '../../i18n/i18n';
 import { AssistantApi, Question, Reply } from './assistant-api';
-import { formatDuration, toBars } from './recorder';
+import { fileTypeOf } from './assistant';
+import { formatDuration, liveIssue, micErrorOf, recordingIssue, toBars } from './recorder';
 
 class FakeApi {
-  newConversation = vi.fn();
-  ask = vi.fn(async (question: Question): Promise<Reply> => ({
-    transcript: 'text' in question ? question.text : 'gesprochen',
-    answer: 'Eine Antwort.',
-    offerHotline: false,
-  }));
+  ask = vi.fn(async (question: Question): Promise<Reply> => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    return {
+      transcript: 'text' in question ? question.text : 'gesprochen',
+      answer: 'Eine Antwort.',
+      offerHotline: false,
+    };
+  });
 }
+
+/** Pretends the browser answers navigator.permissions.query for the microphone with state. */
+function micPermissionIs(state: PermissionState) {
+  const query = vi.fn(async () => ({ state, onchange: null }) as unknown as PermissionStatus);
+  Object.defineProperty(navigator, 'permissions', { value: { query }, configurable: true });
+}
+
+/** A browser that can record; getUserMedia does what the test says. */
+function canRecordWith(getUserMedia: () => Promise<MediaStream>) {
+  Object.defineProperty(navigator, 'mediaDevices', {
+    value: { getUserMedia: vi.fn(getUserMedia) },
+    configurable: true,
+  });
+  vi.stubGlobal('MediaRecorder', class {});
+}
+
+const fakeStream = () => ({ getTracks: () => [{ stop: vi.fn() }] }) as unknown as MediaStream;
 
 describe('Assistant', () => {
   let api: FakeApi;
 
   beforeEach(() => {
     api = new FakeApi();
+    micPermissionIs('prompt');
     TestBed.configureTestingModule({
       providers: [provideRouter(routes), { provide: AssistantApi, useValue: api }],
     });
+    TestBed.inject(I18n).lang.set('de');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (navigator as { mediaDevices?: unknown }).mediaDevices;
   });
 
   async function open() {
@@ -29,54 +57,258 @@ describe('Assistant', () => {
     return { harness, el: harness.routeNativeElement as HTMLElement };
   }
 
-  it('starts a new backend conversation each time the chat opens', async () => {
-    await open();
-    expect(api.newConversation).toHaveBeenCalledTimes(1);
-  });
+  const press = (el: HTMLElement) =>
+    el.querySelector('.big-mic')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  const leftButton = (el: HTMLElement) =>
+    el.querySelectorAll<HTMLButtonElement>('.controls .control button')[0];
+  const rightButton = (el: HTMLElement) =>
+    el.querySelectorAll<HTMLButtonElement>('.controls .control button')[1];
 
-  it('starts voice first: big microphone, question, and a way to type instead', async () => {
+  it('starts voice first: the big microphone at the bottom, typing beside it', async () => {
     const { el } = await open();
-    expect(el.querySelector('h1')?.textContent).toContain('KI-Assistent');
-    expect(el.querySelector('.big-mic')).not.toBeNull();
-    expect(el.querySelector('.status h2')?.textContent).toContain('Wie kann ich helfen?');
-    expect(el.querySelector('.stage-foot')?.textContent).toContain('Lieber schreiben');
+    expect(el.querySelector('h1')?.textContent).toContain('Salus');
+    expect(el.querySelector('.dock .controls .big-mic')).not.toBeNull();
+    expect(el.querySelector('.empty h2')?.textContent).toContain('Wie kann ich helfen?');
+    expect(leftButton(el).getAttribute('aria-label')).toBe('Zur Texteingabe wechseln');
+    expect(el.querySelector('#ka-draft')).toBeNull();
   });
 
-  it('switches to text input and sends a typed question', async () => {
+  it('follows the interface language', async () => {
     const { harness, el } = await open();
-    el.querySelector<HTMLButtonElement>('.stage-foot button')!.click();
+    TestBed.inject(I18n).lang.set('fr');
     await harness.fixture.whenStable();
-    expect(el.querySelector('.big-mic')).toBeNull();
-    expect(el.querySelector('.empty h2')?.textContent).toContain('Wie kann ich helfen?');
+    expect(el.querySelector('h1')?.textContent).toContain('Salus');
+    expect(el.querySelector('.empty h2')?.textContent).toContain(
+      'Comment puis-je vous aider\u00a0?',
+    );
+
+    TestBed.inject(I18n).lang.set('en');
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.controls')?.textContent).toContain('Type');
+  });
+
+  it('shows the compact row while the field has focus, and sends a typed question', async () => {
+    const { harness, el } = await open();
+    leftButton(el).click();
+    // Focused within the tap itself, so phones open the keyboard.
+    expect(document.activeElement?.id).toBe('ka-draft');
+    await harness.fixture.whenStable();
+    // Focused: + · field with camera · microphone; the big microphone and its row are gone.
+    expect(el.querySelector('.text-row.is-typing')).not.toBeNull();
+    expect(el.querySelector('.dock .controls')).toBeNull();
+    expect(el.querySelector('.dock .feedback')).toBeNull();
+    expect(el.querySelector('.text-row .field-btn')).not.toBeNull();
+    expect(el.querySelector('.text-row .to-voice')).not.toBeNull();
 
     const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
     input.value = 'Was ist eine Franchise?';
     input.dispatchEvent(new Event('input'));
     await harness.fixture.whenStable();
+    expect(el.querySelector('.text-row .to-voice')).toBeNull();
     el.querySelector<HTMLButtonElement>('button.send')!.click();
     await harness.fixture.whenStable();
 
     expect(api.ask).toHaveBeenCalledWith({ text: 'Was ist eine Franchise?' });
+
+    // A tap in the chat closes the keyboard: the full dock is back, without the field.
+    el.querySelector('.body')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await harness.fixture.whenStable();
+    expect(el.querySelector('#ka-draft')).toBeNull();
+    leftButton(el).click();
+    await harness.fixture.whenStable();
+
+    // Focus elsewhere (keyboard closed): the full dock is back, without the field.
+    el.querySelector<HTMLInputElement>('#ka-draft')!.blur();
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.dock .big-mic')).not.toBeNull();
+    expect(el.querySelector('#ka-draft')).toBeNull();
+    expect(leftButton(el).getAttribute('aria-label')).toBe('Zur Texteingabe wechseln');
     expect(el.querySelector('.user-text')?.textContent).toContain('Was ist eine Franchise?');
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Eine Antwort.');
+      expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Salut! Eine Antwort.');
+    });
+    expect(el.querySelector('.ai .avatar app-salus-glyph')).not.toBeNull();
+
+    // Salus greets only in its first reply.
+    leftButton(el).click();
+    await harness.fixture.whenStable();
+    const again = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    again.value = 'Und die Prämie?';
+    again.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      const replies = el.querySelectorAll('.ai .bubble.bot p');
+      expect(replies.length).toBe(2);
+      expect(replies[1].textContent?.trim()).toMatch(/^Eine Antwort\./);
     });
   });
 
+  it('shows a general working line while it prepares the answer, nothing understood', async () => {
+    const { harness, el } = await open();
+    leftButton(el).click();
+    await harness.fixture.whenStable();
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Halsweh';
+    input.dispatchEvent(new Event('input'));
+    harness.fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    harness.fixture.detectChanges();
+    const working = el.querySelector('.bubble.working')?.textContent ?? '';
+    expect(working).toContain('Wir bearbeiten Ihre Anfrage');
+    expect(working).not.toContain('Halsweh');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('.bubble.working')).toBeNull();
+    });
+  });
+
+  it('vibrates when a message is sent', async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    const { harness, el } = await open();
+    leftButton(el).click();
+    await harness.fixture.whenStable();
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Hallo';
+    input.dispatchEvent(new Event('input'));
+    harness.fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    expect(vibrate).toHaveBeenCalled();
+    delete (navigator as { vibrate?: unknown }).vibrate;
+  });
+
+  it('explains why it needs the microphone before the browser asks', async () => {
+    canRecordWith(async () => fakeStream());
+    const { harness, el } = await open();
+    press(el);
+    await harness.fixture.whenStable();
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(el.querySelector('.feedback')?.textContent).toContain(
+      'braucht die App Zugriff auf das Mikrofon',
+    );
+
+    el.querySelector<HTMLButtonElement>('.feedback-actions button')!.click();
+    await vi.waitFor(async () => {
+      await harness.fixture.whenStable();
+      expect(el.querySelector('.feedback')?.textContent).toContain('Danke.');
+    });
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains how to turn the microphone back on when access is blocked', async () => {
+    canRecordWith(async () => {
+      throw Object.assign(new Error('denied'), { name: 'NotAllowedError' });
+    });
+    micPermissionIs('denied');
+    const { harness, el } = await open();
+    press(el);
+    await harness.fixture.whenStable();
+    const feedback = el.querySelector('.feedback')!;
+    expect(feedback.classList).toContain('is-problem');
+    expect(feedback.textContent).toContain('Das Mikrofon ist blockiert.');
+    expect(feedback.textContent).toContain('Mikrofon');
+    expect(feedback.textContent).toContain('neu');
+    const actions = [...el.querySelectorAll('.feedback-actions button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(actions).toEqual(['refresh Nochmals versuchen', 'keyboard Lieber schreiben']);
+
+    // "Lieber schreiben": straight into the field.
+    el.querySelectorAll<HTMLButtonElement>('.feedback-actions button')[1].click();
+    expect(document.activeElement?.id).toBe('ka-draft');
+  });
+
   async function switchToText(harness: RouterTestingHarness, el: HTMLElement) {
-    el.querySelector<HTMLButtonElement>('.stage-foot button')!.click();
+    leftButton(el).click();
     await harness.fixture.whenStable();
     expect(el.querySelector('#ka-draft')).not.toBeNull();
   }
 
-  it('goes back from text input to the voice start, without leaving', async () => {
+  it('attaches a document in text input and sends it without text', async () => {
+    const { harness, el } = await open();
+    await switchToText(harness, el);
+
+    const file = new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' });
+    const picker = el.querySelector<HTMLInputElement>('input[type=file][multiple]')!;
+    Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+    picker.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.pending-files')?.textContent).toContain('rechnung.pdf');
+
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenCalledWith({ text: '', files: [file] });
+    expect(el.querySelector('.pending-files')).toBeNull();
+    expect(el.querySelector('.sent-files')?.textContent).toContain('rechnung.pdf');
+    const link = el.querySelector<HTMLAnchorElement>('.sent-files a.file-chip')!;
+    expect(link.href).toMatch(/^blob:/);
+    expect(link.target).toBe('_blank');
+    expect(link.querySelector('.file-type.is-pdf')?.getAttribute('aria-label')).toBe('PDF');
+  });
+
+  function pick(el: HTMLElement, selector: string, files: File[]) {
+    const input = el.querySelector<HTMLInputElement>(selector)!;
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    input.dispatchEvent(new Event('change'));
+  }
+
+  it('offers attaching next to the microphone', async () => {
+    const { harness, el } = await open();
+    expect(rightButton(el).getAttribute('aria-label')).toBe('Dokument oder Foto hinzufügen');
+
+    pick(el, 'input[type=file][multiple]', [
+      new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }),
+    ]);
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.dock .pending-files')?.textContent).toContain('a.pdf');
+  });
+
+  it('refuses other file types and too large files, naming the file and the reason', async () => {
+    const { harness, el } = await open();
+    const toast = () => [...document.querySelectorAll('.ka-toast')].at(-1)?.textContent ?? '';
+    pick(el, 'input[type=file][multiple]', [new File(['MZ'], 'virus.exe')]);
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.pending-files')).toBeNull();
+    expect(toast()).toContain('«virus.exe» wurde nicht hinzugefügt');
+
+    const big = new File(['%PDF'], 'gross.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 16 * 1024 * 1024 });
+    pick(el, 'input[type=file][multiple]', [big]);
+    await harness.fixture.whenStable();
+    expect(toast()).toContain('«gross.pdf» ist zu gross (16 MB)');
+  });
+
+  it('names camera photos Foto 1.jpg, Foto 2.jpg', async () => {
+    const { harness, el } = await open();
+    const shot = () => new File(['x'], 'image.jpg', { type: 'image/jpeg' });
+    pick(el, 'input[capture]', [shot()]);
+    pick(el, 'input[capture]', [shot()]);
+    await harness.fixture.whenStable();
+    const names = [...el.querySelectorAll('.pending-files .file-name')].map((n) => n.textContent);
+    expect(names).toEqual(['Foto 1.jpg', 'Foto 2.jpg']);
+  });
+
+  it('frees the preview when a file is removed', async () => {
+    const { harness, el } = await open();
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    pick(el, 'input[type=file][multiple]', [new File(['x'], 'b.png', { type: 'image/png' })]);
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('.file-remove')!.click();
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.pending-files')).toBeNull();
+    expect(revoke).toHaveBeenCalledWith(expect.stringMatching(/^blob:/));
+  });
+
+  it('goes back from text input to voice only, without leaving', async () => {
     const { harness, el } = await open();
     await switchToText(harness, el);
     el.querySelector<HTMLButtonElement>('button.back')!.click();
     await vi.waitFor(async () => {
       await harness.fixture.whenStable();
-      expect(el.querySelector('.big-mic')).not.toBeNull();
+      expect(el.querySelector('#ka-draft')).toBeNull();
     });
     expect(TestBed.inject(Router).url).toBe('/assistent');
   });
@@ -88,7 +320,7 @@ describe('Assistant', () => {
     expect(left).toBe(false);
     await vi.waitFor(async () => {
       await harness.fixture.whenStable();
-      expect(el.querySelector('.big-mic')).not.toBeNull();
+      expect(el.querySelector('#ka-draft')).toBeNull();
     });
   });
 
@@ -97,6 +329,24 @@ describe('Assistant', () => {
     el.querySelector<HTMLButtonElement>('button.back')!.click();
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/');
+  });
+});
+
+describe('fileTypeOf', () => {
+  const file = (name: string, type = '') => new File(['x'], name, { type });
+
+  it('accepts PDF and photos, also without a MIME type', () => {
+    expect(fileTypeOf(file('R.PDF', 'application/pdf'))).toEqual({ ext: 'pdf', kind: 'pdf' });
+    expect(fileTypeOf(file('IMG_1.HEIC'))?.kind).toBe('image');
+    expect(fileTypeOf(file('raw.dng', 'image/x-adobe-dng'))?.kind).toBe('image');
+    expect(fileTypeOf(file('', 'image/jpeg'))).toEqual({ ext: 'jpg', kind: 'image' });
+  });
+
+  it('refuses other types and disguised files', () => {
+    expect(fileTypeOf(file('virus.exe'))).toBeNull();
+    expect(fileTypeOf(file('brief.docx'))).toBeNull();
+    expect(fileTypeOf(file('rechnung.pdf', 'application/x-msdownload'))).toBeNull();
+    expect(fileTypeOf(file('', 'text/plain'))).toBeNull();
   });
 });
 
@@ -110,5 +360,27 @@ describe('recorder helpers', () => {
     const bars = toBars([0, 0.5, 1, 0.5], 4, 4, 32);
     expect(bars).toEqual([4, 18, 32, 18]);
     expect(toBars([], 3, 5, 30)).toEqual([5, 5, 5]);
+  });
+
+  it('finds recordings too short, silent or drowned in noise', () => {
+    const speech = [0.02, 0.5, 0.7, 0.03, 0.6, 0.4, 0.02, 0.05, 0.8, 0.3];
+    expect(recordingIssue(speech, 500)).toBe('short');
+    expect(recordingIssue(new Array(30).fill(0.02), 3000)).toBe('silent');
+    expect(recordingIssue(new Array(30).fill(0.6), 3000)).toBe('noisy');
+    expect(recordingIssue(speech, 3000)).toBeNull();
+  });
+
+  it('warns while recording only once the live bars hold real samples', () => {
+    const silent = new Array(26).fill(0.01);
+    expect(liveIssue(silent, 1000)).toBeNull();
+    expect(liveIssue(silent, 3000)).toBe('silent');
+    expect(liveIssue(new Array(26).fill(0.5), 3000)).toBe('noisy');
+  });
+
+  it('tells a blocked microphone from a missing or busy one', () => {
+    expect(micErrorOf({ name: 'NotAllowedError' })).toBe('denied');
+    expect(micErrorOf({ name: 'NotFoundError' })).toBe('nodevice');
+    expect(micErrorOf({ name: 'NotReadableError' })).toBe('busy');
+    expect(micErrorOf(new Error('?'))).toBe('unsupported');
   });
 });

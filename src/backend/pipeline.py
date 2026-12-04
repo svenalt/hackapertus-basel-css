@@ -6,9 +6,11 @@ does not stall other requests.
 
 answer() uses Apertus with JSON-schema output (prompts.py). When the question
 contains digits, a first call copies the amounts of a bill, and calculator.py
-splits it; the model never does the arithmetic. A deductible that the ordinance
-does not provide (CHF 250) is not calculated with: the person is asked for the
-one on the policy. Then a second call decides the behaviour and writes the
+splits it; the model never does the arithmetic, and it does not explain it
+either: explanation.py writes the steps from the calculator's result, because
+the model's own reasoning around correct amounts was often wrong. A deductible
+that the ordinance does not provide (CHF 250) is not calculated with: the person
+is asked for the one on the policy. Then a second call decides the behaviour and writes the
 answer from the knowledge base (knowledge.py). It cites knowledge base entries by label; only labels that
 exist become sources, and a factual answer without any source turns into a
 handover.
@@ -16,6 +18,10 @@ handover.
 When the question speaks of a document that was sent ("im Anhang") and none came
 with it, a short call before all of that settles whether the person expects the
 voicebot to have it. If so, the reply is the fixed request to send it.
+
+A statement of benefits that came with the question already prints what the
+person and the insurer pay. statement.py reads those amounts without a model,
+and the calculator only repeats the split from them.
 
 Every amount in the answer must occur in the question, the knowledge base or the
 calculation. Apertus invented examples in test runs ("Franchise von 250
@@ -54,11 +60,13 @@ from decimal import Decimal
 
 import httpx
 
+import explanation
 import knowledge
 import privacy
 import prompts
+import statement
 import wording
-from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, chf, cost_share
+from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, cost_share
 from schemas import Answer, Calculation, Guardrail, Source, Transcript, Turn
 
 log = logging.getLogger(__name__)
@@ -305,8 +313,13 @@ async def _chat_json(
 
 
 def _normalise_digits(text: str) -> str:
-    """1'370, 1’370 and 1 370 become 1370, so amounts compare as plain digits."""
-    return re.sub(r"(?<=\d)['’\u202f\u00a0 ](?=\d{3})", "", text)
+    """1'370, 1’370 and 1 370 become 1370, so amounts compare as plain digits.
+
+    Not after decimals: in the row "180.00 180.00" of a statement the space
+    separates two columns. Read as one number, neither amount was known to the
+    check against invented numbers, and an answer that named them was dropped.
+    """
+    return re.sub(r"(?<=\d)(?<![.,]\d)(?<![.,]\d\d)['’\u202f\u00a0 ](?=\d{3})", "", text)
 
 
 def _numbers_in(text: str) -> set[Decimal]:
@@ -359,9 +372,11 @@ def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[st
 
     An amount counts only if it occurs in given, what the person said or showed
     in a document: the small model sometimes invents a deductible or writes 0
-    for a missing one. The level of the deductible must be in own, the person's
-    own words: on a statement, the amount next to "Franchise" is the part of
-    that bill that went to the deductible, not its level.
+    for a missing one. The level of the deductible and what was paid before
+    must be in own, the person's own words: on a statement, the amount next to
+    "Franchise" is the part of that bill that went to the deductible, not its
+    level, and the amounts for the year include the statement itself. So only
+    the bill amount may come from a document.
     """
     stated = _numbers_in(given)
     amounts = {
@@ -369,8 +384,8 @@ def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[st
         for field in prompts.NUMBER_FIELDS
         if numbers.get(field) is not None and Decimal(str(numbers[field])) in stated
     }
-    if amounts.get("franchise_chf") not in _numbers_in(own):
-        amounts.pop("franchise_chf", None)
+    said = _numbers_in(own)
+    amounts = {field: amount for field, amount in amounts.items() if field == "rechnung_chf" or amount in said}
     child = numbers.get("kind") is True
     invoice, deductible = amounts.get("rechnung_chf"), amounts.get("franchise_chf")
     if not invoice or deductible is None or (deductible == 0 and not child):
@@ -449,6 +464,42 @@ def _medical_concern(text: str) -> dict | None:
     return {"anliegen": found.group(1)} if found else None
 
 
+_BEFORE_TEXT = re.compile(r'^\s*(\{.*?),\s*"text"\s*:', re.DOTALL)
+
+
+def _fields_before_text(text: str) -> dict | None:
+    """The fields of the answer that come before "text", once the stream has reached it.
+
+    The gateway emits the fields in alphabetical order (prompts.py), so these are
+    anliegen, antwortart, naechster_schritt, rueckfrage and sprache.
+    """
+    found = _BEFORE_TEXT.match(text)
+    if not found:
+        return None
+    try:
+        fields = json.loads(found.group(1) + "}")
+    except ValueError:
+        return None
+    return fields if isinstance(fields, dict) and fields.get("antwortart") in prompts.ANSWER_TYPES else None
+
+
+def _question_asked(history: Sequence[Turn]) -> str | None:
+    """The voicebot's last turn if it asked the person something, for the number extraction.
+
+    Only a question: after the calculation steps ("Ihre Franchise ist damit für
+    dieses Jahr aufgebraucht"), the model took the deductible as already paid and
+    the next turn got a different calculation of the same bill.
+    """
+    if history and history[-1].role == "assistant" and history[-1].text.rstrip().endswith("?"):
+        return history[-1].text
+    return None
+
+
+def _heard(steps: str, history: Sequence[Turn]) -> bool:
+    """Whether the voicebot has read out these calculation steps earlier in the conversation."""
+    return any(steps in turn.text for turn in history if turn.role == "assistant")
+
+
 def _optional(value: str | None) -> str | None:
     """None for empty strings and for the word "null", which the model sometimes writes."""
     if value is None or value.strip().strip(".").lower() in {"", "null", "none", "-"}:
@@ -517,8 +568,12 @@ async def answer(
     from the voicebot's turns, which may name the amounts of an example. For the
     check against invented numbers, the numbers of all earlier turns are known.
 
-    document is the text of a document the person sent (documents.py). Its
-    amounts count as stated by the person, so the total of a bill can be split.
+    document is the text of a document the person sent (documents.py). The
+    total of a bill on it counts as stated by the person, so it can be split.
+    A statement of benefits prints the split itself: statement.py reads it, and
+    the calculation is the one on the statement, whatever else the person said
+    about that bill. Only a bill of another amount that the person describes
+    in the current question is calculated instead.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -552,20 +607,21 @@ async def answer(
     scope = None if document else asyncio.create_task(_out_of_scope(question, history, language, model, session_id))
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
     own = "\n".join(stated)  # the person's own words
-    given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
+    # A statement whose printed amounts add up is read in code; the number extraction does not get it.
+    printed = statement.read(document) if document else None
+    shown = None if printed else document
+    given = "\n".join(stated + ([shown] if shown else []))  # what the person said, or showed in another document
     said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
     bill = None
     if re.search(r"\d", given):
         try:
             numbers = await _chat_json(
                 prompts.NUMBERS_SYSTEM,
-                prompts.numbers_user(
-                    stated, history[-1].text if history and history[-1].role == "assistant" else None, document
-                ),
+                prompts.numbers_user(stated, _question_asked(history), shown),
                 prompts.NUMBERS_SCHEMA,
                 "zahlen",
                 max_tokens=150,
-                model=_numbers_model(stated, document),
+                model=_numbers_model(stated, shown),
             )
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
@@ -596,10 +652,41 @@ async def answer(
                     guardrails=["impossible_deductible"],
                 )
             bill = _split_bill(numbers, given, own)
+    if printed:
+        # Another bill is one of another amount that this question names. A bill from an
+        # earlier turn, before the statement came, is not what the person asks about now.
+        another = bill and bill[0].invoice != printed.total and bill[0].invoice in _numbers_in(question)
+        if not another:
+            # Nothing is assumed: the statement says what counted before and gives the cap.
+            share = statement.split(printed)
+            bill = (share, []) if share else None
+            log.info(
+                "session %s: statement read in code, %s",
+                session_id or "-",
+                "the calculator gives its amounts" if share else "the calculator does not give them, no calculation",
+            )
 
     if scope and (handover := await scope):
         return handover
     sources = knowledge.labels()
+
+    def enough(so_far: str) -> dict | None:
+        """The answer as far as it is used, to end the answer call early.
+
+        For a medical question that is the first field. For a bill that the
+        person has not heard the steps of, it is the fields before the text:
+        code writes the text, its sources and its assumptions (explanation.py),
+        so the 10 to 15 seconds for a text that is dropped are not waited for.
+        """
+        medical = _medical_concern(so_far)
+        if medical or not bill:
+            return medical
+        fields = _fields_before_text(so_far)
+        if not fields or prompts.ANSWER_TYPES[fields["antwortart"]] != "answer":
+            return None
+        if _heard(explanation.steps(bill[0], fields.get("sprache") or language or "de"), history):
+            return None  # a follow-up turn: the model's text may answer another question
+        return {**fields, "text": explanation.MARKER, "unsicherheit": None, "verwendete_quellen": []}
 
     async def compose(invented: list[str] | None = None) -> dict:
         return await _chat_json(
@@ -611,7 +698,7 @@ async def answer(
             "antwort",
             max_tokens=500,
             model=model,
-            early=_medical_concern,
+            early=enough,
         )
 
     def invented_in(reply: dict) -> list[str]:
@@ -634,12 +721,42 @@ async def answer(
             next_step=prompts.MEDICAL_REFERRAL_STEP.get(lang, prompts.MEDICAL_REFERRAL_STEP["de"]),
             guardrails=["medical_referral"],
         )
-    invented = invented_in(reply)
+
+    def with_steps(reply: dict) -> tuple[dict, str | None]:
+        """The reply with the calculation steps as its text where code writes them, and those steps.
+
+        Also settles two cases around them: the model asks for steps without a
+        calculation, and a follow-up turn about something else, which drops the bill.
+        """
+        nonlocal bill
+        # The model wants the steps read out. In capitals only: "Rechenweg" is also a word of an answer.
+        asked_for = explanation.MARKER in reply["text"]
+        if asked_for and not bill:
+            # Nothing was calculated, so there are no steps: the amounts are asked for instead.
+            log.warning("session %s: the model asked for calculation steps without a calculation", session_id or "-")
+            return {**reply, "antwortart": "rueckfrage", "text": "", "rueckfrage": None}, None
+        if not bill or not (asked_for or prompts.ANSWER_TYPES[reply["antwortart"]] == "answer"):
+            return reply, None
+        share = bill[0]
+        steps = explanation.steps(share, reply.get("sprache") or language or "de")
+        # In a follow-up turn, a text that names what the person or the insurer pays explains the bill again.
+        explains = any(_mentions(reply["text"], amount) for amount in (share.insured_pays, share.insurer_pays) if amount)
+        if _heard(steps, history) and not asked_for and not explains:
+            # The person has heard these steps and now asks about something else: the model's
+            # text answers that, and the steps are not read out again.
+            bill = None
+            return reply, None
+        if not asked_for:
+            log.info("session %s: the model explained the calculation itself, text dropped", session_id or "-")
+        return {**reply, "antwortart": "erklaeren", "text": steps}, steps
+
+    reply, steps = with_steps(reply)
+    invented = [] if steps else invented_in(reply)
     if invented:
         log.warning("answer names numbers from nowhere (%s), writing it again", ", ".join(invented))
         guardrails.append("invented_numbers_rewritten")
-        reply = await compose(invented)
-        invented = invented_in(reply)
+        reply, steps = with_steps(await compose(invented))
+        invented = [] if steps else invented_in(reply)
     log.info(
         "session %s, turn %d: answer type %s, sources %s, bill %s",
         session_id or "-",
@@ -653,6 +770,8 @@ async def answer(
     lang = reply.get("sprache") or language or "de"
     text = reply["text"].strip()
     cited = [sources[label] for label in dict.fromkeys(reply["verwendete_quellen"]) if label in sources][:3]
+    if steps:
+        cited = _by_id(explanation.SOURCES) or cited  # the entries the sentences of the steps rest on
     if kind != "answer":
         bill = None  # a clarifying question or handover does not work through the bill
     unsourced = kind == "answer" and not cited
@@ -684,9 +803,14 @@ async def answer(
         if invented:
             guardrails.append("invented_numbers")
             text, follow_up = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"]), None
+        if not text:
+            text = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"])
         if not text.endswith("?"):
             text += " " + (follow_up or prompts.CLARIFY_QUESTION.get(lang, prompts.CLARIFY_QUESTION["de"]))
     uncertainty = _optional(reply.get("unsicherheit")) or prompts.DEFAULT_UNCERTAINTY.get(lang)
+    if steps and bill:
+        year = max((entry.stand for entry in cited), default=date.today().year)
+        uncertainty = explanation.assumptions(*bill, lang, year)
     next_step = _optional(reply.get("naechster_schritt"))
     # V5: no recommendation, in whatever type of answer. Only a reply to a request for a
     # recommendation is also checked for a tendency drawn from the person's own situation.
@@ -710,10 +834,6 @@ async def answer(
     calculation = None
     if bill:
         share, assumptions = bill
-        if not _mentions(text, share.insured_pays):
-            text += " " + prompts.CALCULATION_SUMMARY.get(lang, prompts.CALCULATION_SUMMARY["de"]).format(
-                insured=chf(share.insured_pays), insurer=chf(share.insurer_pays)
-            )
         calculation = Calculation(
             invoice_chf=float(share.invoice),
             deductible_chf=float(share.deductible),

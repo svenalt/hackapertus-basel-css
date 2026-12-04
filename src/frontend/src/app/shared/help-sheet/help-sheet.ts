@@ -3,23 +3,31 @@ import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-shee
 import { MatIconModule } from '@angular/material/icon';
 import { MatRippleModule } from '@angular/material/core';
 import { Router } from '@angular/router';
+import { I18n } from '../../i18n/i18n';
+
+/** How the assistant was opened: back from it reopens the sheet only if it came from there. */
+export const assistantEntry = { fromSheet: false };
 
 /** Opens the "Wir sind für Sie da" sheet as a floating card (styles in styles.scss). */
-export function openHelpSheet(bottomSheet: MatBottomSheet, { animate = true } = {}): void {
+export function openHelpSheet(
+  bottomSheet: MatBottomSheet,
+  t: I18n['t'],
+  { animate = true } = {},
+): void {
   bottomSheet.open(HelpSheet, {
     panelClass: animate ? 'ka-sheet-panel' : ['ka-sheet-panel', 'ka-sheet-static'],
     backdropClass: 'ka-sheet-backdrop',
-    ariaLabel: 'Wir sind für Sie da',
+    ariaLabel: t('help.title'),
     autoFocus: 'dialog',
   });
 }
 
-/** Help and contact sheet of the login screen; its first row opens the KI-Assistent. */
+/** Help and contact sheet of the login screen; its first row opens the assistant Salus. */
 @Component({
   selector: 'app-help-sheet',
   imports: [MatIconModule, MatRippleModule],
   template: `
-    <h2 class="row-in" style="--i: 0">Wir sind für Sie da</h2>
+    <h2 class="row-in" style="--i: 0">{{ t('help.title') }}</h2>
 
     <button
       class="row row-in"
@@ -29,15 +37,17 @@ export function openHelpSheet(bottomSheet: MatBottomSheet, { animate = true } = 
       (click)="openAssistant($event)"
     >
       <span class="text">
-        <span class="title">KI-Assistent</span>
-        <span class="sub">Für generelle Gesundheitsfragen</span>
+        <span class="title">{{ t('help.assistant') }}</span>
+        <span class="sub">{{ t('assistant.tagline') }}</span>
       </span>
       <mat-icon>chevron_right</mat-icon>
     </button>
 
     <a class="row row-in" style="--i: 2" matRipple href="tel:+41844277277">
       <span class="text">
-        <span class="title">Kundenservice-Center <small>(Mo–Fr 8 bis 18 Uhr)</small></span>
+        <span class="title"
+          >{{ t('help.service') }} <small>{{ t('help.serviceHours') }}</small></span
+        >
         <span class="sub">0844 277 277</span>
       </span>
       <mat-icon>chevron_right</mat-icon>
@@ -45,7 +55,7 @@ export function openHelpSheet(bottomSheet: MatBottomSheet, { animate = true } = 
 
     <a class="row row-in" style="--i: 3" matRipple href="tel:+41582777777">
       <span class="text">
-        <span class="title">24/7 medizinischer Rat</span>
+        <span class="title">{{ t('help.medical') }}</span>
         <span class="sub">+41 58 277 77 77</span>
       </span>
       <mat-icon>chevron_right</mat-icon>
@@ -139,6 +149,7 @@ export function openHelpSheet(bottomSheet: MatBottomSheet, { animate = true } = 
 export class HelpSheet {
   private readonly router = inject(Router);
   private readonly sheetRef = inject(MatBottomSheetRef<HelpSheet>);
+  protected readonly t = inject(I18n).t;
   protected readonly pressed = signal(false);
 
   openAssistant(event: MouseEvent): void {
@@ -146,6 +157,7 @@ export class HelpSheet {
     const row = (event.currentTarget as HTMLElement).getBoundingClientRect();
     document.documentElement.style.setProperty('--ka-reveal-y', `${row.top + row.height / 2}px`);
     this.pressed.set(true);
+    assistantEntry.fromSheet = true;
     setTimeout(() => {
       void this.router.navigate(['/assistent']).then(() => this.sheetRef.dismiss());
     }, 160);

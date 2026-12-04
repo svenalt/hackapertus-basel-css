@@ -42,6 +42,31 @@ class CostShare:
     def copay_cap_reached(self) -> bool:
         return self.copay_paid_before + self.copay_part >= self.copay_cap
 
+    @property
+    def deductible_open_before(self) -> Decimal:
+        """What was left of the deductible before this bill."""
+        return self.deductible - self.deductible_paid_before
+
+    @property
+    def deductible_open(self) -> Decimal:
+        """What is left of the deductible after this bill, for the next ones of the year."""
+        return self.deductible_open_before - self.deductible_part
+
+    @property
+    def above_deductible(self) -> Decimal:
+        """The part of the bill beyond the deductible, which the co-payment is taken from."""
+        return self.invoice - self.deductible_part
+
+    @property
+    def copay_uncapped(self) -> Decimal:
+        """10 % of the part beyond the deductible, before the annual cap."""
+        return (self.above_deductible * COPAY_RATE).quantize(CENT, ROUND_HALF_UP)
+
+    @property
+    def copay_cap_open(self) -> Decimal:
+        """How much co-payment can still come this year after this bill, until the cap."""
+        return self.copay_cap - self.copay_paid_before - self.copay_part
+
 
 def _money(value: float | int | str | Decimal) -> Decimal:
     amount = Decimal(str(value))
