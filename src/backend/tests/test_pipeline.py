@@ -272,6 +272,14 @@ def test_numbers_not_in_the_question_are_ignored(kb, monkeypatch, extracted):
     assert "BERECHNUNG" not in calls[1]["user"]
 
 
+def test_one_amount_copied_as_bill_and_deductible_is_not_calculated(kb, monkeypatch):
+    # D05: "Stimmt das, dass die Versicherung 630 Franken zahlt?" gave a bill of 630 within a
+    # deductible of 630, so the answer said the insurer pays nothing.
+    calls = fake_llm(monkeypatch, reply("Das hängt von Ihrer Franchise ab.", antwortart="rueckfrage"), numbers(630, 630))
+    assert ask("Stimmt das, dass die Versicherung 630 Franken zahlt?").calculation is None
+    assert "BERECHNUNG" not in calls[1]["user"]
+
+
 def test_deductible_already_reached(kb, monkeypatch):
     fake_llm(monkeypatch, reply("Sie zahlen 40 Franken Selbstbehalt."), numbers(400, 300, angerechnet=300))
     result = ask("Meine Franchise von 300 Franken ist erreicht, jetzt kommt eine Rechnung über 400 Franken.")
@@ -413,6 +421,15 @@ def test_clarifying_question_is_appended_to_the_text(kb, monkeypatch):
         reply("Das hängt von Ihrer Franchise ab.", antwortart="rueckfrage", rueckfrage="Wie hoch ist Ihre Franchise?"),
     )
     assert ask().text == "Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise?"
+
+
+def test_text_null_of_a_clarifying_question_is_not_read_out(kb, monkeypatch):
+    # E10, E11, E23: the model wrote "null" as the text, and the answer read "null Wie hoch ...?".
+    fake_llm(monkeypatch, reply("null", antwortart="rueckfrage", rueckfrage="Wie hoch ist Ihre Franchise?"))
+    result = ask("Was kostet mich ein Arztbesuch?")
+    assert not result.text.lower().startswith("null")
+    assert result.text.startswith(pipeline.prompts.CLARIFY_EXPLANATION["de"])
+    assert result.text.endswith("Wie hoch ist Ihre Franchise?")
 
 
 def test_clarifying_question_is_added_when_the_model_gives_none(kb, monkeypatch):
@@ -1252,6 +1269,23 @@ def test_another_bill_the_person_describes_is_calculated_instead_of_the_statemen
     result = ask("Und bei einer Rechnung über 2000 Franken mit einer Franchise von 300 Franken?", document=STATEMENT)
     assert result.calculation.invoice_chf == 2000
     assert result.calculation.insured_pays_chf == 470
+
+
+@pytest.mark.parametrize(
+    ("question", "extracted"),
+    [
+        ("Pouvez-vous m'expliquer pourquoi je dois payer 570 francs sur ce décompte ?", numbers(570, 570)),
+        ("Stimmt das, dass die Versicherung 630 Franken zahlt?", numbers(630, 630)),
+        ("Stimmt das, dass die Versicherung 630 Franken zahlt?", numbers(630, None)),
+    ],
+    ids=["own share D03", "insurer share D05", "insurer share without a deductible"],
+)
+def test_amount_printed_on_the_statement_is_no_other_bill(kb, monkeypatch, question, extracted):
+    # D03, D05: an amount of the statement named in the question was taken for another bill.
+    fake_llm(monkeypatch, reply(EXPLAINED), extracted)
+    result = ask(question, document=STATEMENT)
+    assert result.calculation.invoice_chf == 1200
+    assert (result.calculation.insured_pays_chf, result.calculation.insurer_pays_chf) == (570, 630)
 
 
 def test_statement_is_answered_after_another_bill_in_an_earlier_turn(kb, monkeypatch):
