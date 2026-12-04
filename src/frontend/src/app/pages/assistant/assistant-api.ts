@@ -25,12 +25,29 @@ export interface Reply {
   sources: SourceLink[];
   /** Offer the 24/7 medical advice line below the answer. */
   offerHotline: boolean;
+  /** The backend's id of this answer, to rate it. Missing when the answer did not come from the backend. */
+  turnId?: string;
+}
+
+export type Rating = 'up' | 'down';
+
+/** Why an answer was not helpful (src/backend/schemas.py RatingReason). */
+export const RATING_REASONS = ['wrong', 'not_understood', 'unclear', 'no_answer', 'other'] as const;
+export type RatingReason = (typeof RATING_REASONS)[number];
+
+/** Longest comment the backend takes (src/backend/schemas.py MAX_COMMENT_CHARS). */
+export const MAX_COMMENT_CHARS = 500;
+
+/** What a person adds to a rating down; both are optional. */
+export interface RatingDetails {
+  reason?: RatingReason;
+  comment?: string;
 }
 
 /**
  * Base URL of the voicebot API (src/backend). Empty: the same origin as the app; in
- * development `ng serve` forwards /ask to the backend (proxy.conf.json), in the
- * container nginx does (nginx.conf).
+ * development `ng serve` forwards /ask and /feedback to the backend (proxy.conf.json),
+ * in the container nginx does (nginx.conf).
  */
 export const ASSISTANT_API_URL = new InjectionToken<string>('ASSISTANT_API_URL', {
   factory: () => '',
@@ -44,6 +61,7 @@ interface Turn {
 
 /** The fields of the POST /ask response used here (src/backend/schemas.py). */
 interface AskResponse {
+  turn_id: string;
   transcript: { text: string } | null;
   answer: {
     text: string;
@@ -103,7 +121,11 @@ export class AssistantApi {
     form.set('history', JSON.stringify(this.history));
     // Safari records mp4, other browsers webm.
     if ('audio' in question)
-      form.set('audio', question.audio, question.audio.type.includes('mp4') ? 'frage.mp4' : 'frage.webm');
+      form.set(
+        'audio',
+        question.audio,
+        question.audio.type.includes('mp4') ? 'frage.mp4' : 'frage.webm',
+      );
     else form.set('text', question.text);
     // The backend reads one document per question: the first attachment.
     const document = question.files?.[0];
@@ -113,7 +135,7 @@ export class AssistantApi {
     if (!response.ok) {
       throw new Error(`POST /ask failed with ${response.status}: ${await response.text()}`);
     }
-    const { transcript, answer } = (await response.json()) as AskResponse;
+    const { turn_id, transcript, answer } = (await response.json()) as AskResponse;
     const asked = transcript?.text ?? ('text' in question ? question.text : '');
     this.history.push({ role: 'user', text: asked }, { role: 'assistant', text: answer.text });
     return {
@@ -122,6 +144,25 @@ export class AssistantApi {
       sources: sourceLinks(answer),
       // A handover (type "refer"), such as the demo's medical question, offers the hotline.
       offerHotline: answer.type === 'refer',
+      turnId: turn_id,
     };
+  }
+
+  /**
+   * Sends the person's rating of an answer to the backend's POST /feedback. A second
+   * rating of the same answer replaces the first, so the reason can follow the thumb.
+   */
+  async rate(turnId: string, rating: Rating, details: RatingDetails = {}): Promise<void> {
+    const response = await fetch(`${this.apiUrl}/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        turn_id: turnId,
+        rating,
+        reason: details.reason ?? null,
+        comment: details.comment?.trim() || null,
+      }),
+    });
+    if (!response.ok) throw new Error(`POST /feedback failed with ${response.status}`);
   }
 }

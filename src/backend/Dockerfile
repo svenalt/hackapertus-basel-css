@@ -25,6 +25,9 @@ COPY kb ./kb
 
 # A home folder, because Claude Code (behind CSS_APP_BACKEND=claude) keeps its settings there.
 RUN useradd --system --create-home api
+# Where INTERACTION_LOG_DIR=/data/interactions writes (docker-compose.yml mounts a volume
+# here); owned by the user the API runs as, and a new volume takes that over.
+RUN install -d -o api /data/interactions
 USER api
 
 EXPOSE 8000

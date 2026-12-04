@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,7 +25,8 @@ import { Cues } from '../../shared/cues';
 import { MicGlyph } from '../../shared/mic-glyph';
 import { SalusGlyph } from '../../shared/salus-glyph';
 import { showToast } from '../../shared/toast';
-import { AssistantApi, Question, Reply, SourceLink } from './assistant-api';
+import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink } from './assistant-api';
+import { openRatingSheet, RatingSheet } from './rating-sheet/rating-sheet';
 import {
   canRecord,
   formatDuration,
@@ -97,6 +99,10 @@ interface AiMessage {
   hotline: boolean;
   /** The pages the answer rests on, linked below the text once it is written out. */
   sources: SourceLink[];
+  /** The backend's id of the answer; without it (an error reply) there is nothing to rate. */
+  turnId?: string;
+  /** The person's rating, shown on the thumbs. */
+  rating?: Rating;
 }
 
 export type Message = VoiceMessage | TextMessage | AiMessage;
@@ -229,6 +235,7 @@ export class Assistant implements OnDestroy {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly injector = inject(Injector);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly sanitizer = inject(DomSanitizer);
@@ -731,8 +738,48 @@ export class Assistant implements OnDestroy {
       shown: 0,
       hotline: reply.offerHotline,
       sources: reply.sources,
+      turnId: reply.turnId,
     }));
     this.ensureStream();
+  }
+
+  /** The sheet asking why an answer was rated down, while it is open. */
+  private ratingSheet?: MatBottomSheetRef<RatingSheet, RatingDetails>;
+
+  /**
+   * Thumbs below an answer. A rating down also asks what was wrong: the thumb is sent
+   * at once, so closing the sheet loses nothing, and the reason follows if given.
+   */
+  protected rate(message: AiMessage, rating: Rating): void {
+    if (message.rating !== rating) void this.sendRating(message, rating);
+    if (rating === 'up' || this.ratingSheet) return;
+    const sheet = openRatingSheet(this.bottomSheet, this.t);
+    this.ratingSheet = sheet;
+    sheet.afterDismissed().subscribe((details) => {
+      this.ratingSheet = undefined;
+      if (details && !this.destroyed) void this.sendRating(message, 'down', details);
+    });
+  }
+
+  private async sendRating(
+    message: AiMessage,
+    rating: Rating,
+    details?: RatingDetails,
+  ): Promise<void> {
+    if (!message.turnId) return;
+    const mark = (value?: Rating) =>
+      this.updateMessage(message.id, (m) => (m.kind === 'ai' ? { ...m, rating: value } : m));
+    mark(rating);
+    try {
+      await this.api.rate(message.turnId, rating, details);
+    } catch {
+      if (this.destroyed) return;
+      // The thumb goes back to what it showed; a reason that failed leaves the thumb, which was sent.
+      mark(details ? rating : message.rating);
+      showToast(this.snackBar, this.t('chat.rate.failed'), 2600);
+      return;
+    }
+    if (details && !this.destroyed) showToast(this.snackBar, this.t('chat.rate.thanks'));
   }
 
   /** Rotates the working line while any answer is being prepared. */
@@ -893,6 +940,10 @@ export class Assistant implements OnDestroy {
    * means leaving the assistant. While a message is being sent, back waits (returns true).
    */
   stepBack(): boolean {
+    if (this.ratingSheet) {
+      this.ratingSheet.dismiss();
+      return true;
+    }
     if (this.viewing()) {
       this.viewing.set(null);
       return true;
@@ -920,6 +971,7 @@ export class Assistant implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.ratingSheet?.dismiss();
     this.clearTimers();
     this.stopPlayback();
     this.audio?.removeAttribute('src');

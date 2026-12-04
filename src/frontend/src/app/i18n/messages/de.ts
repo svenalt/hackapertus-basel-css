@@ -45,6 +45,22 @@ export const de = {
   'chat.hideText': 'Text ausblenden',
   'chat.sources': 'Quellen',
   'chat.error': 'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
+  'chat.rate.label': 'Antwort bewerten',
+  'chat.rate.up': 'Hilfreich',
+  'chat.rate.down': 'Nicht hilfreich',
+  'chat.rate.title': 'Was war nicht hilfreich?',
+  'chat.rate.reason.wrong': 'Die Antwort ist falsch',
+  'chat.rate.reason.not_understood': 'Meine Frage wurde nicht verstanden',
+  'chat.rate.reason.unclear': 'Die Antwort ist unklar',
+  'chat.rate.reason.no_answer': 'Ich habe keine Antwort erhalten',
+  'chat.rate.reason.other': 'Etwas anderes',
+  'chat.rate.comment': 'Möchten Sie etwas ergänzen? (freiwillig)',
+  'chat.rate.hint':
+    'Bitte keine persönlichen Angaben wie Name, Versichertennummer oder Gesundheitsdaten.',
+  'chat.rate.send': 'Senden',
+  'chat.rate.close': 'Schliessen',
+  'chat.rate.thanks': 'Danke für Ihre Rückmeldung',
+  'chat.rate.failed': 'Die Bewertung konnte nicht gesendet werden',
 
   // Assistant: microphone status (title, text)
   'status.idle.title': 'Wie kann ich helfen?',

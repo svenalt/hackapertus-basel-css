@@ -108,11 +108,41 @@ class Answer(BaseModel):
         default_factory=list,
         description="Checks in code that changed the model's answer, in the order they stepped in; empty if none",
     )
+    topic: str | None = Field(
+        None,
+        description="What the scope step took the question to be about (prompts.SCOPE_TOPICS); "
+        "None when the step did not run (a document was sent, a fixed reply came first, the demo) or failed",
+    )
 
 
 class AskResponse(BaseModel):
+    turn_id: str = Field(description="Random id of this answer; POST /feedback names it to rate the answer")
     input_type: Literal["text", "audio"]
     transcript: Transcript | None = Field(None, description="Only set for audio input")
     document: DocumentText | None = Field(None, description="Only set when a document was sent: the text read from it")
     answer: Answer
     timings: dict[str, float] = Field(description="Seconds per processing step")
+
+
+# Why an answer was not helpful, picked from this list in the chat.
+#   wrong           the answer states something that is not right
+#   not_understood  the answer is about something else than the question
+#   unclear         the answer is hard to follow
+#   no_answer       the voicebot handed over or asked back instead of answering
+#   other           none of these
+RatingReason = Literal["wrong", "not_understood", "unclear", "no_answer", "other"]
+
+MAX_COMMENT_CHARS = 500
+
+
+class Feedback(BaseModel):
+    """A person's rating of one answer, sent by the frontend with POST /feedback."""
+
+    turn_id: str = Field(min_length=1, max_length=100, description="turn_id of the POST /ask response")
+    rating: Literal["up", "down"]
+    reason: RatingReason | None = None
+    comment: str | None = Field(
+        None,
+        max_length=MAX_COMMENT_CHARS,
+        description="The person's own words; numbers and addresses that identify a person are taken out before it is kept",
+    )

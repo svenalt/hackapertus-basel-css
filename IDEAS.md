@@ -9,6 +9,19 @@ Not developed yet.
   GitLab mirror) that builds the `api`, `stt` and `frontend` images from their folders on
   every push and publishes them to a container registry (ghcr.io or the GitLab registry),
   tagged with the commit SHA and `latest` on main.
+- **Improve the voicebot from its use.** The data is collected (answer records and
+  ratings, `src/backend/README.md`, "Interaction records and ratings";
+  `docs/improvement_loop.svg`). Still open, in this order:
+  1. Decide with CSS what may be kept: level 3 (question and answer of a conversation the
+     person agrees to share, personal data taken out) is what new test cases and knowledge
+     base entries would be written from.
+  2. More signals than the thumbs: a question asked again, a conversation broken off, a
+     tap on the hotline link after an answer.
+  3. Review of the answers rated down by CSS specialists; their verdicts become test
+     cases in `src/eval/`.
+  4. A judge that needs no person, checked against those verdicts, and a set of test
+     cases that is held back. Only then: a model proposes a knowledge base entry or a
+     prompt change for a failed case, the evaluation runs, and a person approves it.
 - Enhance the examples with generation?
 - **Several documents per question.** Today `/ask` reads one `document` and the frontend
   sends only the first attachment. Decided so far:

@@ -32,9 +32,15 @@ Once the server is running, open your browser and navigate to `http://localhost:
 
 The KI-Assistent page sends questions to the voicebot API (`src/backend`, see its
 README), in the interface language, with the first attached file as the document. The
-development server forwards `/ask` to `http://localhost:8000` (`proxy.conf.json`), so
-start the API there first. Its `CSS_APP_BACKEND` variable decides what answers: the demo
-script (default), Apertus or Claude.
+development server forwards `/ask` and `/feedback` to `http://localhost:8000`
+(`proxy.conf.json`), so start the API there first. Its `CSS_APP_BACKEND` variable decides
+what answers: the demo script (default), Apertus or Claude.
+
+Below each answer from the API are two thumbs. A thumb is sent at once (`POST /feedback`
+with the answer's `turn_id`). A thumb down also opens a sheet
+(`pages/assistant/rating-sheet/`) with a list of reasons and an optional comment; closing
+it without sending keeps the thumb. The API only keeps ratings when its
+`INTERACTION_LOG_DIR` is set (see "Interaction records and ratings" in its README).
 
 Below an answer, the chat links the pages the answer rests on (`answer.sources` of the
 API): one link per page, opened in a new tab, with who publishes the page as its text.
@@ -42,7 +48,7 @@ The demo script has no sources, so it shows no links.
 
 To run the frontend together with the API and speech-to-text in containers, run this
 from the repo root and open http://localhost:8080. In the container, nginx serves the
-built app and forwards `/ask` to the API (`nginx.conf`):
+built app and forwards `/ask` and `/feedback` to the API (`nginx.conf`):
 
 ```bash
 docker compose up --build

@@ -44,6 +44,22 @@ export const en: Messages = {
   'chat.hideText': 'Hide text',
   'chat.sources': 'Sources',
   'chat.error': 'Sorry, that did not work. Please try again.',
+  'chat.rate.label': 'Rate this answer',
+  'chat.rate.up': 'Helpful',
+  'chat.rate.down': 'Not helpful',
+  'chat.rate.title': 'What was not helpful?',
+  'chat.rate.reason.wrong': 'The answer is wrong',
+  'chat.rate.reason.not_understood': 'My question was not understood',
+  'chat.rate.reason.unclear': 'The answer is unclear',
+  'chat.rate.reason.no_answer': 'I did not get an answer',
+  'chat.rate.reason.other': 'Something else',
+  'chat.rate.comment': 'Anything you would like to add? (optional)',
+  'chat.rate.hint':
+    'Please leave out personal details such as your name, insurance number or health data.',
+  'chat.rate.send': 'Send',
+  'chat.rate.close': 'Close',
+  'chat.rate.thanks': 'Thank you for your feedback',
+  'chat.rate.failed': 'The rating could not be sent',
 
   // Assistant: microphone status (title, text)
   'status.idle.title': 'How can I help?',

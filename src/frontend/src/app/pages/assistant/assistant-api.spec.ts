@@ -20,6 +20,7 @@ function fakeBackend(
     const next = answers[sent.length - 1];
     return new Response(
       JSON.stringify({
+        turn_id: `turn-${sent.length}`,
         input_type: next.transcript ? 'audio' : 'text',
         transcript: next.transcript ? { text: next.transcript, language: 'de' } : null,
         answer: {
@@ -56,6 +57,7 @@ describe('AssistantApi', () => {
       answer: 'Die Franchise ist ...',
       sources: [],
       offerHotline: false,
+      turnId: 'turn-1',
     });
     expect(sent[0]['text']).toBe('Was ist eine Franchise?');
     expect(sent[0]['language']).toBe('de');
@@ -182,5 +184,42 @@ describe('AssistantApi', () => {
       vi.fn(async () => new Response('{"detail":"language model failed"}', { status: 502 })),
     );
     await expect(api.ask({ text: 'Frage' })).rejects.toThrow('502');
+  });
+
+  /** Answers POST /feedback with status and records the JSON bodies sent. */
+  function fakeFeedback(status = 204) {
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        expect(url).toBe('/feedback');
+        expect(init.method).toBe('POST');
+        expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+        sent.push(JSON.parse(init.body as string));
+        return new Response(null, { status });
+      }),
+    );
+    return sent;
+  }
+
+  it('sends a rating of an answer by its turn id', async () => {
+    const sent = fakeFeedback();
+    await api.rate('turn-1', 'up');
+    expect(sent).toEqual([{ turn_id: 'turn-1', rating: 'up', reason: null, comment: null }]);
+  });
+
+  it('sends the reason and the comment with a rating down', async () => {
+    const sent = fakeFeedback();
+    await api.rate('turn-1', 'down', { reason: 'wrong', comment: '  Der Betrag stimmt nicht. ' });
+    await api.rate('turn-1', 'down', { comment: '   ' });
+    expect(sent).toEqual([
+      { turn_id: 'turn-1', rating: 'down', reason: 'wrong', comment: 'Der Betrag stimmt nicht.' },
+      { turn_id: 'turn-1', rating: 'down', reason: null, comment: null },
+    ]);
+  });
+
+  it('fails when the backend does not take the rating', async () => {
+    fakeFeedback(422);
+    await expect(api.rate('turn-1', 'up')).rejects.toThrow('422');
   });
 });

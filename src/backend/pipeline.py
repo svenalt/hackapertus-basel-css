@@ -558,20 +558,23 @@ async def _topic(question: str, history: Sequence[Turn], model: str) -> dict | N
 
 async def _out_of_scope(
     question: str, history: Sequence[Turn], language: str | None, model: str, session_id: str | None
-) -> Answer | None:
-    """The fixed handover if no knowledge base entry covers the question, else None.
+) -> tuple[Answer | None, str | None]:
+    """The fixed handover if no knowledge base entry covers the question, else None; and the topic.
 
-    If the call fails, the question counts as covered and is answered as before.
+    If the call fails, the question counts as covered and is answered as before. The topic
+    goes into the answer for the interaction records (interactions.py): which topics
+    people ask about that the knowledge base does not cover.
     """
     scope = await _topic(question, history, model)
-    if not scope or scope.get("thema") not in prompts.OUT_OF_SCOPE_TOPICS:
-        return None
+    topic = scope.get("thema") if scope else None
+    if topic not in prompts.OUT_OF_SCOPE_TOPICS:
+        return None, topic
     lang = _language_of(question) or scope.get("sprache") or language or "de"
     wants_advice = scope.get("empfehlung") is True
     log.info("session %s: no knowledge base entry covers the question, handing over", session_id or "-")
     fixed = prompts.OUT_OF_SCOPE_NO_RECOMMENDATION if wants_advice else prompts.OUT_OF_SCOPE
     step = prompts.NO_RECOMMENDATION_STEP if wants_advice else prompts.OUT_OF_SCOPE_STEP
-    return Answer(
+    handover = Answer(
         text=fixed.get(lang, fixed["de"]),
         type="refuse" if wants_advice else "refer",
         language=lang,
@@ -579,7 +582,9 @@ async def _out_of_scope(
         uncertainty=prompts.OUT_OF_SCOPE_UNCERTAINTY.get(lang, prompts.OUT_OF_SCOPE_UNCERTAINTY["de"]),
         next_step=step.get(lang, step["de"]),
         guardrails=["out_of_scope"],
+        topic=topic,
     )
+    return handover, topic
 
 
 async def answer(
@@ -702,8 +707,11 @@ async def answer(
                 "the calculator gives its amounts" if share else "the calculator does not give them, no calculation",
             )
 
-    if scope and (handover := await scope):
-        return handover
+    topic = None
+    if scope:
+        handover, topic = await scope
+        if handover:
+            return handover
     sources = knowledge.entries()  # by id, which is what the model cites
 
     def enough(so_far: str) -> dict | None:
@@ -756,6 +764,7 @@ async def answer(
             uncertainty=prompts.MEDICAL_REFERRAL_UNCERTAINTY.get(lang, prompts.MEDICAL_REFERRAL_UNCERTAINTY["de"]),
             next_step=prompts.MEDICAL_REFERRAL_STEP.get(lang, prompts.MEDICAL_REFERRAL_STEP["de"]),
             guardrails=["medical_referral"],
+            topic=topic,
         )
 
     def with_steps(reply: dict) -> tuple[dict, str | None]:
@@ -899,4 +908,5 @@ async def answer(
         next_step=next_step,
         calculation=calculation,
         guardrails=guardrails,
+        topic=topic,
     )
