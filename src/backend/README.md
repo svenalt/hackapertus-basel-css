@@ -47,7 +47,7 @@ the host, set `STT_URL=http://host.docker.internal:8001`.
 | --- | --- | --- |
 | `dummy` (default) | The scripted demo conversation in [demo.py](demo.py): a script question gets its answer, any other question a fallback text. Audio is not transcribed: the n-th spoken question counts as the n-th script question. A document is not read: the answer says it arrived | Nothing |
 | `apertus` | Apertus through the gateway, as described below | `LLM_BASE_URL`, `LLM_API_KEY`; `STT_URL` for audio |
-| `claude` | Claude through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), with the same prompts, knowledge base and calculator. For development and comparison only: the submission answers with Apertus, and questions are sent to Anthropic | The `claude` extra and `ANTHROPIC_API_KEY`; `CLAUDE_MODEL` (default `claude-opus-5-5`); `STT_URL` for audio |
+| `claude` | Claude through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), with the same prompts, knowledge base and calculator. For development and comparison only: the submission answers with Apertus, and questions are sent to Anthropic | The `claude` extra; `ANTHROPIC_API_KEY`, or outside Docker a Claude Code login; `CLAUDE_MODEL` (default `claude-opus-5-5`); `STT_URL` for audio |
 
 An unknown value stops the API at startup. With `claude`, start the API with the extra:
 

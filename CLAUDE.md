@@ -20,5 +20,15 @@ Where the information is:
 | Apertus harness (local MLX / remote gateway backends, agent loop) | `src/apertus/`, see its `README.md` |
 | Evaluation against the CSS criteria: metrics, test cases, how to run, progress curve | `docs/evaluation_metrics.md`; code `src/eval/`, entry `run_eval.py`, test cases `test_cases*.json` |
 | Screenshots of the myCSS app login screen | `screenshots/` |
+| Whole app in containers (frontend, API, speech-to-text): `docker compose up --build` | `docker-compose.yml`; explained in `src/backend/README.md` (Run) |
+| Settings and keys: copy `.env.example` to the git-ignored `.env` at the repo root | `.env.example`; backend variables in `src/backend/README.md` |
+| Ideas not developed yet | `IDEAS.md` |
 
 Update this map when you add, move or remove a folder or an entry-point file.
+
+Checks to run after changing code:
+
+| Part | Tests | Type check / build | Lint |
+| --- | --- | --- | --- |
+| Backend (`src/backend`) | `uv run pytest` | none configured | none configured |
+| Frontend (`src/frontend`) | `npx ng test --watch=false` | `npm run build` | none configured |
