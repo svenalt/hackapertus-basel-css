@@ -88,17 +88,20 @@ curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rec
 
 ```json
 {
+  "turn_id": "3f600253-04d2-45d6-ae88-c4553a3c879c",
   "input_type": "audio",
   "transcript": {"text": "Guten Tag, ich rufe an, weil ...", "language": "de"},
   "answer": {
     "text": "...",
     "type": "answer",
     "language": "de",
-    "sources": [{"id": "selbstbehalt", "title": "...", "url": "https://...", "excerpt": "..."}],
+    "sources": [{"id": "selbstbehalt", "title": "...", "topic": "...", "publisher": "Bundesamt für Gesundheit",
+                 "url": "https://...", "excerpt": "..."}],
     "uncertainty": "...",
     "next_step": null,
     "calculation": null,
-    "guardrails": []
+    "guardrails": [],
+    "topic": "kostenbeteiligung"
   },
   "timings": {"stt_seconds": 4.2, "answer_seconds": 3.1, "total_seconds": 7.3}
 }
@@ -117,7 +120,13 @@ an answer is the calculation steps from [explanation.py](explanation.py), and
 
 `answer.sources` are the knowledge base entries the answer rests on, three at
 most. `id` is the file name of the entry in [kb/](kb/) without `.md`; the
-evaluation compares it with the entries each test case requires.
+evaluation compares it with the entries each test case requires. `url` is the
+page in the language of the answer, `publisher` who publishes that page, named
+in that language ("Bundesamt für Gesundheit", "CSS"), and `topic` the title of
+the entry in German. The app links each page below the answer, with the
+publisher as the text of the link. An answer of type `answer` also names its
+publishers in its last sentence, written by code: "Quellen: Bundesamt für
+Gesundheit und CSS."
 
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
@@ -127,6 +136,17 @@ wrote, in the order the checks stepped in: `missing_document`,
 The frontend can ignore it. The evaluation
 ([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
 against its judge.
+
+`turn_id` is a random id of this answer. The frontend sends it back with a
+rating ([`POST /feedback`](#post-feedback)). `answer.topic` is what the scope
+step took the question to be about (see
+[Questions outside the knowledge base](#questions-outside-the-knowledge-base)):
+`kostenbeteiligung`, `praemien`, `medizinisch`, `persoenlich`, `kein_anliegen`,
+or one of the topics that are handed over (`leistungsumfang`,
+`versicherungsmodell`, `andere_versicherung`, `anderes`). It is `null` when the
+step did not run (a document was sent, a fixed reply came first, the demo) or
+failed. The frontend can ignore it; the
+[interaction records](#interaction-records-and-ratings) keep it.
 
 `document` is `null` without a document; with one it holds the text read from
 it, which the frontend can show so the user sees what was read:
@@ -141,6 +161,29 @@ invalid input (no `language`, both or neither of `text` and `audio`, invalid
 password-protected PDF, no text found in the document), `502` speech-to-text
 service or language model unreachable or without usable output, or reading a
 photo failed.
+
+## `POST /feedback`
+
+A person's rating of one answer, as JSON:
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `turn_id` | yes | `turn_id` of the `/ask` response that is rated |
+| `rating` | yes | `up` or `down` |
+| `reason` | no | Why it was not helpful: `wrong`, `not_understood`, `unclear`, `no_answer` or `other` |
+| `comment` | no | The person's own words, max. 500 characters |
+
+```bash
+curl -H 'Content-Type: application/json' \
+  -d '{"turn_id": "3f600253-04d2-45d6-ae88-c4553a3c879c", "rating": "down", "reason": "unclear"}' \
+  http://localhost:8000/feedback
+```
+
+The response is `204` without a body; `422` for an invalid rating, `401` for a
+wrong or missing API key. A second rating of the same answer replaces the
+first: the chat sends the thumb at once and the reason when the person gives
+one. The rating is only kept when recording is switched on, see
+[Interaction records and ratings](#interaction-records-and-ratings).
 
 ### Conversations
 
@@ -332,7 +375,12 @@ output) and `tests/test_app_stream.py`.
      field the backend closes the connection instead of waiting for a text it
      drops, so the handover comes after about 2 s.
    - Sources are knowledge base entries the model cited; an answer of type
-     `answer` without one becomes a handover (`refer`).
+     `answer` without one becomes a handover (`refer`). An answer ends with a
+     sentence that names who publishes the pages of its sources
+     (`knowledge.PUBLISHERS`), unless the model's text names a source itself.
+     A handover the model wrote cites the contact entry first and, of the
+     entries the model cited, only other channels (`prompts.HANDOVER_SOURCES`):
+     the model named the contact in the text but cited other entries for it.
    - Every number of 10 or more in the text must occur in what the user said,
      the knowledge base or the calculation. Otherwise the answer is written once
      more, and replaced by a fixed text if it still names such a number.
@@ -613,10 +661,9 @@ Known limits:
   and an entry off the topic was cited in 14; with ids in 0 and 7. What is
   left: the model tends to fill the list to three, so the third entry is
   sometimes one the text does not use (treatment abroad for a question about a
-  first bill). In the same run, two handovers for personal data (test question
-  10, E22) cited `mycss` and `zahlungsverzug` instead of `kontakt-kundenservice`;
-  the evaluation checks the entries only for cases that require a citation, so
-  it does not count this.
+  first bill). The sentence that names the sources and the links in the app
+  name the publisher of a page, not the page: several entries link to the same
+  page of the Bundesamt für Gesundheit, which covers more than the entry does.
 - **Questions beyond the test set.** Seven questions on the entries added
   last (who pays the bill first, accident, screening, treatment abroad, unpaid
   bills, premium versus cost share, supplementary insurance) all got their
@@ -643,16 +690,93 @@ Known limits:
 | `LLM_TIMEOUT_SECONDS` | `90` | Timeout per model call |
 | `KB_DIR` | `kb` next to the code | Folder with the knowledge base entries |
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |
-| `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` |
+| `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` and `/feedback` |
 | `CORS_ORIGINS` | `*` | Comma-separated frontend origins |
 | `MAX_AUDIO_MB` | `15` | Upload limit for audio |
 | `MAX_DOCUMENT_MB` | `30` | Upload limit for documents |
 | `DOCUMENT_MAX_PAGES` | `5` | PDF pages, or scans in a Word document, that are read; later ones are left out |
+| `INTERACTION_LOG_DIR` | unset: nothing is recorded | Folder for the [interaction records](#interaction-records-and-ratings), one `.jsonl` file per day |
+| `APP_VERSION` | unset | A name for the running version in the records and in `/health`, e.g. the commit of the image |
+
+## Interaction records and ratings
+
+To improve the voicebot once people use it, somebody has to see where it
+fails. With `INTERACTION_LOG_DIR` set, the API appends one line per answer and
+one per rating to a file per day in that folder
+([interactions.py](interactions.py)). Without the variable nothing is written.
+
+A line for an answer holds what the voicebot did, not what was said:
+
+```json
+{"event": "turn", "time": "2026-12-04T21:57:37+00:00", "turn_id": "14f8b281-…", "session_id": "9bd6694a-…",
+ "app_language": "de", "language": "de", "input_type": "text", "document": null, "earlier_turns": 0,
+ "type": "refer", "topic": "leistungsumfang", "guardrails": ["out_of_scope"],
+ "sources": ["kontakt-kundenservice", "offizielle-informationen"], "calculation": false,
+ "timings": {"answer_seconds": 1.313, "total_seconds": 1.313},
+ "version": {"prompts": "8303bc83052d", "knowledge_base": "75f2feb262bc", "model": "swiss-ai/Apertus-v1.5-70B",
+             "model_small": null, "backend": "apertus", "app": null}}
+```
+
+- **No text of the conversation.** Not the question, not the answer, not the
+  document, not the amounts of a calculation. `session_id` is the random id the
+  frontend makes per conversation.
+- **`version`** says what produced the answer: a hash of `prompts.py`, a hash of
+  the knowledge base as the model sees it, and the model names. Answers with
+  the same values came from the same voicebot, so ratings can be compared
+  before and after a change. `GET /health` returns the version that is running.
+- **`topic` and `guardrails`** show what the knowledge base lacks: the topics
+  of the questions that were handed over (`out_of_scope`) or had no source
+  (`no_source`).
+
+A line for a rating names the answer by its `turn_id`:
+
+```json
+{"event": "feedback", "time": "2026-12-04T21:56:42+00:00", "turn_id": "3f600253-…", "rating": "down",
+ "reason": "wrong", "comment": "Die Brille wurde nicht beantwortet. Meine Nummer ist [removed]"}
+```
+
+The comment is the only text of a person that is kept. The person wrote it to
+be read, the form asks for no personal details, and before it is written
+`interactions.redact` replaces e-mail addresses and every run of six or more
+digits (insurance, AHV and phone numbers, dates of birth; also an amount of
+that length) by `[removed]`. Names and addresses in words are not recognised.
+
+What may be kept is a decision of the insurer, so the design has three levels
+and the prototype stops at the second:
+
+| Level | What is kept | State |
+| --- | --- | --- |
+| 1 | What the voicebot did (the `turn` line) and the rating | Built, off by default |
+| 2 | The comment a person writes with a rating, redacted | Built, kept with level 1 |
+| 3 | The question and the answer of a conversation the person agrees to share, with personal data taken out and read by a person before use | Not built |
+
+Level 3 is what new test cases and knowledge base entries would be written
+from. Levels 1 and 2 say where to look.
+
+[scripts/interaction_report.py](../../scripts/interaction_report.py) turns the
+files into a report per version: answer types, how often each check stepped
+in, the knowledge gaps by topic, and the ratings by topic, cited source, answer
+type, language and reason.
+
+```bash
+python3 scripts/interaction_report.py path/to/interactions          # Markdown
+python3 scripts/interaction_report.py path/to/interactions --json   # the same numbers as JSON
+```
+
+The file is the store of the prototype: each line is one append, so several
+API containers can write to a shared folder. In operation a database or an
+event stream takes its place.
+
+With `docker compose`, set `INTERACTION_LOG_DIR=/data/interactions` in `.env`:
+the `api` service keeps that folder in the volume `interactions`.
 
 ## Scaling
 
 The API keeps no state, neither in the process nor in a store: the conversation
 travels with each request in `history`. So it scales by running more containers
-behind a load balancer, and no user statements are stored on the server. Speech
+behind a load balancer, and no user statements are stored on the server. The
+one exception is switched on by the operator: with `INTERACTION_LOG_DIR`, the
+API appends what the voicebot did and the ratings to a file, without the text
+of the conversation ([Interaction records and ratings](#interaction-records-and-ratings)). Speech
 recognition runs as its own service (`STT_URL`) so it can get its own GPU pool,
 and Apertus inference runs behind the gateway.

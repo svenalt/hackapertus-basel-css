@@ -29,8 +29,61 @@ import os
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
+from urllib.parse import urlparse
 
 REQUIRED = ("id", "title", "source", "url", "stand")
+
+
+# Who publishes the page an entry links to, in the languages of the answers: the name an
+# answer gives as its source and the label of the link in the app. By host; for the
+# federal law collection (fedlex) by the number of the law in the path.
+PUBLISHERS = {
+    "bag.admin.ch": {
+        "de": "Bundesamt für Gesundheit",
+        "fr": "Office fédéral de la santé publique",
+        "it": "Ufficio federale della sanità pubblica",
+        "en": "Federal Office of Public Health",
+    },
+    "priminfo.admin.ch": {
+        "de": "Priminfo (Prämienrechner des Bundes)",
+        "fr": "Priminfo (calculateur de primes de la Confédération)",
+        "it": "Priminfo (calcolatore dei premi della Confederazione)",
+        "en": "Priminfo (federal premium calculator)",
+    },
+    "ch.ch": {
+        "de": "ch.ch (Portal der Schweizer Behörden)",
+        "fr": "ch.ch (portail des autorités suisses)",
+        "it": "ch.ch (portale delle autorità svizzere)",
+        "en": "ch.ch (portal of the Swiss authorities)",
+    },
+    "css.ch": {"de": "CSS", "fr": "CSS", "it": "CSS", "en": "CSS"},
+    "fedlex.admin.ch/eli/cc/1995/1328_1328_1328": {
+        "de": "Krankenversicherungsgesetz (KVG)",
+        "fr": "Loi sur l'assurance-maladie (LAMal)",
+        "it": "Legge sull'assicurazione malattie (LAMal)",
+        "en": "Health Insurance Act (KVG)",
+    },
+    "fedlex.admin.ch/eli/cc/1995/3867_3867_3867": {
+        "de": "Verordnung über die Krankenversicherung (KVV)",
+        "fr": "Ordonnance sur l'assurance-maladie (OAMal)",
+        "it": "Ordinanza sull'assicurazione malattie (OAMal)",
+        "en": "Health Insurance Ordinance (KVV)",
+    },
+    "fedlex.admin.ch/eli/cc/1995/4964_4964_4964": {
+        "de": "Krankenpflege-Leistungsverordnung (KLV)",
+        "fr": "Ordonnance sur les prestations de l'assurance des soins (OPAS)",
+        "it": "Ordinanza sulle prestazioni (OPre)",
+        "en": "Healthcare Benefits Ordinance (KLV)",
+    },
+}
+
+
+def publisher(url: str, language: str | None) -> str:
+    """Who publishes the page, in the language of the answer; the host for a page of nobody listed."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or url).removeprefix("www.")
+    names = next((names for prefix, names in PUBLISHERS.items() if f"{host}{parsed.path}".startswith(prefix)), None)
+    return names.get(language or "de", names["de"]) if names else host
 
 
 @dataclass(frozen=True)
@@ -46,6 +99,10 @@ class Entry:
     def url_for(self, language: str | None) -> str:
         """The page in the language of the question, if the entry has one."""
         return self.urls.get(language or "", self.url)
+
+    def publisher(self, language: str | None) -> str:
+        """Who publishes the page url_for links to, named in that language."""
+        return publisher(self.url_for(language), language)
 
     def excerpt(self, limit: int = 300) -> str:
         if len(self.text) <= limit:

@@ -39,7 +39,9 @@ describe('Assistant in a call', () => {
         return {
           transcript: 'Was kostet die Franchise?',
           answer: 'Zwischen 300 und 2500 Franken.',
+          sources: [{ url: 'https://www.bag.admin.ch/franchise', publisher: 'BAG', topic: null }],
           offerHotline: false,
+          turnId: 'turn-1',
         };
       },
     );
@@ -100,8 +102,13 @@ describe('Assistant in a call', () => {
     expect(signal).toBeInstanceOf(AbortSignal);
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(el.querySelector<HTMLButtonElement>('.read-aloud')?.disabled).toBe(true);
+      expect(el.querySelector<HTMLButtonElement>('.ka-read-aloud')?.disabled).toBe(true);
     });
+    // Like a typed answer: its sources below it, and thumbs to rate it.
+    expect(el.querySelector('.ai .source')?.getAttribute('href')).toBe(
+      'https://www.bag.admin.ch/franchise',
+    );
+    expect(el.querySelector('.ai .ka-rating')).not.toBeNull();
   });
 
   it('takes a turn back out of the chat when the caller keeps speaking', async () => {

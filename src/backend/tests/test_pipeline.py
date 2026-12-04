@@ -134,6 +134,9 @@ def test_question_2_uses_the_calculator_not_the_model(kb, monkeypatch):
     assert result.guardrails == []
 
 
+# The sentence code adds to an answer to name its sources: the test entries link to example.org.
+SOURCE = " Quelle: example.org."
+
 STEPS_QUESTION_2 = (
     "Zuerst zahlen Sie Ihre Franchise von 300 Franken selbst. Auf die restlichen 700 Franken zahlen Sie 10 Prozent "
     "Selbstbehalt, das sind 70 Franken. Zusammen zahlen Sie 370 Franken: 300 Franken Franchise und 70 Franken "
@@ -146,7 +149,7 @@ STEPS_QUESTION_2 = (
 def test_code_writes_the_calculation_steps_when_the_model_asks_for_them(kb, monkeypatch):
     fake_llm(monkeypatch, reply("RECHENWEG", ["franchise"]), numbers(1000, 300))
     result = ask(QUESTION_2)
-    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2)
+    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2 + SOURCE)
     assert result.calculation.insured_pays_chf == 370
     # The sources are the entries the sentences rest on, and the assumptions are those of the calculation.
     assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)", "Selbstbehalt (KVV Art. 103)"]
@@ -171,7 +174,7 @@ def test_code_writes_the_calculation_steps_when_the_model_asks_for_them(kb, monk
 def test_the_models_own_explanation_of_a_calculation_is_dropped(kb, monkeypatch, own_explanation):
     calls = fake_llm(monkeypatch, reply(own_explanation), numbers(1000, 300))
     result = ask(QUESTION_2)
-    assert result.text == STEPS_QUESTION_2
+    assert result.text == STEPS_QUESTION_2 + SOURCE
     assert [call["name"] for call in calls] == ["zahlen", "antwort"]  # no second draft for the 200 from nowhere
     assert result.guardrails == []
 
@@ -181,7 +184,7 @@ def test_steps_are_not_read_out_again_for_a_follow_up_about_something_else(kb, m
     text = "Die Franchise ist der feste Jahresbetrag, den Versicherte selbst zahlen."
     fake_llm(monkeypatch, reply(text), numbers(1000, 300))
     result = ask("Und was ist eigentlich die Franchise?", history)
-    assert (result.type, result.text, result.calculation) == ("answer", text, None)
+    assert (result.type, result.text, result.calculation) == ("answer", text + SOURCE, None)
 
 
 def test_steps_read_out_before_are_not_shown_to_the_number_extraction(kb, monkeypatch):
@@ -196,7 +199,7 @@ def test_steps_replace_a_follow_up_text_that_explains_the_bill_again(kb, monkeyp
     history = [("user", QUESTION_2), ("assistant", STEPS_QUESTION_2)]
     fake_llm(monkeypatch, reply("Weil die Franchise schon erreicht war, zahlen Sie nur 370 Franken."), numbers(1000, 300))
     result = ask("Warum so viel?", history)
-    assert result.text == STEPS_QUESTION_2
+    assert result.text == STEPS_QUESTION_2 + SOURCE
     assert result.calculation.insured_pays_chf == 370
 
 
@@ -204,7 +207,7 @@ def test_steps_are_read_out_again_when_the_model_asks_for_them(kb, monkeypatch):
     history = [("user", QUESTION_2), ("assistant", STEPS_QUESTION_2)]
     fake_llm(monkeypatch, reply("RECHENWEG"), numbers(1000, 300))
     result = ask("Wie kommen Sie auf die 370 Franken?", history)
-    assert result.text == STEPS_QUESTION_2
+    assert result.text == STEPS_QUESTION_2 + SOURCE
     assert result.calculation.insured_pays_chf == 370
 
 
@@ -220,7 +223,7 @@ def test_steps_in_the_language_of_the_question(kb, monkeypatch):
 def test_the_word_rechenweg_in_an_answer_is_not_the_marker(kb, monkeypatch):
     text = "Der Rechenweg ist immer gleich: zuerst die Franchise, dann der Selbstbehalt."
     fake_llm(monkeypatch, reply(text))
-    assert (ask("Wie ist der Rechenweg?").type, ask("Wie ist der Rechenweg?").text) == ("answer", text)
+    assert (ask("Wie ist der Rechenweg?").type, ask("Wie ist der Rechenweg?").text) == ("answer", text + SOURCE)
 
 
 def test_second_draft_after_an_invented_number_gets_the_steps_too(kb, monkeypatch):
@@ -236,7 +239,7 @@ def test_second_draft_after_an_invented_number_gets_the_steps_too(kb, monkeypatc
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     result = ask(QUESTION_2)
-    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2)
+    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2 + SOURCE)
     assert result.guardrails == ["invented_numbers_rewritten"]
 
 
@@ -382,6 +385,65 @@ def test_answer_without_a_source_is_named_as_such(kb, monkeypatch):
     assert ask().guardrails == ["no_source"]
 
 
+def test_answer_names_its_sources_and_each_source_its_publisher(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("La franchise est un montant annuel fixe.", ["franchise", "selbstbehalt"], sprache="fr"))
+    result = ask()
+    # Both test entries link to example.org, which is named once; a host nobody is listed for names itself.
+    assert result.text == "La franchise est un montant annuel fixe. Source : example.org."
+    assert [source.publisher for source in result.sources] == ["example.org", "example.org"]
+    assert [source.topic for source in result.sources] == ["Franchise", "Selbstbehalt"]
+
+
+def test_source_sentence_names_who_publishes_the_linked_pages():
+    def entry(url):
+        return knowledge.Entry("id", "Titel", "Quelle", url, "2026", "Text")
+
+    bag = entry("https://www.bag.admin.ch/de/krankenversicherung-wahlfranchisen")
+    css = entry("https://www.css.ch/de/privatkunden/schnell-erledigt/mycss-kundenportal.html")
+    law = entry("https://www.fedlex.admin.ch/eli/cc/1995/3867_3867_3867/de#art_93")
+    assert pipeline._source_sentence([bag], "de") == "Quelle: Bundesamt für Gesundheit."
+    assert pipeline._source_sentence([bag, css, bag], "de") == "Quellen: Bundesamt für Gesundheit und CSS."
+    assert pipeline._source_sentence([bag, css, law], "fr") == (
+        "Sources : Office fédéral de la santé publique, CSS et Ordonnance sur l'assurance-maladie (OAMal)."
+    )
+    assert pipeline._source_sentence([law], "it") == "Fonte: Ordinanza sull'assicurazione malattie (OAMal)."
+    assert pipeline._source_sentence([css, law], "en") == "Sources: CSS and Health Insurance Ordinance (KVV)."
+
+
+def test_source_sentence_is_not_said_twice_and_only_in_an_answer(kb, monkeypatch):
+    own = "Die Franchise ist ein fester Jahresbetrag. Quelle: KVV Art. 103."
+    fake_llm(monkeypatch, reply(own))
+    assert ask().text == own
+    for kind in ("rueckfrage", "keine_empfehlung", "weiterleiten"):
+        fake_llm(monkeypatch, reply("Wie hoch ist Ihre Franchise?", antwortart=kind))
+        assert "Quelle" not in ask().text
+
+
+def test_every_page_of_the_real_knowledge_base_has_a_named_publisher(monkeypatch):
+    monkeypatch.delenv("KB_DIR", raising=False)
+    knowledge.entries.cache_clear()
+    for entry in knowledge.entries().values():
+        for language in ("de", "fr", "it", "en"):
+            url = entry.url_for(language)
+            host = url.split("/")[2].removeprefix("www.")
+            assert entry.publisher(language) != host, f"{entry.id}: add {host} to knowledge.PUBLISHERS"
+    knowledge.entries.cache_clear()
+
+
+def test_handover_by_the_model_cites_the_contact_and_other_channels_only(kb, tmp_path, monkeypatch):
+    for entry_id in ("kontakt-kundenservice", "mycss", "zahlungsverzug"):
+        (tmp_path / f"{entry_id}.md").write_text(ENTRY.format(id=entry_id, title=entry_id, text="Text."), encoding="utf-8")
+    knowledge.entries.cache_clear()
+    text = "Ich habe keinen Zugriff auf Ihre Abrechnungen. Nutzen Sie myCSS oder rufen Sie uns an."
+    fake_llm(monkeypatch, reply(text, ["mycss", "zahlungsverzug"], antwortart="weiterleiten"))
+    result = ask("Können Sie nachschauen, was meine letzte Behandlung gekostet hat?")
+    assert (result.type, result.text) == ("refer", text)
+    assert [source.id for source in result.sources] == ["kontakt-kundenservice", "mycss"]
+    # An answer keeps the entries the model cited.
+    fake_llm(monkeypatch, reply("Rechnungen reichen Sie in myCSS ein.", ["mycss", "zahlungsverzug"]))
+    assert [source.id for source in ask().sources] == ["mycss", "zahlungsverzug"]
+
+
 def test_handover_keeps_its_text_without_a_source(kb, monkeypatch):
     fake_llm(monkeypatch, reply("Bitte wenden Sie sich an den Kundenservice.", [], antwortart="weiterleiten"))
     result = ask()
@@ -401,7 +463,7 @@ def test_invented_number_is_corrected_in_a_second_draft(kb, monkeypatch):
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     result = ask()
-    assert result.text == "Zuerst zahlen Sie die Franchise."
+    assert result.text == "Zuerst zahlen Sie die Franchise." + SOURCE
     assert "KORREKTUR" not in calls[0]["user"]
     assert "stehen: 150, 250." in calls[1]["user"]
     assert result.guardrails == ["invented_numbers_rewritten"]
@@ -470,7 +532,7 @@ def test_invented_numbers(kb, text, invented):
 def test_year_is_added_when_the_cap_is_named_without_it(kb, monkeypatch):
     fake_llm(monkeypatch, reply("Der Selbstbehalt ist auf 700 Franken begrenzt."))
     monkeypatch.setattr(pipeline, "_invented_numbers", lambda *args: [])
-    assert ask().text == "Der Selbstbehalt ist auf 700 Franken begrenzt. Diese Beträge gelten für das Jahr 2026."
+    assert ask().text == "Der Selbstbehalt ist auf 700 Franken begrenzt. Diese Beträge gelten für das Jahr 2026." + SOURCE
 
 
 def test_fields_as_text_for_both_schemas(kb):
@@ -627,7 +689,7 @@ def test_claude_answers_through_the_same_pipeline(kb, monkeypatch):
     calls = fake_claude_sdk(monkeypatch, ["Hier: " + json.dumps(reply("Die Franchise ist ein fester Jahresbetrag."))])
     result = ask()
     assert result.type == "answer"
-    assert result.text == "Die Franchise ist ein fester Jahresbetrag."
+    assert result.text == "Die Franchise ist ein fester Jahresbetrag." + SOURCE
     assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)"]
     options = calls[0]["options"]
     assert options["tools"] == [] and options["max_turns"] == 1 and options["setting_sources"] == []
@@ -707,6 +769,7 @@ def test_fixed_texts_cite_entries_of_the_real_knowledge_base(monkeypatch):
         *prompts.NO_RECOMMENDATION_GENERAL_SOURCES,
         *prompts.IMPOSSIBLE_DEDUCTIBLE_SOURCES,
         *prompts.MEDICAL_REFERRAL_SOURCES,
+        *prompts.HANDOVER_SOURCES,
         *explanation.SOURCES,
     )
     assert [entry_id for entry_id in cited if entry_id not in entries] == []
@@ -967,7 +1030,7 @@ def test_answer_call_ends_before_the_text_when_code_writes_the_calculation_steps
     pieces = answer_pieces("Da die Franchise bereits erreicht ist, fällt kein Selbstbehalt an.")
     read = numbers_then_stream(monkeypatch, numbers(1000, 300), pieces)
     result = ask(QUESTION_2)
-    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2)
+    assert (result.type, result.text) == ("answer", STEPS_QUESTION_2 + SOURCE)
     assert result.next_step == "Kundenservice anrufen."  # written before the text, so it is kept
     assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)", "Selbstbehalt (KVV Art. 103)"]
     assert read == pieces[:3]  # ended at the "text" key: the model's explanation was not waited for
@@ -985,7 +1048,7 @@ def test_answer_call_is_read_to_the_end_once_the_steps_were_heard(kb, monkeypatc
     text = "Die Franchise ist der feste Jahresbetrag, den Versicherte selbst zahlen."
     read = numbers_then_stream(monkeypatch, numbers(1000, 300), answer_pieces(text))
     result = ask("Und was ist die Franchise?", [("user", QUESTION_2), ("assistant", STEPS_QUESTION_2)])
-    assert (result.text, result.calculation) == (text, None)
+    assert (result.text, result.calculation) == (text + SOURCE, None)
     assert len(read) == 4
 
 
@@ -1016,7 +1079,7 @@ def test_streamed_answer_is_put_together(kb, monkeypatch):
     pieces = [whole[start : start + 25] for start in range(0, len(whole), 25)]
     _, read = streaming_gateway(monkeypatch, pieces)
     result = ask()
-    assert (result.type, result.text, result.guardrails) == ("answer", "Die Franchise ist ein fester Jahresbetrag.", [])
+    assert (result.type, result.text, result.guardrails) == ("answer", "Die Franchise ist ein fester Jahresbetrag." + SOURCE, [])
     assert read == pieces
 
 
@@ -1061,6 +1124,7 @@ def test_question_outside_the_knowledge_base_gets_the_fixed_handover_without_an_
     result = ask("Zahlt die Grundversicherung meine Zahnspange?")
     assert [call["name"] for call in calls] == ["thema"]
     assert (result.type, result.guardrails) == ("refer", ["out_of_scope"])
+    assert result.topic == "leistungsumfang"  # for the interaction records: what the knowledge base lacks
     assert result.text == prompts.OUT_OF_SCOPE["de"]
     assert result.next_step == prompts.OUT_OF_SCOPE_STEP["de"]
     assert result.calculation is None
@@ -1085,7 +1149,7 @@ def test_question_on_a_topic_of_the_answer_step_is_answered(kb, scope_step, monk
     calls = fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag."), scope={**OUTSIDE, "thema": topic})
     result = ask()
     assert [call["name"] for call in calls] == ["thema", "antwort"]
-    assert (result.type, result.guardrails) == ("answer", [])
+    assert (result.type, result.guardrails, result.topic) == ("answer", [], topic)
 
 
 def test_every_topic_of_the_scope_step_is_either_answered_or_handed_over():
@@ -1111,7 +1175,8 @@ def test_failed_scope_step_answers_as_before(kb, scope_step, monkeypatch):
         return reply("Die Franchise ist ein fester Jahresbetrag.")
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
-    assert ask().text == "Die Franchise ist ein fester Jahresbetrag."
+    result = ask()
+    assert (result.text, result.topic) == ("Die Franchise ist ein fester Jahresbetrag." + SOURCE, None)
 
 
 def test_scope_step_sees_the_conversation_and_runs_while_the_numbers_are_copied(kb, scope_step, monkeypatch):
@@ -1136,7 +1201,13 @@ def test_no_scope_step_for_a_question_about_a_document(kb, scope_step, monkeypat
     calls = fake_llm(monkeypatch, reply("Das ist der Selbstbehalt."), scope=OUTSIDE)
     result = asyncio.run(pipeline.answer("Was bedeutet das?", None, None, (), "Leistungsabrechnung Selbstbehalt"))
     assert [call["name"] for call in calls] == ["antwort"]
-    assert result.type == "answer"
+    assert (result.type, result.topic) == ("answer", None)
+
+
+def test_medical_handover_keeps_the_topic_of_the_scope_step(kb, scope_step, monkeypatch):
+    fake_llm(monkeypatch, reply("unused", anliegen="medizinischer_rat"), scope={**OUTSIDE, "thema": "medizinisch"})
+    result = ask("Ich habe seit drei Tagen Fieber, was soll ich tun?")
+    assert (result.guardrails, result.topic) == (["medical_referral"], "medizinisch")
 
 
 def test_fixed_handover_cites_the_contact_entry_of_the_real_knowledge_base(monkeypatch):
@@ -1201,7 +1272,7 @@ def test_personal_data_question_next_to_the_question_for_the_amounts_keeps_the_c
 def test_personal_data_question_is_taken_out_of_an_explanation(kb, monkeypatch):
     fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag. Nennen Sie mir bitte Ihre Versichertennummer."))
     result = ask()
-    assert result.text == "Die Franchise ist ein fester Jahresbetrag."
+    assert result.text == "Die Franchise ist ein fester Jahresbetrag." + SOURCE
     assert (result.type, result.guardrails) == ("answer", ["personal_data_question"])
 
 

@@ -114,7 +114,7 @@ def partial_fields(raw: str) -> dict:
 # Words with a full stop that do not end a sentence (text_prep.py speaks them out).
 _ABBREVIATIONS = {
     "z", "b", "d", "h", "u", "a", "bzw", "ca", "inkl", "exkl", "evtl", "usw", "max", "min", "nr", "art", "abs",
-    "lit", "fr", "sfr", "chf", "ziff", "bzw", "vgl", "ggf", "p", "ex", "env", "al", "let", "es", "ecc", "cpv",
+    "lit", "fr", "sfr", "chf", "ziff", "vgl", "ggf", "p", "ex", "env", "al", "let", "es", "ecc", "cpv",
     "lett", "e", "g", "i", "approx", "para", "st", "dr", "med",
 }
 _END = re.compile(r"[.!?…]+[\"»”']?(?=\s)")
@@ -133,9 +133,7 @@ def _ends_sentence(text: str, end: int) -> bool:
     token = word.group(1).lower().split(".")[-1]
     if token in _ABBREVIATIONS:
         return False
-    if re.fullmatch(r"\d{1,2}", token):
-        return False  # "am 1. Januar"
-    return True
+    return not re.fullmatch(r"\d{1,2}", token)  # "am 1. Januar" goes on
 
 
 def split_sentences(text: str, complete: bool, first: bool) -> tuple[list[str], str]:

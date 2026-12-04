@@ -13,16 +13,18 @@ Where the information is:
 | CSS evaluation criteria | `docs/css_evaluation.md` |
 | Test questions and sample bills | `data/`, described in `data/data_description.md` |
 | Architecture, evaluation, limitations | `technical_report.md` |
-| Frontend code (Angular SPA) | `src/frontend/`; pages in `src/app/pages/`, chat in `pages/assistant/` (backend call: `assistant-api.ts`, reading aloud: `speech-api.ts`) |
+| Frontend code (Angular SPA) | `src/frontend/`; pages in `src/app/pages/`, chat in `pages/assistant/` (backend call: `assistant-api.ts`, rating of an answer: `rating-sheet/`, reading aloud: `speech-api.ts`, hands-free conversation: `conversation.ts`) |
 | Frontend commands: install, run, build, test | `src/frontend/README.md` |
-| Backend API (FastAPI): `/ask` contract, run, configuration | `src/backend/README.md`; entry `app.py`, answers `pipeline.py`, answer sentence by sentence for the call (`/ask/stream`) `voice.py`, response shapes `schemas.py`, prompts `prompts.py`, calculation `calculator.py`, its steps as text `explanation.py`, amounts of a statement of benefits `statement.py`, knowledge base `kb/`, demo answers `demo.py`, tests `tests/` |
+| Backend API (FastAPI): `/ask` contract, run, configuration | `src/backend/README.md`; entry `app.py`, answers `pipeline.py`, answer sentence by sentence for the call (`/ask/stream`) `voice.py`, response shapes `schemas.py`, prompts `prompts.py`, calculation `calculator.py`, its steps as text `explanation.py`, amounts of a statement of benefits `statement.py`, knowledge base `kb/`, demo answers `demo.py`, interaction records and ratings `interactions.py`, tests `tests/` |
 | Speech-to-text service | `src/stt/`; entry `api.py` |
 | Text-to-speech service (Qwen3-TTS, `POST /speak`, Inference Endpoint setup) | `src/tts/README.md`; entry `api.py`, backends `*_tts.py`, text for speaking `text_prep.py`, endpoint handler `hf_endpoint/` |
 | Apertus harness (local MLX / remote gateway backends, agent loop) | `src/apertus/`, see its `README.md` |
 | Evaluation against the CSS criteria: metrics, test cases, how to run, progress curve | `docs/evaluation_metrics.md`; code `src/eval/`, entry `run_eval.py`, blind review `blind_review.py`, test cases `test_cases*.json` |
+| Improving the voicebot from its use: what is recorded (`INTERACTION_LOG_DIR`), ratings (`POST /feedback`), report | `src/backend/README.md` (Interaction records and ratings); report `scripts/interaction_report.py`; loop diagram `docs/improvement_loop.svg` |
 | Screenshots of the myCSS app login screen | `screenshots/` |
 | Whole app in containers (frontend, API, speech-to-text, text-to-speech): `docker compose up --build` | `docker-compose.yml`; explained in `src/backend/README.md` (Run). With the iOS simulator too (Mac with Xcode): `scripts/start.sh` |
 | Settings and keys: `scripts/setup_env.sh` creates the git-ignored `.env` at the repo root from `.env.example` | `.env.example`; script described in `README.md` (Environment); backend variables in `src/backend/README.md` |
+| Pitch animation (19 s, how a customer uses the app): open in a browser, keys in the comment at its top | `docs/pitch_animation.html` |
 | Ideas not developed yet | `IDEAS.md` |
 
 Update this map when you add, move or remove a folder or an entry-point file.

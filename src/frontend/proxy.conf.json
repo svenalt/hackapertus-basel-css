@@ -3,6 +3,10 @@
     "target": "http://localhost:8000",
     "secure": false
   },
+  "/feedback": {
+    "target": "http://localhost:8000",
+    "secure": false
+  },
   "/speak": {
     "target": "http://localhost:8002",
     "secure": false

@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app as app_module
+import interactions
 import pipeline
 import voice
 from schemas import Answer
@@ -53,6 +54,16 @@ def test_sentences_then_the_whole_response(monkeypatch):
     assert {"first_sentence_seconds", "answer_seconds", "total_seconds"} <= set(body["timings"])
 
 
+def test_the_answer_gets_a_turn_id_and_is_recorded_like_one_from_ask(monkeypatch):
+    fake_answer(monkeypatch, "Erster Satz.")
+    recorded = []
+    monkeypatch.setattr(interactions, "record_turn", lambda response, *args: recorded.append(response))
+    _, events = stream({"text": "Was ist die Franchise?", "session_id": "s1"})
+    body = events[-1]["response"]
+    assert body["turn_id"]  # POST /feedback rates the answer by it
+    assert [response.turn_id for response in recorded] == [body["turn_id"]]
+
+
 def test_audio_starts_with_the_transcript(monkeypatch):
     fake_answer(monkeypatch, "Antwort.")
     response, events = stream(files={"audio": ("frage.wav", b"RIFF....", "audio/wav")})
@@ -85,14 +96,14 @@ def test_needs_the_api_key_when_one_is_set(monkeypatch):
 
 
 def test_without_a_gateway_the_placeholder_is_one_sentence():
-    response, events = stream({"text": "Was ist die Franchise?"})
+    _, events = stream({"text": "Was ist die Franchise?"})
     assert [event["type"] for event in events] == ["sentence", "final"]
     assert events[-1]["response"]["answer"]["text"].startswith("(Platzhalter-Antwort)")
 
 
 def test_demo_backend_streams_too(monkeypatch):
     monkeypatch.setenv("CSS_APP_BACKEND", "dummy")
-    response, events = stream(files={"audio": ("frage.wav", b"RIFF....", "audio/wav")})
+    _, events = stream(files={"audio": ("frage.wav", b"RIFF....", "audio/wav")})
     assert events[0]["type"] == "transcript"
     assert events[-1]["type"] == "final"
     assert sum(event["type"] == "sentence" for event in events) > 1

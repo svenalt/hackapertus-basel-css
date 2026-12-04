@@ -105,6 +105,30 @@ Results on the 10 test questions in `data/`, per CSS validation criterion
 Also report whether the sample-bill calculation is correct, and how
 uncertainty and knowledge limits are shown to the user.
 
+### Outlook: improvement from production use
+
+![The loop: ask, record, rate, report, change, evaluate](docs/improvement_loop.svg)
+
+The voicebot does not improve itself. With 50 test cases, of which two to six
+change their verdict between three runs of the same version, an automatic loop
+would mostly follow noise. What is built is the data such a loop needs:
+
+- **Records** (off by default): per answer its type, the topic of the question,
+  the checks in code that stepped in, the cited sources and a version stamp of
+  prompts, knowledge base and model. No text of the conversation.
+- **Ratings** in the chat: thumbs, a reason, an optional comment with numbers
+  and e-mail addresses taken out.
+- **A report** per version: the topics the knowledge base lacks, and the
+  answers rated down by topic, source and reason.
+
+Details: [src/backend/README.md](src/backend/README.md#interaction-records-and-ratings).
+
+Not built: signals from behaviour in the chat (a repeated question, a call to
+the hotline), review by CSS specialists, a judge that runs without a person,
+and keeping conversation text with consent. People write the changes and
+approve each release; the rules (amounts from code, no recommendation, no
+invented facts) hold whatever the ratings say.
+
 ## 6. Reproducibility
 
 What a judge needs to get your numbers back: hardware, runtime, seeds, and the

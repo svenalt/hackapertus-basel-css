@@ -186,13 +186,17 @@ def test_first_piece_may_end_at_a_comma_once_it_is_long_enough():
 
 # --- One answer ---------------------------------------------------------------------------
 
+# pipeline.answer() names the source of an answer in a last sentence (the publisher of the
+# page, here the host of the test entries); on the phone it is said last.
+SOURCE = "Quelle: example.org."
+
 
 def test_sentences_come_while_the_answer_is_still_being_written(kb, monkeypatch):
     text = "Die Franchise ist der feste Jahresbetrag. Den zahlen Sie selbst. Danach gilt der Selbstbehalt."
     _, sent = gateway(monkeypatch, output(text))
     events = collect(sent=sent)
     said = [event for event in events if event["type"] == "sentence"]
-    assert [event["text"] for event in said] == split(text)
+    assert [event["text"] for event in said] == [*split(text), SOURCE]
     assert said[0]["after_pieces"] < said[-1]["after_pieces"]  # the first came before the rest was written
     answer = final(events)
     assert (answer.type, answer.guardrails) == ("answer", [])
@@ -233,7 +237,7 @@ def test_invented_number_in_the_first_sentence_waits_for_the_rewrite(kb, monkeyp
         output("Die Franchise ist der feste Jahresbetrag."),
     )
     events = collect()
-    assert sentences(events) == ["Die Franchise ist der feste Jahresbetrag."]
+    assert sentences(events) == ["Die Franchise ist der feste Jahresbetrag.", SOURCE]
     assert "4321" in bodies[1]["messages"][1]["content"]  # the retry names the invented number
     assert final(events).guardrails == ["invented_numbers_rewritten"]
 
@@ -260,7 +264,7 @@ def test_question_for_personal_data_is_left_out_and_the_rest_still_spoken(kb, mo
     text = "Die Franchise ist der Jahresbetrag. Wie lautet Ihre Versichertennummer? Danach gilt der Selbstbehalt."
     gateway(monkeypatch, output(text))
     events = collect()
-    assert sentences(events) == ["Die Franchise ist der Jahresbetrag.", "Danach gilt der Selbstbehalt."]
+    assert sentences(events) == ["Die Franchise ist der Jahresbetrag.", "Danach gilt der Selbstbehalt.", SOURCE]
     assert final(events).guardrails == ["personal_data_question"]
 
 
@@ -277,7 +281,7 @@ def test_clarifying_answer_ends_with_the_question(kb, monkeypatch):
 def test_the_year_follows_a_legal_amount(kb, monkeypatch):
     monkeypatch.setattr(pipeline, "_invented_numbers", lambda *args: [])
     gateway(monkeypatch, output("Der Selbstbehalt ist auf 700 Franken begrenzt."))
-    assert sentences(collect())[-1] == prompts.AMOUNTS_YEAR["de"].format(year=2026)
+    assert sentences(collect())[-2:] == [prompts.AMOUNTS_YEAR["de"].format(year=2026), SOURCE]
 
 
 def test_nothing_is_read_before_the_end_when_a_bill_was_calculated():

@@ -9,6 +9,11 @@ Run from src/backend:
 
 The API keeps no conversation: the frontend sends the earlier turns in the
 `history` field with every request. README.md describes the fields.
+
+    curl -H 'Content-Type: application/json' -d '{"turn_id": "<turn_id of the answer>", "rating": "down", "reason": "unclear"}' http://localhost:8000/feedback
+
+With INTERACTION_LOG_DIR set, each answer and each rating leaves a line without
+the text of the conversation (interactions.py).
 """
 
 from __future__ import annotations
@@ -18,6 +23,7 @@ import logging
 import os
 import secrets
 import time
+import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -32,9 +38,10 @@ load_dotenv()  # .env at the repo root; in a container, pass variables with --en
 
 import demo  # noqa: E402
 import documents  # noqa: E402
+import interactions  # noqa: E402
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
 import voice  # noqa: E402
-from schemas import AskResponse, Language, Transcript, Turn  # noqa: E402
+from schemas import AskResponse, Feedback, Language, Transcript, Turn  # noqa: E402
 
 log = logging.getLogger(__name__)
 pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
@@ -64,7 +71,13 @@ def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "version": interactions.version()}
+
+
+@app.post("/feedback", status_code=204, dependencies=[Depends(require_api_key)])
+def feedback(rating: Feedback) -> None:
+    """A person's rating of one answer. Kept only when INTERACTION_LOG_DIR is set."""
+    interactions.record_feedback(rating)
 
 
 @app.post("/ask", response_model=AskResponse, dependencies=[Depends(require_api_key)])
@@ -149,13 +162,16 @@ async def ask(
     timings["answer_seconds"] = round(time.perf_counter() - step, 3)
     timings["total_seconds"] = round(time.perf_counter() - started, 3)
 
-    return AskResponse(
+    response = AskResponse(
+        turn_id=str(uuid.uuid4()),
         input_type="audio" if transcript else "text",
         transcript=transcript,
         document=read,
         answer=result,
         timings=timings,
     )
+    interactions.record_turn(response, language, session_id, len(turns))
+    return response
 
 
 def _turns(history: str | None) -> list[Turn]:
@@ -238,11 +254,13 @@ async def ask_stream(
                 timings["answer_seconds"] = round(time.perf_counter() - step, 3)
                 timings["total_seconds"] = round(time.perf_counter() - started, 3)
                 response = AskResponse(
+                    turn_id=str(uuid.uuid4()),
                     input_type="audio" if transcript else "text",
                     transcript=transcript,
                     answer=event["answer"],
                     timings=timings,
                 )
+                interactions.record_turn(response, language, session_id, len(turns))
                 yield _line({"type": "final", "response": response.model_dump()})
         except pipeline.LLMError as error:
             log.warning("streamed answer failed: %s", error)

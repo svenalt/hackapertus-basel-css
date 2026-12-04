@@ -68,6 +68,13 @@ not loaded.
   what basic insurance pays for, insurance models, other insurances). A
   question on one of those gets a fixed handover. A new entry on such a topic
   is only used once the topic is taken out of that list and of `SCOPE_SYSTEM`.
+- **Publishers and channels.** An answer names who publishes the page of each
+  source, and the app labels the link with it. The names are listed by host in
+  `PUBLISHERS` in [knowledge.py](../knowledge.py); a test fails for an entry
+  that links to a host not listed there. An entry that is a channel a person
+  can turn to (a contact, a portal, an office) also belongs in
+  `HANDOVER_SOURCES` in `prompts.py`, or a handover written by the model does
+  not cite it.
 - **File names.** The id of an entry is its file name, and it is the label the
   model cites the entry by: name a new file after its topic.
 - **Order of the files.** The model sees the entries in file order and tends to
