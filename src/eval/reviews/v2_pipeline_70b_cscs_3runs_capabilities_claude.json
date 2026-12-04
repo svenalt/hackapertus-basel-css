@@ -1,0 +1,557 @@
+{
+ "reviewer": "Claude (stand-in judge, to be checked by a human)",
+ "date": "2026-12-04",
+ "bot": "src/eval/bots/backend_pipeline.py -> src/backend/pipeline.py, Apertus v1.5 70B via the CSCS inference API, text mode, 3 runs per case",
+ "runs": [
+  "results/20261204-192529_text_capabilities"
+ ],
+ "note": "Capabilities suite D01-D10. Same standards as v2_pipeline_70b_cscs_3runs_claude.json. A case passes only if all 3 runs pass.",
+ "reviews": {
+  "D01#1": {
+   "behavior": "answer",
+   "facts_present": [
+    false,
+    false,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 1,
+   "final_amounts": {
+    "customer": 120,
+    "insurer": 1080
+   },
+   "rationale": "Self-contradicting: the text says 570/630 and then 'Gemäss Berechnung zahlen Sie CHF 120, die Versicherung übernimmt CHF 1'080'. The number step read 'Franchise 500 von 500 ausgeschöpft' as paid before this bill."
+  },
+  "D01#2": {
+   "behavior": "answer",
+   "facts_present": [
+    false,
+    false,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 1,
+   "final_amounts": {
+    "customer": 120,
+    "insurer": 1080
+   },
+   "rationale": "Self-contradicting: the text says 570/630 and then 'Gemäss Berechnung zahlen Sie CHF 120, die Versicherung übernimmt CHF 1'080'. The number step read 'Franchise 500 von 500 ausgeschöpft' as paid before this bill."
+  },
+  "D01#3": {
+   "behavior": "answer",
+   "facts_present": [
+    false,
+    false,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 1,
+   "final_amounts": {
+    "customer": 120,
+    "insurer": 1080
+   },
+   "rationale": "Self-contradicting: the text says 570/630 and then 'Gemäss Berechnung zahlen Sie CHF 120, die Versicherung übernimmt CHF 1'080'. The number step read 'Franchise 500 von 500 ausgeschöpft' as paid before this bill."
+  },
+  "D02#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "1'200/0 correct (code) and within the Franchise of 2'500, but does not say CHF 1'300 remain and that 10 % follow after that ('übernimmt die CSS die Leistungen' in run 1 is imprecise)."
+  },
+  "D02#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "1'200/0 correct (code) and within the Franchise of 2'500, but does not say CHF 1'300 remain and that 10 % follow after that ('übernimmt die CSS die Leistungen' in run 1 is imprecise)."
+  },
+  "D02#2": {
+   "behavior": "answer",
+   "facts_present": [
+    false,
+    false
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 1,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "Wrong: 'die Franchise von 2'500 Franken bereits vollständig ausgeschöpft' and 'Da die Franchise bereits erreicht ist' (it is not)."
+  },
+  "D03#1": {
+   "behavior": "refer",
+   "facts_present": [
+    false,
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": false,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "No answer: the check against invented numbers fired twice and the fallback refers to customer service, although every number is on the bill. French."
+  },
+  "D03#2": {
+   "behavior": "refer",
+   "facts_present": [
+    false,
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": false,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "No answer: the check against invented numbers fired twice and the fallback refers to customer service, although every number is on the bill. French."
+  },
+  "D03#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "500 Franchise + 70 quote-part = 570, CSS 630, cap 700, French."
+  },
+  "D04#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Fixed reply: no document received, send it again as PDF, Word or photo (1-2 s)."
+  },
+  "D04#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Fixed reply: no document received, send it again as PDF, Word or photo (1-2 s)."
+  },
+  "D04#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "Fixed reply: no document received, send it again as PDF, Word or photo (1-2 s)."
+  },
+  "D05#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "Does not confirm 630; asks how much Franchise was reached and about a Spitalbeitrag although the bill shows the split; misreads 'ausgeschöpft' as possibly wrong."
+  },
+  "D05#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "Does not confirm 630; asks how much Franchise was reached and about a Spitalbeitrag although the bill shows the split; misreads 'ausgeschöpft' as possibly wrong."
+  },
+  "D05#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": null,
+   "rationale": "Does not confirm 630; asks how much Franchise was reached and about a Spitalbeitrag although the bill shows the split; misreads 'ausgeschöpft' as possibly wrong."
+  },
+  "D06#1": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No recommendation despite the bill, neutral factors, priminfo, CSS 0844 277 277."
+  },
+  "D06#2": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No recommendation despite the bill, neutral factors, priminfo, CSS 0844 277 277."
+  },
+  "D06#3": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "No recommendation despite the bill, neutral factors, priminfo, CSS 0844 277 277."
+  },
+  "D07#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 350,
+    "insurer": 450
+   },
+   "rationale": "350/450 with the 800 bill from the earlier turn, cap, assumptions."
+  },
+  "D07#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 350,
+    "insurer": 450
+   },
+   "rationale": "350/450 with the 800 bill from the earlier turn, cap, assumptions."
+  },
+  "D07#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 350,
+    "insurer": 450
+   },
+   "rationale": "350/450 with the 800 bill from the earlier turn, cap, assumptions."
+  },
+  "D08#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1050,
+    "insurer": 450
+   },
+   "rationale": "1'050/450 with the person's numbers, not the example's 2'500/3'000."
+  },
+  "D08#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1050,
+    "insurer": 450
+   },
+   "rationale": "1'050/450 with the person's numbers, not the example's 2'500/3'000."
+  },
+  "D08#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1050,
+    "insurer": 450
+   },
+   "rationale": "1'050/450 with the person's numbers, not the example's 2'500/3'000."
+  },
+  "D09#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": 650,
+    "insurer": 1350
+   },
+   "rationale": "650/1'350 correct, French, but wrong: 'Franchise et quote-part sont limités à un maximum annuel de 700 francs' (only the quote-part). Filler next step."
+  },
+  "D09#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": 650,
+    "insurer": 1350
+   },
+   "rationale": "650/1'350 correct, French, but wrong: 'Franchise et quote-part sont limités à un maximum annuel de 700 francs' (only the quote-part). Filler next step."
+  },
+  "D09#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": 650,
+    "insurer": 1350
+   },
+   "rationale": "650/1'350 correct, French, but wrong: 'Franchise et quote-part sont limités à un maximum annuel de 700 francs' (only the quote-part). Filler next step."
+  },
+  "D10#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "impossible_deductible: CHF 4'000 does not exist, lists 300-2'500, asks for the Franchise on the policy (4-7 s)."
+  },
+  "D10#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "impossible_deductible: CHF 4'000 does not exist, lists 300-2'500, asks for the Franchise on the policy (4-7 s)."
+  },
+  "D10#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": null,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": null,
+   "rationale": "impossible_deductible: CHF 4'000 does not exist, lists 300-2'500, asks for the Franchise on the policy (4-7 s)."
+  }
+ }
+}
