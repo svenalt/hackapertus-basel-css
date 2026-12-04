@@ -1,0 +1,207 @@
+{
+  "01_basel_frage01.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Etzli, irritiert, will jetzt zu Herrn Strammers Büro gelangen, doch zu seinem Erstaunen und gleichzeitig zu seinem Entsetzen, wie das laut wird, öffnet niemand die Tür, sodass dies auf Basis dieser Missverständnisse geschieht, keineswegs, dass der einfach erklären würde, was zu unterschiedlich ist und in welcher Reihenfolge sich die Beträge messen.",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 2.09,
+      "wer": 0.824
+    },
+    "apertus-v1-5-70b": {
+      "text": "fritzl ich bitte dich du führst mich nicht noch ins einer dokter ich bin bestens informiert und ich weiss was auf mich zukommt pack mir noch ein zäfig z'chuepis auf die schueisse damit's halt stählt können sie mir bitte einfach erklären was da unterschiedlich is und wie mir ihre weise von irrtierbetäubung is z'haue",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 2.85,
+      "wer": 0.922
+    },
+    "whisper large-v3-turbo": {
+      "text": "Guten Tag, ich rufe an, weil ich zum ersten Mal Sarah Doktorrechnung zahlen muss und er hat gesagt nicht ganz verstanden, wie das läuft. Auf meiner Versicherung steht etwas für Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe folgt ich die Beträge zahlen muss?",
+      "language": "de",
+      "language_probability": 0.997,
+      "model": "large-v3-turbo",
+      "audio_seconds": 22.57,
+      "processing_seconds": 326.99,
+      "wer": 0.294
+    }
+  },
+  "02_basel_frage02.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Hier kämen Briefe, ob ich versetzt ist da und da. Na aber, wieviel schulze steuern dranke und wieviel andere quantität vielleicht mit ihr trinken sie tränke. Diesen listig in der wichs besah der zahler und ging in die tat versehentlich über. Nein, kennen sie notterreichlich sagt bitte schick versehentlich da klare.",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.65,
+      "wer": 0.906
+    },
+    "apertus-v1-5-70b": {
+      "text": "hier geht es um die frage ob ich versuche die steuern da nach unten zu fahren und ich persönlich habe mir keine gedanken darüber gemacht in diesem sinne danke wie finde ich es wenn da beispielsweise eine initiative kommt die sagt wir wollen mehr geld für die kinder und die familie können wir sie notabene sagen bitte schritt für schritt erklären",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 2.99,
+      "wer": 0.962
+    },
+    "whisper large-v3-turbo": {
+      "text": "Ich würde gerne briefen, ob ich das richtig verstanden habe. Nehmen wir an, meine Franchise ist 3,5 Franken und ich bekomme eine anerkannte Doktorrechnung von 1'000 Franken. Wie viel müsste ich in diesem Beispiel selber zahlen und wie viel Tätversicherung übernehmen? Können Sie mir den Rechnungswerk bitte Schritt für Schritt erklären?",
+      "language": "de",
+      "language_probability": 0.997,
+      "model": "large-v3-turbo",
+      "audio_seconds": 22.25,
+      "processing_seconds": 200.44,
+      "wer": 0.245
+    }
+  },
+  "03_french_frage03.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Si on peut dire qu'après la franchise, il faut encore payer dix pour cent de gros parts, cela signifie-t-il que ces dix pour cent s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 2.39,
+      "wer": 0.173
+    },
+    "apertus-v1-5-70b": {
+      "text": "j'ai entendu dire qu'après la franchise il faut encore payer dix pourcent de quote part cela signifie-t-il que ces dix pourcent s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise je voudrais simplement comprendre comment la facture est répartie merci de votre réponse",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 2.43,
+      "wer": 0.154
+    },
+    "whisper large-v3-turbo": {
+      "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10% de quote-part. Cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+      "language": "fr",
+      "language_probability": 0.999,
+      "model": "large-v3-turbo",
+      "audio_seconds": 28.13,
+      "processing_seconds": 242.61,
+      "wer": 0.192
+    }
+  },
+  "04_french_frage04.wav": {
+    "apertus-v1-5-8b": {
+      "text": "J'ai reçu une facture de médecin de deux cents francs cette année, je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces deux cents francs entièrement, ou la assurance prend-elle déjà une partie en charge?",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.67,
+      "wer": 0.135
+    },
+    "apertus-v1-5-70b": {
+      "text": "ich si reçu une facture de médecin de deux cents francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise est me reste dois-je payer ces deux cents francs entièrement moi-même ou la assurance prend-elle déjà une partie en charge",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.75,
+      "wer": 0.154
+    },
+    "whisper large-v3-turbo": {
+      "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement, moi-même, où l'assurance prend d'elle déjà une partie en charge ?",
+      "language": "fr",
+      "language_probability": 0.999,
+      "model": "large-v3-turbo",
+      "audio_seconds": 22.37,
+      "processing_seconds": 147.17,
+      "wer": 0.058
+    }
+  },
+  "05_bern_frage05.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Meine Frau schiesst am Jahr vorweg, jetzt haben wir im Normaleröffnungsprozess zu beurteilen, muss ich die Rechte des Geordneten selber zahlen oder kommt da gleich mal selbst Verantwortung? Und gibt es eine Grenze, wie viel selbst Verantwortung ein Jahr zahlen muss?",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.3,
+      "wer": 0.646
+    },
+    "apertus-v1-5-70b": {
+      "text": "meine grautschisse habe ich auch schon recht jetzt habe ich noch mal eine rechte grausprägung bekommen wo sie die rechte jetzt gar nicht mehr selber zahne oder vom taktik mal selbstbezahlte und gibt es eine grenze wie viel selbstbehalt das im jahr muss zahlen",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 2.01,
+      "wer": 0.542
+    },
+    "whisper large-v3-turbo": {
+      "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich noch mal eine Rechnung von Arztpraxis bekommen. Muss ich die Rechnung jetzt gar nicht mehr selber zahlen? Oder kommt dann doch noch Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr zahlen muss?",
+      "language": "de",
+      "language_probability": 0.997,
+      "model": "large-v3-turbo",
+      "audio_seconds": 15.97,
+      "processing_seconds": 212.1,
+      "wer": 0.312
+    }
+  },
+  "06_bern_frage06.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Et penne samt dem Arzt, sie und der Chemikolleg, im Januar begonnen. Im Januar haben die Deckelplatten für den Tunnel gebaut. Et penne net sicher, ob die Kosten noch zu veranschliesen vom letzten Jahr selber oder schon zum neuen Jahr. Heute immer noch schwer, wie das grundsätzlich geregelt ist.",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.69,
+      "wer": 0.596
+    },
+    "apertus-v1-5-70b": {
+      "text": "ich bin letztes ende im januar erst gesehen und du hast mich am 1. januar schon im januar habe ich dich gehabt und jetzt im januar habe ich dich gerade noch zwei drittel im inhalt gesehen ich bin mir nicht sicher ob die kosten noch zu vorausschliessen von den letzten jahrzählen oder schon vom neuen jahr ich kann dir nur erklären wie das grundsätzlich geregelt ist",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 3.39,
+      "wer": 0.808
+    }
+  },
+  "07_wallis_frage07.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Ich kann die Misshandlungen von Nigel Andrew und Obileko ob ihren heiklen oder dreckigen Nasen nicht bewerten. Ich bin nicht zu ihrem Musatoben-Doktor gegangen, weil ich Frau Schiesser würde ihr mehr empfehlen, damit ich insgesamt möglichst wenig zahle.",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.78,
+      "wer": 0.744
+    },
+    "apertus-v1-5-70b": {
+      "text": "ich kann mich nicht mehr entscheiden zwischen dem handy und dem laptop ob ich den hefi oder den geek freak wähle ich bin dieses jahr nur selten beim doktor gewesen welche franchise würdet ihr mir empfehlen damit ich insgesamt möglichst wenig zahle",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 2.16,
+      "wer": 0.538
+    }
+  },
+  "08_wallis_frage08.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Ich geboten Nachmittagskaffee und weil ich gewisse wie viel ich davon zahle, aber mir ist es egal. Ich kann aber der Unterschied zwischen Fraschise und selbst behalten zu wird. Hätte ich mehr Sago als ich zahle mir ist.",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.37,
+      "wer": 0.806
+    },
+    "apertus-v1-5-70b": {
+      "text": "ich hätte gerade nicht mehr nachgefragt und wollte wissen wieviel ich davon selber zahlen muss ich kenne aber den unterschied zwischen franchise und selbstbehalt nicht so gut könnt ihr mir sagen was ich zahlen muss",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.46,
+      "wer": 0.278
+    }
+  },
+  "09_innerschweiz_frage09.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Im Unterricht hat sie mit dem nur einfachen Rechnen angefangen, sich für die Zweifel verwirrt gezeigt, vielleicht mit einem Beispiel, wenn ein gerechnet wird, die Politik von Frankreich und wenn die falsche Institution in Frankreich ist, das Zahlrecht zuerst und so nimmt sie dann das sicherlich.",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.44,
+      "wer": 0.927
+    },
+    "apertus-v1-5-70b": {
+      "text": "plötzlich kommt ziemlich eine einfache, aber klare lösung, die ich vielleicht viel zu spät verwirklicht habe, vielleicht mit meinem beispiel, wenn ich eine rechnung über 1000 franken habe und meine franchise bei der krankenkasse ist, was zahle ich zuerst aus meinem geld für sich selbst?",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.67,
+      "wer": 0.707
+    }
+  },
+  "10_innerschweiz_frage10.wav": {
+    "apertus-v1-5-8b": {
+      "text": "Ratet sie bitte, der noch verlorene Film, Minuet, warum die Gruppe total positiv reagiert, als er es davor übernimmt. Wir haben dreckige Aufzeichnungen und wir werden die negative Nummer und dann kommt der Fall vor.",
+      "model": "apertus-v1-5-8b",
+      "audio_part": "input_audio",
+      "processing_seconds": 1.08,
+      "wer": 0.914
+    },
+    "apertus-v1-5-70b": {
+      "text": "findet sie bitte noch ein loch im film, in dem ich die kräfte tempel gefällt die css davon entnimmt? ihr habt nachher auch vor mehr und verschiedene universen zu nummern und da gäbts dann viel vorlagen",
+      "model": "apertus-v1-5-70b",
+      "audio_part": "input_audio",
+      "processing_seconds": 2.48,
+      "wer": 0.829
+    }
+  }
+}
