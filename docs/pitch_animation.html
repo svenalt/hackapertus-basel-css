@@ -1,0 +1,1768 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Salus: how a customer uses the app</title>
+    <!--
+      Pitch animation, 19 seconds, 16:9. Open the file in a browser and go full screen.
+        Space or click   play again
+        ?loop            repeat without end
+        ?t=12.5          show the picture at second 12.5 and stand still
+      The screen in the phone is drawn after src/frontend (pages/assistant); the answer is the
+      text of src/backend/explanation.py for a bill of 1000 francs with a deductible of 300.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,300;6..12,400;6..12,500;6..12,700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ka-navy: #00327d;
+        --ka-mid: #4d70a4;
+        --ka-blue: #0078bb;
+        --ka-cyan: #00a4e0;
+        --ka-rec: #d6203a;
+        --ka-bg: #f7f7f4;
+        --ka-soft: #f2f2ed;
+        --ka-line-2: #ecece6;
+        --ka-chip-line: #e1e6ef;
+        --ka-gradient: linear-gradient(to bottom right, #00327d 20%, #0078bb 70%, #00a4e0 100%);
+        --ka-shadow-card:
+          0 16px 64px rgba(98, 104, 116, 0.08), 0 8px 16px rgba(98, 104, 116, 0.04),
+          0 2px 2px rgba(98, 104, 116, 0.02);
+        --ka-font: MuseoSans, 'Nunito Sans', helvetica, arial, sans-serif;
+        --insurer: #cdd8e8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background:
+          radial-gradient(70vw 80vh at 88% 6%, #e1f1fa 0%, rgba(225, 241, 250, 0) 62%),
+          radial-gradient(50vw 70vh at 0% 100%, #e8edf6 0%, rgba(232, 237, 246, 0) 62%), #f7f7f4;
+        font-family: var(--ka-font);
+        color: var(--ka-navy);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      /* The stage is 1920 × 1080 and scaled to the window. */
+      #stage {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1920px;
+        height: 1080px;
+        margin: -540px 0 0 -960px;
+      }
+
+      svg.i {
+        width: 24px;
+        height: 24px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* --- Phone ---------------------------------------------------------------- */
+
+      #phone {
+        position: absolute;
+        left: 196px;
+        top: 54px;
+        width: 464px;
+        height: 972px;
+        transform-origin: 50% 70%;
+      }
+
+      .phone {
+        width: 414px;
+        height: 868px;
+        transform: scale(1.12);
+        transform-origin: 0 0;
+        padding: 12px;
+        border-radius: 58px;
+        background: #0c1424;
+        box-shadow:
+          0 60px 120px rgba(0, 50, 125, 0.22),
+          0 20px 40px rgba(0, 50, 125, 0.12),
+          inset 0 0 0 2px #2a3550;
+      }
+
+      .screen {
+        position: relative;
+        width: 390px;
+        height: 844px;
+        border-radius: 46px;
+        overflow: hidden;
+        background: var(--ka-bg);
+        display: flex;
+        flex-direction: column;
+        font-size: 15px;
+        line-height: 22px;
+      }
+
+      .island {
+        position: absolute;
+        z-index: 9;
+        top: 11px;
+        left: 50%;
+        width: 112px;
+        height: 32px;
+        margin-left: -56px;
+        border-radius: 16px;
+        background: #0c1424;
+      }
+
+      .statusbar {
+        flex: none;
+        height: 47px;
+        padding: 16px 30px 0 36px;
+        background: #fff;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        font-size: 16px;
+        line-height: 20px;
+        font-weight: 700;
+        color: #0c1424;
+      }
+
+      .statusbar svg {
+        height: 14px;
+        width: auto;
+        margin-top: 3px;
+        fill: #0c1424;
+      }
+
+      .header {
+        flex: none;
+        position: relative;
+        z-index: 3;
+        padding: 8px 12px;
+        background: #fff;
+        border-bottom: 1px solid var(--ka-line-2);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .header .btn {
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .heading {
+        flex: 1;
+        text-align: center;
+      }
+
+      .heading h1 {
+        margin: 0;
+        font-size: 17px;
+        line-height: 22px;
+        font-weight: 500;
+      }
+
+      .heading p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .body {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+      }
+
+      .empty {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 40px;
+        text-align: center;
+      }
+
+      .empty svg {
+        width: 128px;
+        height: 128px;
+        margin-bottom: 16px;
+      }
+
+      .empty h2 {
+        margin: 0;
+        font-size: 26px;
+        line-height: 32px;
+        font-weight: 300;
+      }
+
+      .empty p {
+        margin: 0;
+        max-width: 320px;
+        font-size: 15px;
+        line-height: 22px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .sf {
+        fill: var(--f, #fff);
+      }
+
+      .salus {
+        fill: none;
+        stroke: var(--ka-navy);
+        stroke-width: 4.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        overflow: visible;
+      }
+
+      /* Newest message at the bottom; what does not fit leaves at the top. */
+      .chat {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column-reverse;
+      }
+
+      .chat-inner {
+        flex: none;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 16px 16px 18px;
+      }
+
+      .day {
+        margin: 0 0 2px;
+        text-align: center;
+        font-size: 13px;
+        line-height: 16px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .bubble p {
+        margin: 0;
+      }
+
+      .bubble.user {
+        background: var(--ka-navy);
+        color: #fff;
+        border-radius: 20px 20px 6px 20px;
+        font-weight: 300;
+      }
+
+      .bubble.voice {
+        max-width: 292px;
+        padding: 10px 16px 9px 10px;
+      }
+
+      .bubble.bot {
+        position: relative;
+        max-width: 288px;
+        background: #fff;
+        border-radius: 20px 20px 20px 6px;
+        padding: 12px 16px 13px;
+        box-shadow: var(--ka-shadow-card);
+        color: var(--ka-mid);
+        font-weight: 400;
+      }
+
+      .bubble.working {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        color: var(--ka-navy);
+        font-weight: 300;
+      }
+
+      .working-dot {
+        flex: none;
+        width: 10px;
+        height: 10px;
+        margin-top: 6px;
+        border-radius: 50%;
+        background: var(--ka-cyan);
+        animation: working 1.1s ease-in-out infinite;
+      }
+
+      .user-voice {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        transform-origin: 100% 100%;
+      }
+
+      .voice-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .round {
+        flex: none;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .voice-row .play {
+        width: 40px;
+        height: 40px;
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+      }
+
+      .play svg {
+        fill: currentColor;
+        stroke: none;
+      }
+
+      .wave {
+        width: 168px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .wave span {
+        width: 3px;
+        flex: none;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.45);
+      }
+
+      .duration {
+        margin: 2px 0 0 50px;
+        font-size: 12px;
+        line-height: 16px;
+        color: rgba(255, 255, 255, 0.78);
+      }
+
+      .grow {
+        overflow: hidden;
+      }
+
+      .transcript {
+        margin: 9px 0 1px 6px;
+        padding-top: 9px;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        width: 250px;
+      }
+
+      .shimmer-lines {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 3px 0;
+      }
+
+      .shimmer {
+        display: block;
+        height: 10px;
+        border-radius: 5px;
+        background: linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.18) 0,
+          rgba(255, 255, 255, 0.5) 50%,
+          rgba(255, 255, 255, 0.18) 100%
+        );
+        background-size: 240px 100%;
+        animation: shimmer 1.2s linear infinite;
+      }
+
+      .caret {
+        display: inline-block;
+        width: 2px;
+        height: 16px;
+        margin-left: 2px;
+        vertical-align: -2px;
+        background: var(--ka-blue);
+        animation: blink 1s steps(2, start) infinite;
+      }
+
+      .caret.is-cyan {
+        background: var(--ka-cyan);
+      }
+
+      .chip {
+        height: 32px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 12px;
+        border-radius: 16px;
+        background: #fff;
+        border: 1px solid var(--ka-chip-line);
+        font-size: 13px;
+        line-height: 16px;
+        font-weight: 700;
+        color: var(--ka-mid);
+      }
+
+      .chip svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .ai {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        transform-origin: 0 100%;
+      }
+
+      .avatar {
+        width: 30px;
+        height: 30px;
+        flex: none;
+        border-radius: 50%;
+        background: #fff;
+        border: 1px solid var(--ka-chip-line);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .avatar svg {
+        width: 22px;
+        height: 22px;
+        margin-top: 3px;
+      }
+
+      .avatar.glow {
+        animation: glow 1.4s ease-out infinite;
+      }
+
+      .sources {
+        position: relative;
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 10px 0 0;
+        border-top: 1px solid var(--ka-chip-line);
+      }
+
+      .source {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 6px 8px;
+        margin: 0 -8px;
+        border-radius: 10px;
+        color: var(--ka-blue);
+      }
+
+      .source svg {
+        width: 16px;
+        height: 16px;
+        margin-top: 2px;
+      }
+
+      .source-text {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .source-publisher {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+      }
+
+      .source-title {
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      /* Marks the sources while the caption talks about them. */
+      .mark {
+        position: absolute;
+        left: 6px;
+        right: 6px;
+        bottom: 7px;
+        height: 60px;
+        border: 2px solid var(--ka-cyan);
+        border-radius: 14px;
+        box-shadow: 0 0 0 6px rgba(0, 164, 224, 0.14);
+      }
+
+      /* --- Dock ----------------------------------------------------------------- */
+
+      .dock {
+        flex: none;
+        position: relative;
+        z-index: 2;
+        height: 272px;
+        background: #fff;
+        border-top: 1px solid var(--ka-line-2);
+        box-shadow: 0 -8px 24px rgba(98, 104, 116, 0.05);
+        padding: 10px 16px 34px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .stage {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+
+      .meter {
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+
+      .rec-dot {
+        width: 10px;
+        height: 10px;
+        flex: none;
+        border-radius: 50%;
+        background: var(--ka-rec);
+        animation: blink-soft 1s ease-in-out infinite alternate;
+      }
+
+      .rec-time,
+      .clip-time {
+        flex: none;
+        min-width: 34px;
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .live {
+        width: 190px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+
+      .live span {
+        width: 4px;
+        flex: none;
+        border-radius: 2px;
+      }
+
+      .clip {
+        align-self: center;
+        padding: 0 16px 0 6px;
+        border-radius: 22px;
+        background: var(--ka-soft);
+      }
+
+      .clip .play {
+        width: 32px;
+        height: 32px;
+        background: var(--ka-navy);
+        color: #fff;
+      }
+
+      .clip .play svg {
+        width: 20px;
+        height: 20px;
+      }
+
+      .clip-wave {
+        height: 28px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .clip-wave span {
+        width: 3px;
+        flex: none;
+        border-radius: 2px;
+        background: var(--ka-mid);
+      }
+
+      .feedback {
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+
+      .feedback p {
+        margin: 0;
+        font-size: 15px;
+        line-height: 20px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        justify-items: center;
+      }
+
+      .control {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .control .round {
+        width: 52px;
+        height: 52px;
+      }
+
+      .control > span {
+        min-height: 16px;
+        font-size: 13px;
+        line-height: 16px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .is-quiet {
+        background: #fff;
+        border: 1px solid var(--ka-chip-line);
+        color: var(--ka-mid);
+      }
+
+      .bin-hint {
+        background: #fdecee;
+        color: var(--ka-rec);
+        opacity: 0.35;
+        transform: scale(0.9);
+      }
+
+      .placeholder {
+        visibility: hidden;
+      }
+
+      .mic-wrap {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .ring {
+        position: absolute;
+        inset: 6px;
+        border-radius: 50%;
+        background: var(--ka-rec);
+        opacity: 0.45;
+        animation: ka-pulse 1.8s ease-out infinite;
+      }
+
+      .ring-2 {
+        animation-delay: 0.9s;
+      }
+
+      .big-mic {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        background: #fff;
+        border: 1px solid var(--ka-line-2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow:
+          0 12px 40px rgba(98, 104, 116, 0.16),
+          0 6px 12px rgba(98, 104, 116, 0.08),
+          0 2px 2px rgba(98, 104, 116, 0.04);
+        transition:
+          transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+          background-color 0.15s;
+      }
+
+      .big-mic .glyph {
+        width: 36px;
+        height: 48px;
+        fill: none;
+        stroke: var(--ka-navy);
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .big-mic .glyph .body-fill {
+        fill: #fff;
+      }
+
+      .big-mic .glyph .accent {
+        stroke: var(--ka-cyan);
+      }
+
+      .big-mic .send {
+        width: 40px;
+        height: 40px;
+        stroke-width: 1.6;
+      }
+
+      .screen[data-state='press'] .big-mic {
+        background: var(--ka-rec);
+        border-color: var(--ka-rec);
+        transform: scale(1.08);
+      }
+
+      .screen[data-state='press'] .big-mic .glyph,
+      .screen[data-state='press'] .big-mic .glyph .accent {
+        stroke: #fff;
+      }
+
+      .screen[data-state='press'] .big-mic .glyph .body-fill {
+        fill: transparent;
+      }
+
+      .screen[data-state='review'] .big-mic {
+        background: var(--ka-gradient);
+        border: 0;
+        color: #fff;
+        box-shadow: 0 8px 16px rgba(0, 50, 125, 0.18);
+      }
+
+      .note {
+        margin: 0;
+        text-align: center;
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .home {
+        position: absolute;
+        z-index: 9;
+        left: 50%;
+        bottom: 8px;
+        width: 134px;
+        height: 5px;
+        margin-left: -67px;
+        border-radius: 3px;
+        background: #0c1424;
+      }
+
+      /* The customer's finger. */
+      .touch {
+        position: absolute;
+        z-index: 10;
+        left: 167px;
+        top: 688px;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: rgba(12, 20, 36, 0.28);
+        border: 2px solid rgba(255, 255, 255, 0.85);
+        box-shadow: 0 6px 16px rgba(12, 20, 36, 0.25);
+      }
+
+      /* --- Captions next to the phone -------------------------------------------- */
+
+      #col {
+        position: absolute;
+        left: 800px;
+        top: 0;
+        width: 980px;
+        height: 1080px;
+        display: grid;
+        align-items: center;
+      }
+
+      .cap {
+        grid-area: 1 / 1;
+      }
+
+      .kicker {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin: 0 0 26px;
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ka-blue);
+      }
+
+      .num {
+        width: 52px;
+        height: 52px;
+        flex: none;
+        border-radius: 50%;
+        background: var(--ka-gradient);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        letter-spacing: 0;
+      }
+
+      .cap h2 {
+        margin: 0;
+        font-size: 82px;
+        line-height: 92px;
+        font-weight: 300;
+        letter-spacing: -0.01em;
+      }
+
+      .cap h2 b {
+        font-weight: 500;
+      }
+
+      .sub {
+        margin: 26px 0 0;
+        font-size: 38px;
+        line-height: 50px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .bill {
+        width: 400px;
+        margin-top: 56px;
+        padding: 28px 32px;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: var(--ka-shadow-card), 0 4px 12px rgba(0, 50, 125, 0.08);
+        transform-origin: 20% 50%;
+        font-size: 24px;
+        line-height: 32px;
+      }
+
+      .bill .t {
+        font-weight: 700;
+      }
+
+      .bill i {
+        display: block;
+        height: 10px;
+        margin-top: 16px;
+        border-radius: 5px;
+        background: #e9edf3;
+      }
+
+      .bill .total {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 24px;
+        padding-top: 18px;
+        border-top: 2px solid var(--ka-chip-line);
+        font-size: 30px;
+        font-weight: 700;
+      }
+
+      .quote {
+        margin: 52px 0 0;
+        padding-left: 30px;
+        border-left: 6px solid var(--ka-cyan);
+        font-size: 50px;
+        line-height: 66px;
+        font-weight: 400;
+      }
+
+      .gloss {
+        margin: 22px 0 0 36px;
+        font-size: 30px;
+        line-height: 40px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      /* The bill of 1000 francs, split as the answer explains it. */
+      .split {
+        width: 900px;
+        margin-top: 60px;
+      }
+
+      .split-head {
+        display: flex;
+        justify-content: space-between;
+        font-size: 30px;
+        line-height: 38px;
+        color: var(--ka-mid);
+      }
+
+      .split-head b {
+        font-weight: 700;
+        color: var(--ka-navy);
+      }
+
+      .bar {
+        position: relative;
+        height: 68px;
+        margin-top: 14px;
+        border-radius: 14px;
+        background: #e9ecf1;
+        overflow: hidden;
+      }
+
+      .seg {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0;
+      }
+
+      .seg-ded {
+        left: 0;
+        background: var(--ka-navy);
+      }
+
+      .seg-cop {
+        left: 30%;
+        background: var(--ka-cyan);
+        border-left: 3px solid #f7f7f4;
+      }
+
+      .seg-ins {
+        left: 37%;
+        background: var(--insurer);
+        border-left: 3px solid #f7f7f4;
+      }
+
+      .legend {
+        position: relative;
+        height: 84px;
+        margin-top: 16px;
+        font-size: 28px;
+        line-height: 36px;
+      }
+
+      .legend div {
+        position: absolute;
+        top: 0;
+        white-space: nowrap;
+      }
+
+      .legend small {
+        display: block;
+        font-size: 24px;
+        line-height: 32px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .legend b {
+        font-weight: 700;
+      }
+
+      .l-ded {
+        left: 0;
+      }
+
+      .l-cop {
+        left: 30%;
+        color: var(--ka-blue);
+      }
+
+      .l-ins {
+        right: 0;
+        text-align: right;
+        color: var(--ka-mid);
+      }
+
+      .result {
+        display: flex;
+        align-items: flex-end;
+        gap: 72px;
+        margin-top: 44px;
+      }
+
+      .result .lab {
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .result .val {
+        font-size: 104px;
+        line-height: 108px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .result .other .val {
+        font-size: 60px;
+        line-height: 76px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .cap h2.small {
+        font-size: 68px;
+        line-height: 78px;
+      }
+
+      /* End card */
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 32px;
+      }
+
+      .brand .big-avatar {
+        width: 132px;
+        height: 132px;
+        flex: none;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid var(--ka-chip-line);
+        box-shadow: var(--ka-shadow-card);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .brand svg {
+        width: 96px;
+        height: 96px;
+        margin-top: 14px;
+      }
+
+      .brand .name {
+        font-size: 120px;
+        line-height: 124px;
+        font-weight: 300;
+        letter-spacing: -0.02em;
+      }
+
+      .tagline {
+        margin: 34px 0 0;
+        font-size: 52px;
+        line-height: 64px;
+        font-weight: 300;
+      }
+
+      .checks {
+        list-style: none;
+        margin: 46px 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        font-size: 38px;
+        line-height: 48px;
+      }
+
+      .checks li {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+      }
+
+      .checks .tick {
+        width: 48px;
+        height: 48px;
+        flex: none;
+        border-radius: 50%;
+        background: var(--ka-gradient);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .checks .tick svg {
+        width: 28px;
+        height: 28px;
+        stroke-width: 2.4;
+      }
+
+      .fine {
+        margin: 44px 0 0;
+        font-size: 26px;
+        line-height: 34px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      /* Play again: only while the mouse moves. */
+      #replay {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        padding: 10px 18px;
+        border: 1px solid var(--ka-chip-line);
+        border-radius: 22px;
+        background: #fff;
+        color: var(--ka-navy);
+        font: 500 14px/20px var(--ka-font);
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+
+      body.mouse #replay {
+        opacity: 1;
+      }
+
+      body:not(.mouse) {
+        cursor: none;
+      }
+
+      @keyframes ka-pulse {
+        0% {
+          transform: scale(1);
+          opacity: 0.55;
+        }
+        100% {
+          transform: scale(1.75);
+          opacity: 0;
+        }
+      }
+      @keyframes blink {
+        to {
+          visibility: hidden;
+        }
+      }
+      @keyframes blink-soft {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0.25;
+        }
+      }
+      @keyframes shimmer {
+        from {
+          background-position: -240px 0;
+        }
+        to {
+          background-position: 240px 0;
+        }
+      }
+      @keyframes working {
+        0%,
+        100% {
+          transform: scale(0.7);
+          opacity: 0.5;
+        }
+        50% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      @keyframes glow {
+        0% {
+          box-shadow: 0 0 0 0 rgba(0, 164, 224, 0.45);
+        }
+        100% {
+          box-shadow: 0 0 0 10px rgba(0, 164, 224, 0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
+        <symbol id="i-volume" viewBox="0 0 24 24">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4zM15.5 9.5a3.6 3.6 0 0 1 0 5M18 7a7.2 7.2 0 0 1 0 10" />
+        </symbol>
+        <symbol id="i-keyboard" viewBox="0 0 24 24">
+          <rect x="2.5" y="6" width="19" height="12" rx="2" />
+          <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9.5 14h5" />
+        </symbol>
+        <symbol id="i-attach" viewBox="0 0 24 24">
+          <path
+            d="M19.5 11.5l-7.8 7.8a4.9 4.9 0 0 1-7-7l8.3-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.2 8.1a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"
+          />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.5v13l10.5-6.5z" /></symbol>
+        <symbol id="i-notes" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" /></symbol>
+        <symbol id="i-open" viewBox="0 0 24 24">
+          <path d="M14 4h6v6M20 4l-9 9M18 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5.5" />
+        </symbol>
+        <symbol id="i-delete" viewBox="0 0 24 24">
+          <path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7M10 11v5M14 11v5" />
+        </symbol>
+        <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+        <symbol id="i-salus" viewBox="0 0 120 120">
+          <path
+            class="sf"
+            d="M7 112V69A11 11 0 0 1 18 58H50C60 58 66 52 68 44L74 25A7.5 7.5 0 0 1 88.5 28.5L73 66C70 73 61 75 61 84V112A3 3 0 0 1 58 115H10A3 3 0 0 1 7 112Z"
+          />
+          <path d="M19 92V115" />
+          <circle class="sf" cx="39" cy="35" r="17" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <div id="stage">
+      <div id="phone">
+        <div class="phone">
+          <div class="screen" id="screen" data-state="idle">
+            <div class="island"></div>
+            <div class="statusbar">
+              <span>9:41</span>
+              <svg viewBox="0 0 74 14" aria-hidden="true">
+                <rect x="0" y="9" width="3.4" height="5" rx="1" />
+                <rect x="5.2" y="6.4" width="3.4" height="7.6" rx="1" />
+                <rect x="10.4" y="3.6" width="3.4" height="10.4" rx="1" />
+                <rect x="15.6" y="0.6" width="3.4" height="13.4" rx="1" />
+                <path
+                  d="M34 3.2c2.7 0 5.1 1 6.9 2.800l1.200-1.300A11.600 11.600 0 0 0 34 1.300c-3.100 0-6 1.200-8.100 3.400l1.200 1.300A9.700 9.700 0 0 1 34 3.200zm0 3.700c1.700 0 3.200.6 4.400 1.700l1.200-1.300A8.200 8.200 0 0 0 34 5c-2.100 0-4.100.800-5.600 2.300l1.200 1.300A6.300 6.300 0 0 1 34 6.900zm0 3.600c-1 0-1.800.4-2.500 1L34 14l2.500-2.500c-.7-.6-1.500-1-2.500-1z"
+                />
+                <rect x="48.500" y="1" width="21" height="12" rx="3.400" fill="none" stroke="#0c1424" opacity="0.4" />
+                <rect x="50.200" y="2.700" width="17.600" height="8.600" rx="2" />
+                <rect x="71" y="4.800" width="1.800" height="4.400" rx="0.900" opacity="0.5" />
+              </svg>
+            </div>
+
+            <header class="header">
+              <span class="btn"><svg class="i" style="width: 22px; height: 22px"><use href="#i-back" /></svg></span>
+              <div class="heading">
+                <h1>Salus</h1>
+                <p>For general health questions</p>
+              </div>
+              <span class="btn"><svg class="i"><use href="#i-volume" /></svg></span>
+            </header>
+
+            <div class="body">
+              <div class="empty" id="empty">
+                <svg class="salus" style="--f: var(--ka-bg)"><use href="#i-salus" /></svg>
+                <h2>How can I help?</h2>
+                <p>Hold the microphone below and say what’s on your mind. Or tap it once to speak hands-free.</p>
+              </div>
+
+              <div class="chat">
+                <div class="chat-inner">
+                  <p class="day" id="day">Today</p>
+
+                  <div class="user-voice" id="voice">
+                    <div class="bubble user voice">
+                      <div class="voice-row">
+                        <span class="round play"><svg class="i"><use href="#i-play" /></svg></span>
+                        <div class="wave" id="wave"></div>
+                      </div>
+                      <div class="duration">0:03</div>
+                      <div class="grow" id="trWrap">
+                        <div class="transcript">
+                          <div class="shimmer-lines" id="shim">
+                            <span class="shimmer" style="width: 200px"></span>
+                            <span class="shimmer" style="width: 140px"></span>
+                          </div>
+                          <p id="trP"><span id="trT"></span><span class="caret is-cyan" id="trCaret"></span></p>
+                        </div>
+                      </div>
+                    </div>
+                    <span class="chip"><svg class="i"><use href="#i-notes" /></svg>Hide text</span>
+                  </div>
+
+                  <div class="ai" id="ai">
+                    <div class="avatar" id="avatar">
+                      <svg class="salus"><use href="#i-salus" /></svg>
+                    </div>
+                    <div class="bubble bot working" id="working">
+                      <span class="working-dot"></span>
+                      <p>We’re working on your request …</p>
+                    </div>
+                    <div class="bubble bot" id="answer">
+                      <p><span id="ansT"></span><span class="caret" id="ansCaret"></span></p>
+                      <div class="grow" id="srcWrap">
+                        <ul class="sources">
+                          <li class="source">
+                            <svg class="i"><use href="#i-open" /></svg>
+                            <span class="source-text">
+                              <span class="source-publisher">Federal Office of Public Health</span>
+                              <span class="source-title">Health insurance: cost sharing</span>
+                            </span>
+                          </li>
+                        </ul>
+                      </div>
+                      <span class="mark" id="mark"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dock">
+              <div class="stage">
+                <div class="meter" data-st="press">
+                  <span class="rec-dot"></span>
+                  <span class="rec-time" id="recTime">0:00</span>
+                  <div class="live" id="live"></div>
+                </div>
+                <div class="meter clip" data-st="review">
+                  <span class="round play"><svg class="i"><use href="#i-play" /></svg></span>
+                  <div class="clip-wave" id="clipWave"></div>
+                  <span class="clip-time">0:03</span>
+                </div>
+                <div class="feedback">
+                  <p data-st="idle sent">Hold and speak, or tap once for hands-free.</p>
+                  <p data-st="press">I’m listening. Let go when you’re done.</p>
+                  <p data-st="review">Listen back, delete or send.</p>
+                </div>
+              </div>
+
+              <div class="controls">
+                <div class="control" data-st="idle sent">
+                  <span class="round is-quiet"><svg class="i"><use href="#i-keyboard" /></svg></span>
+                  <span>Type</span>
+                </div>
+                <div class="control" data-st="press">
+                  <span class="round bin-hint"><svg class="i"><use href="#i-delete" /></svg></span>
+                  <span>Swipe</span>
+                </div>
+                <div class="control" data-st="review">
+                  <span class="round is-quiet"><svg class="i"><use href="#i-delete" /></svg></span>
+                  <span>Delete</span>
+                </div>
+
+                <div class="mic-wrap">
+                  <div class="ring" data-st="press"></div>
+                  <div class="ring ring-2" data-st="press"></div>
+                  <div class="big-mic">
+                    <svg class="glyph" viewBox="0 0 120 160" data-st="idle press sent">
+                      <rect class="body-fill" x="34" y="8" width="52" height="88" rx="26" stroke-width="7" />
+                      <path class="accent" d="M48 22v20M60 18v24M72 22v20" stroke-width="6" />
+                      <path d="M37 56h46M37 68h46" stroke-width="6" />
+                      <path d="M16 60v16a44 44 0 0 0 88 0V60" stroke-width="7" />
+                      <path d="M60 120v24M40 148h40" stroke-width="7" />
+                    </svg>
+                    <svg class="i send" data-st="review"><use href="#i-up" /></svg>
+                  </div>
+                </div>
+
+                <div class="control" data-st="idle review sent">
+                  <span class="round is-quiet"><svg class="i"><use href="#i-attach" /></svg></span>
+                  <span>File</span>
+                </div>
+                <div class="control" data-st="press">
+                  <span class="round placeholder"></span>
+                  <span>&nbsp;</span>
+                </div>
+              </div>
+
+              <p class="note" id="note">General information, not a diagnosis. In an emergency: 144.</p>
+            </div>
+
+            <div class="home"></div>
+            <div class="touch" id="touch"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="col">
+        <!-- 0: the situation -->
+        <div class="cap" id="c0">
+          <p class="kicker" id="c0k">A first doctor’s bill</p>
+          <h2 id="c0h">How much of it<br />do <b>I</b> pay?</h2>
+          <div class="bill" id="c0b">
+            <div class="t">Doctor’s bill</div>
+            <i style="width: 82%"></i>
+            <i style="width: 58%"></i>
+            <div class="total"><span>Total</span><span>CHF 1’000.00</span></div>
+          </div>
+        </div>
+
+        <!-- 1: ask -->
+        <div class="cap" id="c1">
+          <p class="kicker" id="c1k"><span class="num">1</span>Ask out loud</p>
+          <h2 id="c1h">In your own words.<br />In <b>Swiss German</b>.</h2>
+          <p class="quote" id="quote"></p>
+          <p class="gloss" id="gloss">“My deductible is 300 francs and the bill is 1’000. How much do I pay myself?”</p>
+        </div>
+
+        <!-- 2: the calculation -->
+        <div class="cap" id="c2">
+          <p class="kicker" id="c2k"><span class="num">2</span>Get the calculation</p>
+          <h2 class="small" id="c2h"><b>Step by step</b>, not just a number.</h2>
+          <div class="split" id="split">
+            <div class="split-head"><span>Doctor’s bill</span><b>CHF 1’000</b></div>
+            <div class="bar">
+              <div class="seg seg-ded" id="segDed"></div>
+              <div class="seg seg-cop" id="segCop"></div>
+              <div class="seg seg-ins" id="segIns"></div>
+            </div>
+            <div class="legend">
+              <div class="l-ded" id="lDed"><b>300</b> deductible<small>paid first</small></div>
+              <div class="l-cop" id="lCop"><b>70</b> co-payment<small>10 % of the other 700</small></div>
+              <div class="l-ins" id="lIns"><b>630</b> insurer<small>the rest</small></div>
+            </div>
+            <div class="result">
+              <div id="rYou">
+                <div class="lab">You pay</div>
+                <div class="val">CHF <span id="nYou">0</span></div>
+              </div>
+              <div class="other" id="rIns">
+                <div class="lab">The insurer covers</div>
+                <div class="val">CHF <span id="nIns">0</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3: the source -->
+        <div class="cap" id="c3">
+          <p class="kicker" id="c3k"><span class="num">3</span>Check the source</p>
+          <h2 id="c3h">Official sources,<br /><b>named and linked</b>.</h2>
+          <p class="sub" id="c3s">One tap opens the page the answer rests on.</p>
+        </div>
+
+        <!-- End card -->
+        <div class="cap" id="c4">
+          <div class="brand" id="c4b">
+            <div class="big-avatar"><svg class="salus"><use href="#i-salus" /></svg></div>
+            <div class="name">Salus</div>
+          </div>
+          <p class="tagline" id="c4t">The voice assistant that explains<br />what a medical bill costs you.</p>
+          <ul class="checks">
+            <li id="k1"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Understands Swiss German</li>
+            <li id="k2"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Shows the calculation step by step</li>
+            <li id="k3"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Names and links official sources</li>
+          </ul>
+          <p class="fine" id="c4f">General information, no personal recommendation · Built on Apertus</p>
+        </div>
+      </div>
+    </div>
+
+    <button id="replay" type="button">Play again (Space)</button>
+
+    <script>
+      'use strict';
+
+      // --- What is said and shown -------------------------------------------------
+
+      const DURATION = 19;
+      const SPOKEN = '«Mini Franchise isch 300 Frangge und d\u00a0Rächnig 1000. Wie vyl muess i\u00a0sälber zahle?»';
+      const TRANSCRIPT =
+        'Meine Franchise ist 300 Franken und die Rechnung 1000. Wie viel muss ich selber zahlen?';
+      const ANSWER =
+        'First you pay your deductible of 300 francs yourself. On the remaining 700 francs, you pay a ' +
+        'co-payment of 10 percent, which is 70 francs. Together you pay 370 francs: 300 francs deductible ' +
+        'and 70 francs co-payment. The insurer covers 630 francs.';
+
+      // Seconds at which things happen in the phone.
+      const T = {
+        press: 2.9,
+        release: 6.0,
+        send: 6.75,
+        transcript: 6.95,
+        transcribed: 7.45,
+        transcriptEnd: 8.15,
+        working: 7.7,
+        answer: 8.7,
+        answerEnd: 12.2,
+        sources: 12.4,
+      };
+
+      // --- Small animation engine: every value is a function of the time ----------
+
+      const $ = (selector) => document.querySelector(selector);
+      const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+      const EASE = {
+        lin: (p) => p,
+        out: (p) => 1 - Math.pow(1 - p, 3),
+        inOut: (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+        back: (p) => 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2),
+      };
+
+      /** element -> property -> tweens in order of time */
+      const tracks = new Map();
+
+      /** From second `at`, for `dur` seconds, property `prop` of the element goes from `a` to `b`. */
+      function tween(selector, prop, at, dur, a, b, ease = 'out') {
+        const el = $(selector);
+        if (!tracks.has(el)) tracks.set(el, {});
+        const props = tracks.get(el);
+        (props[prop] ??= []).push({ t0: at, t1: at + dur, a, b, ease });
+      }
+
+      function sample(list, t) {
+        let value = list[0].a;
+        for (const k of list) {
+          if (t >= k.t1) value = k.b;
+          else if (t >= k.t0) return k.a + (k.b - k.a) * EASE[k.ease]((t - k.t0) / (k.t1 - k.t0));
+          else break;
+        }
+        return value;
+      }
+
+      function show(selector, at, { dur = 0.5, x = 0, y = 26, s = 1, ease = 'out' } = {}) {
+        tween(selector, 'o', at, Math.min(dur, 0.4), 0, 1);
+        if (x) tween(selector, 'x', at, dur, x, 0, ease);
+        if (y) tween(selector, 'y', at, dur, y, 0, ease);
+        if (s !== 1) tween(selector, 's', at, dur, s, 1, ease);
+      }
+
+      function hide(selector, at, { dur = 0.3, y = -18 } = {}) {
+        tween(selector, 'o', at, dur, 1, 0, 'inOut');
+        if (y) tween(selector, 'y', at, dur, 0, y, 'inOut');
+      }
+
+      function applyTweens(t) {
+        for (const [el, props] of tracks) {
+          const style = el.style;
+          if (props.o) {
+            const o = sample(props.o, t);
+            style.opacity = o;
+            style.visibility = o < 0.003 ? 'hidden' : 'visible';
+          }
+          if (props.x || props.y || props.s || props.r) {
+            const x = props.x ? sample(props.x, t) : 0;
+            const y = props.y ? sample(props.y, t) : 0;
+            const s = props.s ? sample(props.s, t) : 1;
+            const r = props.r ? sample(props.r, t) : 0;
+            style.transform = `translate(${x}px, ${y}px) scale(${s}) rotate(${r}deg)`;
+          }
+          if (props.w) style.width = sample(props.w, t) + '%';
+          if (props.h) style.maxHeight = sample(props.h, t) + 'px';
+        }
+      }
+
+      // --- The timeline ------------------------------------------------------------
+
+      // Phone and the situation.
+      show('#phone', 0.15, { dur: 0.9, y: 70, s: 0.94 });
+      show('#c0k', 0.5);
+      show('#c0h', 0.65);
+      show('#c0b', 0.95, { dur: 0.6, y: 40, s: 0.9, ease: 'back' });
+      tween('#c0b', 'r', 0.95, 0.6, -8, -3);
+      hide('#c0', 2.6);
+
+      // The finger: holds the microphone, lets go, taps send.
+      tween('#touch', 'o', 2.4, 0.25, 0, 1);
+      tween('#touch', 'y', 2.4, 0.45, 70, 0, 'inOut');
+      tween('#touch', 's', T.press - 0.05, 0.12, 1, 0.8);
+      tween('#touch', 's', T.release, 0.15, 0.8, 1);
+      tween('#touch', 'o', T.release + 0.05, 0.2, 1, 0);
+      tween('#touch', 'o', T.send - 0.35, 0.15, 0, 1);
+      tween('#touch', 's', T.send - 0.1, 0.1, 1, 0.8);
+      tween('#touch', 's', T.send + 0.02, 0.12, 0.8, 1);
+      tween('#touch', 'o', T.send + 0.1, 0.2, 1, 0);
+
+      // 1: ask out loud.
+      show('#c1k', 2.9);
+      show('#c1h', 3.0);
+      show('#quote', 3.2, { y: 0 });
+      show('#gloss', 5.5, { y: 12 });
+      hide('#c1', 7.9);
+
+      // In the phone: the question goes out, the answer comes in.
+      tween('#empty', 'o', T.send, 0.25, 1, 0);
+      show('#voice', T.send + 0.03, { dur: 0.45, x: 26, y: 30, s: 0.6, ease: 'back' });
+      show('#day', T.send, { y: 0 });
+      tween('#trWrap', 'h', T.transcript, 0.25, 0, 52);
+      tween('#trWrap', 'h', T.transcribed, 0.35, 52, 120);
+      show('#ai', T.working, { dur: 0.35, x: -14, y: 10, s: 0.94 });
+      tween('#srcWrap', 'h', T.sources, 0.4, 0, 90);
+      tween('#srcWrap', 'o', T.sources + 0.05, 0.35, 0, 1);
+
+      // 2: the calculation, in step with the sentences of the answer.
+      show('#c2k', 8.2);
+      show('#c2h', 8.3);
+      show('#split', 8.45);
+      tween('#segDed', 'w', 8.9, 0.6, 0, 30, 'inOut');
+      show('#lDed', 9.1, { y: 10 });
+      show('#rYou', 8.9, { y: 14 });
+      tween('#segCop', 'w', 10.0, 0.6, 0, 7, 'inOut');
+      show('#lCop', 10.2, { y: 10 });
+      tween('#segIns', 'w', 11.7, 0.6, 0, 63, 'inOut');
+      show('#lIns', 11.9, { y: 10 });
+      show('#rIns', 11.7, { y: 14 });
+      hide('#c2', 13.0);
+
+      // 3: the source.
+      show('#c3k', 13.3);
+      show('#c3h', 13.4);
+      show('#c3s', 13.6);
+      tween('#mark', 'o', 13.3, 0.3, 0, 1);
+      tween('#mark', 's', 13.3, 0.45, 1.12, 1, 'back');
+      tween('#mark', 'o', 15.3, 0.4, 1, 0);
+      hide('#c3', 15.3);
+
+      // End card.
+      show('#c4b', 15.6, { dur: 0.6, y: 30 });
+      show('#c4t', 15.85);
+      show('#k1', 16.3, { x: -20, y: 0 });
+      show('#k2', 16.6, { x: -20, y: 0 });
+      show('#k3', 16.9, { x: -20, y: 0 });
+      show('#c4f', 17.4, { y: 0 });
+
+      // --- What does not fit a tween: text that is typed, bars that move ----------
+
+      /** The same "random" number between 0 and 1 for the same i, so every run looks alike. */
+      const noise = (i) => {
+        const v = Math.sin(i * 12.9898) * 43758.5453;
+        return v - Math.floor(v);
+      };
+
+      function bars(selector, count, low, high) {
+        const el = $(selector);
+        for (let i = 0; i < count; i++) {
+          const span = document.createElement('span');
+          const hump = 0.45 + 0.55 * Math.sin((i / (count - 1)) * Math.PI);
+          span.style.height = Math.round(low + (high - low) * noise(i + 3) * hump) + 'px';
+          el.append(span);
+        }
+        return [...el.children];
+      }
+
+      bars('#wave', 30, 5, 30);
+      bars('#clipWave', 30, 4, 26);
+      const liveBars = bars('#live', 27, 4, 4);
+
+      // The spoken question appears word by word while the customer speaks.
+      const words = SPOKEN.split(' ').map((word) => {
+        const span = document.createElement('span');
+        span.textContent = word + ' ';
+        $('#quote').append(span);
+        return span;
+      });
+
+      const screen = $('#screen');
+      let shownState = null;
+      const stateful = [...document.querySelectorAll('[data-st]')].map((el) => [el, el.dataset.st.split(' ')]);
+      const typed = (text, t, from, to) => text.slice(0, Math.round(clamp((t - from) / (to - from)) * text.length));
+      const count = (t, from, dur, a, b) => Math.round(a + (b - a) * EASE.inOut(clamp((t - from) / dur)));
+
+      function frame(t) {
+        const state = t < T.press ? 'idle' : t < T.release ? 'press' : t < T.send ? 'review' : 'sent';
+        if (shownState !== state) {
+          shownState = state;
+          screen.dataset.state = state;
+          for (const [el, states] of stateful) {
+            const on = states.includes(state);
+            if (el instanceof SVGElement) el.style.display = on ? '' : 'none';
+            else el.hidden = !on;
+          }
+        }
+
+        // Recording: the clock and the level of the voice.
+        const spoken = clamp(t - T.press, 0, T.release - T.press);
+        $('#recTime').textContent = '0:0' + Math.floor(spoken);
+        liveBars.forEach((bar, i) => {
+          const level = Math.abs(Math.sin(t * 7.3 + i * 0.9) * Math.sin(t * 3.1 + i * 0.37));
+          const loud = 4 + 26 * level * (0.4 + 0.6 * noise(i + Math.floor(t * 6)));
+          bar.style.height = loud.toFixed(1) + 'px';
+          bar.style.background = loud > 17 ? 'var(--ka-cyan)' : 'var(--ka-navy)';
+        });
+        words.forEach((word, i) => {
+          const at = 3.25 + (i / words.length) * 2.55;
+          word.style.opacity = 0.12 + 0.88 * clamp((t - at) / 0.2);
+        });
+
+        // Chat.
+        const sent = t >= T.send;
+        $('#voice').hidden = !sent;
+        $('#day').hidden = !sent;
+        $('#note').style.visibility = sent ? 'hidden' : 'visible';
+        $('#shim').hidden = t >= T.transcribed;
+        $('#trP').hidden = t < T.transcribed;
+        $('#trT').textContent = typed(TRANSCRIPT, t, T.transcribed, T.transcriptEnd);
+        $('#trCaret').hidden = t >= T.transcriptEnd;
+
+        $('#ai').hidden = t < T.working;
+        $('#working').hidden = t >= T.answer;
+        $('#answer').hidden = t < T.answer;
+        $('#ansT').textContent = typed(ANSWER, t, T.answer, T.answerEnd);
+        $('#ansCaret').hidden = t >= T.answerEnd;
+        $('#avatar').classList.toggle('glow', t < T.answerEnd);
+        $('#srcWrap').hidden = t < T.sources;
+
+        // The amounts next to the phone count up with the bar.
+        $('#nYou').textContent = t < 10 ? count(t, 8.9, 0.6, 0, 300) : count(t, 10.0, 0.6, 300, 370);
+        $('#nIns').textContent = count(t, 11.7, 0.6, 0, 630);
+      }
+
+      // --- Clock -------------------------------------------------------------------
+
+      const params = new URLSearchParams(location.search);
+      const still = params.has('t') ? Number(params.get('t')) : null;
+      const repeat = params.has('loop');
+      let startedAt = null;
+
+      function tick(now) {
+        if (startedAt === null) startedAt = now;
+        let t = still ?? (now - startedAt) / 1000;
+        if (still === null && repeat && t > DURATION + 1.5) {
+          startedAt = now;
+          t = 0;
+        }
+        t = Math.min(t, DURATION);
+        applyTweens(t);
+        frame(t);
+        requestAnimationFrame(tick);
+      }
+
+      function fit() {
+        const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+        $('#stage').style.transform = `scale(${scale})`;
+      }
+
+      function replay() {
+        startedAt = null;
+      }
+
+      let mouseTimer = 0;
+      addEventListener('mousemove', () => {
+        document.body.classList.add('mouse');
+        clearTimeout(mouseTimer);
+        mouseTimer = setTimeout(() => document.body.classList.remove('mouse'), 2000);
+      });
+      addEventListener('keydown', (event) => {
+        if (event.code === 'Space' || event.code === 'Enter') {
+          event.preventDefault();
+          replay();
+        }
+      });
+      addEventListener('click', replay);
+      addEventListener('resize', fit);
+      fit();
+
+      // Wait for the font, so the first second is not drawn in the fallback font.
+      const fonts = document.fonts?.ready ?? Promise.resolve();
+      Promise.race([fonts, new Promise((done) => setTimeout(done, 1200))]).then(() => requestAnimationFrame(tick));
+    </script>
+  </body>
+</html>
