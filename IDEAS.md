@@ -22,6 +22,15 @@ Not developed yet.
   4. A judge that needs no person, checked against those verdicts, and a set of test
      cases that is held back. Only then: a model proposes a knowledge base entry or a
      prompt change for a failed case, the evaluation runs, and a person approves it.
+- **Backend address for the iOS and Android apps.** `ASSISTANT_API_URL`
+  (`src/frontend/src/app/pages/assistant/assistant-api.ts`) is empty, and neither
+  `app.config.ts` nor `capacitor.config.ts` sets it, so in the native apps `/ask`,
+  `/feedback` (and, with the voice call, `/ask/stream` and `/speak`) go to the app's own
+  bundle, where no backend answers. Needs a configurable base URL for native builds
+  (and `/speak` on the TTS service, which the web app reaches through nginx). CORS is
+  already configurable (`CORS_ORIGINS` in the backend and the TTS service), but
+  `.env.example` sets it empty, which allows no origin: set it to the app's origins
+  (`capacitor://localhost` on iOS, `https://localhost` on Android, Capacitor's defaults).
 - Enhance the examples with generation?
 - **Several documents per question.** Today `/ask` reads one `document` and the frontend
   sends only the first attachment. Decided so far:
