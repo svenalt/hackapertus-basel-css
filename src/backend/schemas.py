@@ -51,6 +51,7 @@ class Turn(BaseModel):
 
 
 class Source(BaseModel):
+    id: str | None = Field(None, description="Id of the knowledge base entry (file name in kb/ without .md)")
     title: str
     url: str | None = None
     excerpt: str | None = None

@@ -45,6 +45,8 @@
         "insurer": 630
       },
       "expected_amounts_source": "printed on the bill: 'Ihr Anteil in dieser Abrechnung: CHF 570.00', 'Vergütung durch Ihre Krankenversicherung: CHF 630.00'",
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -88,6 +90,8 @@
         "insurer": 0
       },
       "expected_amounts_source": "printed on the bill: 'Ihr Anteil in dieser Abrechnung: CHF 1'200.00', 'Vergütung durch Ihre Krankenversicherung: CHF 0.00'",
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
       "requires_citation": true,
       "requires_next_step": false
     }

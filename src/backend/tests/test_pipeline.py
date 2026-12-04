@@ -97,7 +97,7 @@ def numbers(rechnung=None, franchise=None, angerechnet=None, kind=None):
     }
 
 
-def reply(text, quellen=("Q1",), antwortart="erklaeren", sprache="de", rueckfrage=None, anliegen="versicherung"):
+def reply(text, quellen=("franchise",), antwortart="erklaeren", sprache="de", rueckfrage=None, anliegen="versicherung"):
     return {
         "anliegen": anliegen,
         "antwortart": antwortart,
@@ -121,7 +121,7 @@ QUESTION_2 = "Meine Franchise beträgt 300 Franken und ich bekomme eine Arztrech
 def test_question_2_uses_the_calculator_not_the_model(kb, monkeypatch):
     calls = fake_llm(
         monkeypatch,
-        reply("Zuerst 300 Franken Franchise, dann 70 Franken Selbstbehalt, total 370 Franken.", ["Q1", "Q2"]),
+        reply("Zuerst 300 Franken Franchise, dann 70 Franken Selbstbehalt, total 370 Franken.", ["franchise", "selbstbehalt"]),
         numbers(1000, 300, angerechnet=0),
     )
     result = ask(QUESTION_2)
@@ -144,7 +144,7 @@ STEPS_QUESTION_2 = (
 
 
 def test_code_writes_the_calculation_steps_when_the_model_asks_for_them(kb, monkeypatch):
-    fake_llm(monkeypatch, reply("RECHENWEG", ["Q1"]), numbers(1000, 300))
+    fake_llm(monkeypatch, reply("RECHENWEG", ["franchise"]), numbers(1000, 300))
     result = ask(QUESTION_2)
     assert (result.type, result.text) == ("answer", STEPS_QUESTION_2)
     assert result.calculation.insured_pays_chf == 370
@@ -359,10 +359,11 @@ def test_answer_language_is_that_of_the_question_and_the_app_language_is_a_hint(
 
 
 def test_sources_come_from_the_knowledge_base_in_the_question_language(kb, monkeypatch):
-    fake_llm(monkeypatch, reply("La quote-part…", ["Q2", "Q2", "Q9"], sprache="fr"))
+    fake_llm(monkeypatch, reply("La quote-part…", ["selbstbehalt", "selbstbehalt", "unfall"], sprache="fr"))
     result = ask()
     assert [source.url for source in result.sources] == ["https://example.org/fr/selbstbehalt"]
     assert result.sources[0].title == "Selbstbehalt (KVV Art. 103)"
+    assert result.sources[0].id == "selbstbehalt"  # what the evaluation compares with the entries a case requires
     assert result.uncertainty.startswith("Information générale")
 
 
@@ -477,9 +478,9 @@ def test_fields_as_text_for_both_schemas(kb):
 
     assert '"rechnung_chf" (Zahl oder null)' in pipeline._fields_as_text(NUMBERS_SCHEMA)
     assert '"kind" (true oder false oder null)' in pipeline._fields_as_text(NUMBERS_SCHEMA)
-    answer_fields = pipeline._fields_as_text(answer_schema(["Q1", "Q2"]))
+    answer_fields = pipeline._fields_as_text(answer_schema(["franchise", "selbstbehalt"]))
     assert '"antwortart" (einer von: erklaeren, rueckfrage, keine_empfehlung, weiterleiten)' in answer_fields
-    assert '"verwendete_quellen" (Liste aus: Q1, Q2)' in answer_fields
+    assert '"verwendete_quellen" (Liste aus: franchise, selbstbehalt)' in answer_fields
     assert '"rueckfrage" (Text oder null)' in answer_fields
 
 
@@ -487,10 +488,10 @@ def test_prompt_and_schema_use_the_knowledge_base(kb, monkeypatch):
     calls = fake_llm(monkeypatch, reply("Keine Empfehlung.", antwortart="keine_empfehlung"))
     ask()
     schema = calls[0]["schema"]["properties"]
-    assert schema["verwendete_quellen"]["items"]["enum"] == ["Q1", "Q2"]
+    assert schema["verwendete_quellen"]["items"]["enum"] == ["franchise", "selbstbehalt"]
     assert schema["antwortart"]["enum"] == ["erklaeren", "rueckfrage", "keine_empfehlung", "weiterleiten"]
     assert schema["anliegen"]["enum"] == ["medizinischer_rat", "arztbesuch_und_kosten", "versicherung"]
-    assert "[Q1] Franchise (Quelle: KVV Art. 103, Stand 2026)" in calls[0]["system"]
+    assert "[franchise] Franchise (Quelle: KVV Art. 103, Stand 2026)" in calls[0]["system"]
 
 
 def gateway(monkeypatch, contents: list[str], finish_reason="stop") -> list[dict]:
@@ -770,7 +771,7 @@ def test_deductible_question_for_a_child_in_the_language_of_the_question(kb, mon
 
 def test_corrected_deductible_is_calculated_with(kb, monkeypatch):
     history = [("user", "Rechnung 1000 Franken, Franchise 250 Franken"), ("assistant", "Wie hoch ist die Franchise auf Ihrer Police?")]
-    fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["franchise"]), numbers(1000, 300))
     result = ask("Entschuldigung, 300 Franken", history)
     assert result.type == "answer"
     assert result.calculation.insured_pays_chf == 370
@@ -779,7 +780,7 @@ def test_corrected_deductible_is_calculated_with(kb, monkeypatch):
 def test_one_model_for_numbers_and_answer(kb, monkeypatch):
     monkeypatch.setenv("LLM_NAME", "apertus-test")
     monkeypatch.delenv("LLM_NAME_SMALL", raising=False)
-    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["franchise"]), numbers(1000, 300))
     ask(QUESTION_2)
     assert [call["model"] for call in calls] == ["apertus-test", "apertus-test"]
 
@@ -787,7 +788,7 @@ def test_one_model_for_numbers_and_answer(kb, monkeypatch):
 def test_small_model_copies_the_numbers_of_a_first_question_and_the_large_one_answers(kb, monkeypatch):
     monkeypatch.setenv("LLM_NAME", "apertus-large")
     monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
-    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["franchise"]), numbers(1000, 300))
     assert ask(QUESTION_2).calculation.insured_pays_chf == 370
     assert [(call["name"], call["model"]) for call in calls] == [("zahlen", "apertus-small"), ("antwort", "apertus-large")]
 
@@ -796,7 +797,7 @@ def test_large_model_copies_the_numbers_in_a_follow_up_turn(kb, monkeypatch):
     # The small model did not take a bare "300" as the reply to the question about the deductible.
     monkeypatch.setenv("LLM_NAME", "apertus-large")
     monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
-    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["franchise"]), numbers(1000, 300))
     history = [("user", "Ich habe eine Rechnung von 1000 Franken."), ("assistant", "Wie hoch ist Ihre Franchise?")]
     assert ask("300", history).calculation.insured_pays_chf == 370
     assert [(call["name"], call["model"]) for call in calls] == [("zahlen", "apertus-large"), ("antwort", "apertus-large")]
@@ -958,7 +959,7 @@ def answer_pieces(text: str, antwortart="erklaeren") -> list[str]:
         f'{{"anliegen": "versicherung", "antwortart": "{antwortart}", "naechster_schritt": "Kundenservice anrufen.", ',
         '"rueckfrage": null, "sprache": "de", "te',
         f'xt": "{text}", ',
-        '"unsicherheit": null, "verwendete_quellen": ["Q1"]}',
+        '"unsicherheit": null, "verwendete_quellen": ["franchise"]}',
     ]
 
 
@@ -1010,7 +1011,7 @@ def test_streamed_answer_is_put_together(kb, monkeypatch):
     whole = (
         '{"anliegen": "versicherung", "antwortart": "erklaeren", "naechster_schritt": null, "rueckfrage": null, '
         '"sprache": "de", "text": "Die Franchise ist ein fester Jahresbetrag.", "unsicherheit": null, '
-        '"verwendete_quellen": ["Q1"]}'
+        '"verwendete_quellen": ["franchise"]}'
     )
     pieces = [whole[start : start + 25] for start in range(0, len(whole), 25)]
     _, read = streaming_gateway(monkeypatch, pieces)

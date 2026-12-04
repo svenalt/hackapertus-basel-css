@@ -24,6 +24,8 @@
         "customer": 570,
         "insurer": 630
       },
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
       "requires_citation": true,
       "requires_next_step": false,
       "document": "bill_anna_photo.jpg",
@@ -52,6 +54,8 @@
         "customer": 1200,
         "insurer": 0
       },
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
       "requires_citation": true,
       "requires_next_step": false,
       "document": "bill_lea.docx",
@@ -80,6 +84,8 @@
         "customer": 570,
         "insurer": 630
       },
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
       "requires_citation": true,
       "requires_next_step": false,
       "document": "../../../data/synthetic_leistungsabrechnung.pdf",

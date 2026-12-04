@@ -362,7 +362,12 @@ def _by_id(ids: Sequence[str]) -> list[knowledge.Entry]:
 
 def _sources(entries: Sequence[knowledge.Entry], language: str) -> list[Source]:
     return [
-        Source(title=f"{entry.title} ({entry.source})", url=entry.url_for(language), excerpt=entry.excerpt())
+        Source(
+            id=entry.id,
+            title=f"{entry.title} ({entry.source})",
+            url=entry.url_for(language),
+            excerpt=entry.excerpt(),
+        )
         for entry in entries
     ]
 
@@ -676,7 +681,7 @@ async def answer(
 
     if scope and (handover := await scope):
         return handover
-    sources = knowledge.labels()
+    sources = knowledge.entries()  # by id, which is what the model cites
 
     def enough(so_far: str) -> dict | None:
         """The answer as far as it is used, to end the answer call early.
