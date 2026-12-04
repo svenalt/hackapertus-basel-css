@@ -51,6 +51,28 @@ docker run --rm -p 8000:8000 --env-file ../../.env voicebot-api
 In a container, `localhost` is the container itself. To reach the STT service on
 the host, set `STT_URL=http://host.docker.internal:8001`.
 
+### Users, stored chats and mock data
+
+Logged-in users' chats and documents are stored in SQLite (`models.py`, `db.py`), in
+`storage/` next to the code or, in Docker, in the `api-storage` volume. The tables are
+created when the API first uses the database.
+
+Then five mock users are added, each with two past chats and a chat about the synthetic
+statement of benefits (`mock_files/`), so the account pages have something to show.
+They log in with insurance number `1111`, `2222`, `3333`, `4444` or `5555` and the password
+in `mock_data.py`. A user that is already there is left as it is. Set `NO_MOCK_DB=1` to
+leave them out, and always on an installation that real people use, since the passwords are
+public. Mock users already in a database stay there; delete the database file (or the
+`api-storage` volume) to start empty.
+
+One more user, with options for each field:
+
+```bash
+cd src/backend
+uv run python seed_db.py
+uv run python seed_db.py --insurance-number 100.000.002 --password anderes-passwort --first-name Max
+```
+
 ### Choosing what answers: `CSS_APP_BACKEND`
 
 | Value | Answers with | Needs |
@@ -727,6 +749,11 @@ Known limits:
 | `MAX_DOCUMENT_MB` | `30` | Upload limit for documents |
 | `DOCUMENT_MAX_PAGES` | `5` | PDF pages, or scans in a Word document, that are read; later ones are left out |
 | `INTERACTION_LOG_DIR` | unset: nothing is recorded | Folder for the [interaction records](#interaction-records-and-ratings), one `.jsonl` file per day |
+| `DATABASE_URL` | SQLite in `storage/css.db` | Database of users, chats, messages and documents |
+| `DOCUMENTS_DIR` | `storage/documents` | Folder for the files users upload |
+| `JWT_SECRET` | unset: a random key at each start | Key that signs login tokens; unset, every restart logs everyone out |
+| `ACCESS_TOKEN_MINUTES` | `480` | How long a login lasts |
+| `NO_MOCK_DB` | unset: mock users are added | Any value but `0`, `false` or `no` leaves out the [mock users](#users-stored-chats-and-mock-data) |
 | `APP_VERSION` | unset | A name for the running version in the records and in `/health`, e.g. the commit of the image |
 
 ## Interaction records and ratings
