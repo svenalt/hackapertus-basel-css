@@ -60,7 +60,9 @@ Where it breaks, what you did not test, and known failure modes.
 ### Evaluation on the test set (CSS V1–V6)
 
 Results on the 10 test questions in `data/`, per CSS validation criterion
-(see [docs/css_evaluation.md](docs/css_evaluation.md)):
+(see [docs/css_evaluation.md](docs/css_evaluation.md)). Metrics and method:
+[docs/evaluation_metrics.md](docs/evaluation_metrics.md); the table is produced by
+`src/eval/run_eval.py`:
 
 | ID | Criterion | Result |
 | --- | --- | --- |
