@@ -1,0 +1,37 @@
+# The whole voicebot with one command, from the repo root:
+#   docker compose up --build
+# then open http://localhost:8080. Settings come from .env (copy .env.example);
+# without it, the API answers from the demo script (CSS_APP_BACKEND=dummy).
+
+services:
+  frontend:
+    build: src/frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+  api:
+    build: src/backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside the compose network the STT service is reached by its service name.
+      STT_URL: http://stt:8001
+    ports:
+      - "8000:8000"
+    depends_on:
+      - stt
+
+  stt:
+    build: src/stt
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # Whisper models for STT_BACKEND=local, downloaded on first use and kept here.
+      - whisper-models:/models
+
+volumes:
+  whisper-models:

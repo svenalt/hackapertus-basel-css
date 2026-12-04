@@ -20,6 +20,8 @@ def post(data: dict | None = None, **kwargs):
 
 @pytest.fixture(autouse=True)
 def no_external_services(monkeypatch):
+    # These tests cover the real pipeline; test_demo.py covers CSS_APP_BACKEND=dummy.
+    monkeypatch.setenv("CSS_APP_BACKEND", "apertus")
     monkeypatch.delenv("STT_URL", raising=False)
     monkeypatch.delenv("API_KEY", raising=False)
     monkeypatch.delenv("LLM_BASE_URL", raising=False)

@@ -51,6 +51,35 @@ from schemas import Answer, Calculation, Guardrail, Source, Transcript, Turn
 log = logging.getLogger(__name__)
 LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "90"))
 
+# CSS_APP_BACKEND picks what answers:
+#   dummy    scripted demo answers (demo.py), no speech recognition, no model
+#   apertus  Apertus through the OpenAI-compatible gateway (LLM_BASE_URL)
+#   claude   Claude through the Claude Agent SDK, for development only
+BACKENDS = ("dummy", "apertus", "claude")
+
+
+_warned_claude_fallback = False
+
+
+def backend() -> str:
+    """The configured backend; dummy when CSS_APP_BACKEND is not set.
+
+    In a container (CSS_APP_IN_CONTAINER, set by the Dockerfile) Claude needs
+    ANTHROPIC_API_KEY, as a Claude Code login on the host does not reach it. Without
+    the key, claude falls back to apertus when LLM_API_KEY is set, else to dummy.
+    """
+    global _warned_claude_fallback
+    value = os.environ.get("CSS_APP_BACKEND", "dummy").strip().lower() or "dummy"
+    if value not in BACKENDS:
+        raise ValueError(f"CSS_APP_BACKEND must be one of {', '.join(BACKENDS)}, not {value!r}")
+    if value == "claude" and os.environ.get("CSS_APP_IN_CONTAINER") and not os.environ.get("ANTHROPIC_API_KEY"):
+        fallback = "apertus" if os.environ.get("LLM_API_KEY") else "dummy"
+        if not _warned_claude_fallback:
+            log.warning("CSS_APP_BACKEND=claude needs ANTHROPIC_API_KEY in a container; using %s", fallback)
+            _warned_claude_fallback = True
+        return fallback
+    return value
+
 
 class InvalidAudio(Exception):
     """The audio itself is the problem (undecodable, empty), not the service."""
@@ -83,7 +112,7 @@ async def transcribe(
 
 
 class LLMError(Exception):
-    """Apertus could not be reached or returned output that does not fit the schema."""
+    """The language model could not be reached or returned output that does not fit the schema."""
 
 
 # With the schema enforced by the gateway, Apertus sometimes writes "{" and then
@@ -131,13 +160,57 @@ def _check(result: object, schema: dict) -> dict:
     return result
 
 
+def _parse_json(content: str, schema: dict) -> dict:
+    """The JSON object in the model's text, checked against the schema; raises ValueError."""
+    return _check(json.loads(content[content.index("{") : content.rindex("}") + 1]), schema)
+
+
+async def _claude_json(system: str, user: str, schema: dict, name: str) -> dict:
+    """The same request answered by Claude through the Claude Agent SDK (CSS_APP_BACKEND=claude).
+
+    For development and comparison only: the submission must answer with
+    Apertus, and the question is sent to Anthropic. One turn, no tools, no
+    Claude Code settings; the fields are listed in the prompt and checked here,
+    as in the second Apertus attempt. CLAUDE_MODEL picks the model.
+    """
+    try:
+        from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKError, ResultMessage, query
+    except ImportError as error:
+        raise LLMError("CSS_APP_BACKEND=claude needs the claude extra: uv run --extra claude ...") from error
+
+    options = ClaudeAgentOptions(
+        system_prompt=f"{system}\n\n{_fields_as_text(schema)}",
+        model=os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
+        tools=[],
+        max_turns=1,
+        setting_sources=[],
+    )
+    content = None
+    try:
+        async for message in query(prompt=user, options=options):
+            if isinstance(message, ResultMessage):
+                if message.is_error:
+                    # The reason, such as "Not logged in", is in the result text, not in the subtype.
+                    raise LLMError(f"{name}: Claude ended with {message.subtype}: {message.result or 'no reason given'}")
+                content = message.result
+    except ClaudeSDKError as error:
+        raise LLMError(f"{name}: {error!r}") from error
+    try:
+        return _parse_json(content or "", schema)
+    except (TypeError, ValueError) as error:
+        raise LLMError(f"{name}: unusable Claude output: {error!r}") from error
+
+
 async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens: int, model: str) -> dict:
     """One chat completion whose answer is JSON that fits the schema.
 
     The first attempt lets the gateway enforce the schema. If its output is
     unusable, the second attempt lists the fields in the prompt instead and
     checks the result here: a retry in the same mode failed the same way.
+    With CSS_APP_BACKEND=claude, Claude answers instead and model is ignored.
     """
+    if backend() == "claude":
+        return await _claude_json(system, user, schema, name)
     base_url = os.environ["LLM_BASE_URL"].rstrip("/")
     headers = {"Authorization": f"Bearer {os.environ.get('LLM_API_KEY', '')}"}
     enforced = {"response_format": {"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}}}
@@ -164,8 +237,7 @@ async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens
             choice = response.json()["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ValueError(f"output cut off at {max_tokens} tokens")
-            content = choice["message"]["content"] or ""
-            return _check(json.loads(content[content.index("{") : content.rindex("}") + 1]), schema)
+            return _parse_json(choice["message"]["content"] or "", schema)
         except (KeyError, IndexError, TypeError, ValueError) as error:
             problem = error
             log.warning("%s: unusable model output with the %s: %r", name, mode, error)
@@ -269,8 +341,8 @@ async def answer(
 ) -> Answer:
     """Question to sourced answer.
 
-    Without LLM_BASE_URL a placeholder comes back, so the API runs without the
-    gateway. history holds the earlier turns of the conversation, sent by the
+    With CSS_APP_BACKEND=apertus and no LLM_BASE_URL a placeholder comes back,
+    so the API runs without the gateway. history holds the earlier turns of the conversation, sent by the
     frontend with every request: a follow-up ("meine Franchise ist 300") needs
     them, and nothing is kept here, so the API stays horizontally scalable.
     session_id only ties the log lines of one conversation together.
@@ -282,7 +354,7 @@ async def answer(
     document is the text of a document the person sent (documents.py). Its
     amounts count as stated by the person, so the total of a bill can be split.
     """
-    if not os.environ.get("LLM_BASE_URL"):
+    if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
             text=f"(Platzhalter-Antwort) Frage erhalten: {question}",
             type="answer",

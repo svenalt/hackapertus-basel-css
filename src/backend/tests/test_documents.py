@@ -393,6 +393,7 @@ def answered(monkeypatch):
     """No external services; returns the arguments pipeline.answer was called with."""
     for name in ("STT_URL", "API_KEY", "LLM_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CSS_APP_BACKEND", "apertus")  # the demo backend (default) skips pipeline.answer
     calls = []
 
     async def answer(question, language, session_id, history=(), document=None):
@@ -551,7 +552,7 @@ def test_words_for_sending_a_document_are_found(question):
 
 
 def test_official_test_questions_have_no_word_for_sending():
-    cases = json.loads((Path(__file__).parents[1] / "eval" / "test_cases.json").read_text(encoding="utf-8"))
+    cases = json.loads((Path(__file__).parents[2] / "eval" / "test_cases.json").read_text(encoding="utf-8"))
     cases = cases["cases"] if isinstance(cases, dict) else cases
     assert [case["id"] for case in cases if prompts.DOCUMENT_CUE.search(case["reference_text"])] == []
 
