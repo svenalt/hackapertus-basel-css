@@ -49,6 +49,27 @@ def test_unknown_backend_is_an_error(monkeypatch):
         pipeline.backend()
 
 
+@pytest.mark.parametrize(
+    ("in_container", "anthropic_key", "llm_key", "expected"),
+    [
+        (False, None, None, "claude"),
+        (True, "sk-test", None, "claude"),
+        (True, None, "llm-test", "apertus"),
+        (True, None, None, "dummy"),
+    ],
+    ids=["outside-container", "container-with-anthropic-key", "container-llm-key", "container-no-keys"],
+)
+def test_claude_in_container_without_key_falls_back(monkeypatch, in_container, anthropic_key, llm_key, expected):
+    monkeypatch.setenv("CSS_APP_BACKEND", "claude")
+    for name, value in [("CSS_APP_IN_CONTAINER", "1" if in_container else None),
+                        ("ANTHROPIC_API_KEY", anthropic_key), ("LLM_API_KEY", llm_key)]:
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    assert pipeline.backend() == expected
+
+
 def test_script_question_gets_the_script_answer():
     item = demo.DEMO_SCRIPT[1]
     response = post({"text": item.question.upper()})

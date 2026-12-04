@@ -51,11 +51,26 @@ LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "90"))
 BACKENDS = ("dummy", "apertus", "claude")
 
 
+_warned_claude_fallback = False
+
+
 def backend() -> str:
-    """The configured backend; dummy when CSS_APP_BACKEND is not set."""
+    """The configured backend; dummy when CSS_APP_BACKEND is not set.
+
+    In a container (CSS_APP_IN_CONTAINER, set by the Dockerfile) Claude needs
+    ANTHROPIC_API_KEY, as a Claude Code login on the host does not reach it. Without
+    the key, claude falls back to apertus when LLM_API_KEY is set, else to dummy.
+    """
+    global _warned_claude_fallback
     value = os.environ.get("CSS_APP_BACKEND", "dummy").strip().lower() or "dummy"
     if value not in BACKENDS:
         raise ValueError(f"CSS_APP_BACKEND must be one of {', '.join(BACKENDS)}, not {value!r}")
+    if value == "claude" and os.environ.get("CSS_APP_IN_CONTAINER") and not os.environ.get("ANTHROPIC_API_KEY"):
+        fallback = "apertus" if os.environ.get("LLM_API_KEY") else "dummy"
+        if not _warned_claude_fallback:
+            log.warning("CSS_APP_BACKEND=claude needs ANTHROPIC_API_KEY in a container; using %s", fallback)
+            _warned_claude_fallback = True
+        return fallback
     return value
 
 
@@ -168,7 +183,8 @@ async def _claude_json(system: str, user: str, schema: dict, name: str) -> dict:
         async for message in query(prompt=user, options=options):
             if isinstance(message, ResultMessage):
                 if message.is_error:
-                    raise LLMError(f"{name}: Claude ended with {message.subtype}")
+                    # The reason, such as "Not logged in", is in the result text, not in the subtype.
+                    raise LLMError(f"{name}: Claude ended with {message.subtype}: {message.result or 'no reason given'}")
                 content = message.result
     except ClaudeSDKError as error:
         raise LLMError(f"{name}: {error!r}") from error

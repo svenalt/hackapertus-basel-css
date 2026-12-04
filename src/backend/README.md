@@ -23,8 +23,12 @@ docker compose up --build
 
 Without a `.env`, the API answers from the demo script. With `STT_BACKEND=local`
 (the default), the first spoken question downloads the Whisper model into the
-`whisper-models` volume; `STT_BACKEND=hf` with `HF_TOKEN` avoids that. The image does
-not include the `claude` extra, so `CSS_APP_BACKEND=claude` works only outside Docker.
+`whisper-models` volume; `STT_BACKEND=hf` with `HF_TOKEN` avoids that. The image
+includes the `claude` extra (about 1.6 GB in all), but in a container
+`CSS_APP_BACKEND=claude` needs `ANTHROPIC_API_KEY` in `.env`: a Claude Code login on the
+host does not reach it. Without that key, the API in the container (marked by
+`CSS_APP_IN_CONTAINER`, set in the Dockerfile) uses `apertus` when `LLM_API_KEY` is set,
+else `dummy`, and logs a warning.
 
 This API alone as a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
 

@@ -464,8 +464,8 @@ def test_claude_answers_through_the_same_pipeline(kb, monkeypatch):
 
 
 def test_claude_error_result_is_an_llm_error(kb, monkeypatch):
-    fake_claude_sdk(monkeypatch, [""], is_error=True)
-    with pytest.raises(pipeline.LLMError, match="error_during_execution"):
+    fake_claude_sdk(monkeypatch, ["Not logged in · Please run /login"], is_error=True)
+    with pytest.raises(pipeline.LLMError, match="error_during_execution: Not logged in"):
         ask()
 
 
