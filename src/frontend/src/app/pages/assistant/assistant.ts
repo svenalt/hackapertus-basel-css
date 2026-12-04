@@ -350,6 +350,8 @@ export class Assistant implements OnDestroy {
   private ignoreUp = false;
 
   constructor() {
+    // The chat opens empty, so the backend must not see the turns of an earlier visit.
+    this.api.newConversation();
     void micPermission((state) => this.onPermissionChange(state)).then((state) => {
       if (!this.destroyed) this.access.set(state);
     });
