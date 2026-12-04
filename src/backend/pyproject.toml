@@ -11,5 +11,10 @@ dependencies = [
     "python-dotenv>=1.0",
 ]
 
+[project.optional-dependencies]
+claude = [
+    "claude-agent-sdk>=0.2.189",
+]
+
 [dependency-groups]
 dev = ["pytest>=8"]

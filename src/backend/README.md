@@ -14,7 +14,19 @@ uv run uvicorn app:app --reload --port 8000
 uv run pytest
 ```
 
-As a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
+The whole voicebot (frontend, this API, speech-to-text) starts with one command from
+the repo root, then runs at http://localhost:8080 (see `docker-compose.yml`):
+
+```bash
+docker compose up --build
+```
+
+Without a `.env`, the API answers from the demo script. With `STT_BACKEND=local`
+(the default), the first spoken question downloads the Whisper model into the
+`whisper-models` volume; `STT_BACKEND=hf` with `HF_TOKEN` avoids that. The image does
+not include the `claude` extra, so `CSS_APP_BACKEND=claude` works only outside Docker.
+
+This API alone as a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
 
 ```bash
 cd src/backend
@@ -24,6 +36,20 @@ docker run --rm -p 8000:8000 --env-file ../../.env voicebot-api
 
 In a container, `localhost` is the container itself. To reach the STT service on
 the host, set `STT_URL=http://host.docker.internal:8001`.
+
+### Choosing what answers: `CSS_APP_BACKEND`
+
+| Value | Answers with | Needs |
+| --- | --- | --- |
+| `dummy` (default) | The scripted demo conversation in [demo.py](demo.py): a script question gets its answer, any other question a fallback text. Audio is not transcribed: the n-th spoken question counts as the n-th script question | Nothing |
+| `apertus` | Apertus through the gateway, as described below | `LLM_BASE_URL`, `LLM_API_KEY`; `STT_URL` for audio |
+| `claude` | Claude through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), with the same prompts, knowledge base and calculator. For development and comparison only: the submission answers with Apertus, and questions are sent to Anthropic | The `claude` extra and `ANTHROPIC_API_KEY`; `CLAUDE_MODEL` (default `claude-opus-5-5`); `STT_URL` for audio |
+
+An unknown value stops the API at startup. With `claude`, start the API with the extra:
+
+```bash
+CSS_APP_BACKEND=claude uv run --extra claude uvicorn app:app --reload --port 8000
+```
 
 ## `POST /ask`
 
@@ -168,6 +194,8 @@ Known limits:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `CSS_APP_BACKEND` | `dummy` | `dummy`, `apertus` or `claude`: what answers (see Run) |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Model for `CSS_APP_BACKEND=claude` |
 | `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus |
 | `LLM_API_KEY` | none | Key for that endpoint |
 | `LLM_NAME` | `apertus-v1-5-70b` | Model that writes the answer |

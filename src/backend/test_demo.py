@@ -1,0 +1,86 @@
+"""CSS_APP_BACKEND=dummy: scripted demo answers. Run from src/backend: uv run pytest"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app as app_module
+import demo
+import pipeline
+
+client = TestClient(app_module.app)
+
+
+def post(data: dict | None = None, **kwargs):
+    return client.post("/ask", data={"language": "de", **(data or {})}, **kwargs)
+
+
+@pytest.fixture(autouse=True)
+def dummy_backend(monkeypatch):
+    monkeypatch.delenv("CSS_APP_BACKEND", raising=False)  # dummy is the default
+    monkeypatch.delenv("API_KEY", raising=False)
+    # Neither speech recognition nor the language model may be called.
+    monkeypatch.setenv("STT_URL", "http://127.0.0.1:9")
+
+    async def no_model(*args, **kwargs):
+        raise AssertionError("the dummy backend must not call the language model")
+
+    monkeypatch.setattr(pipeline, "answer", no_model)
+
+
+def test_dummy_is_the_default(monkeypatch):
+    assert pipeline.backend() == "dummy"
+    monkeypatch.setenv("CSS_APP_BACKEND", " Apertus ")
+    assert pipeline.backend() == "apertus"
+
+
+def test_unknown_backend_is_an_error(monkeypatch):
+    monkeypatch.setenv("CSS_APP_BACKEND", "gpt")
+    with pytest.raises(ValueError, match="dummy, apertus, claude"):
+        pipeline.backend()
+
+
+def test_script_question_gets_the_script_answer():
+    item = demo.DEMO_SCRIPT[1]
+    response = post({"text": item.question.upper()})
+    assert response.status_code == 200
+    answer = response.json()["answer"]
+    assert answer["text"] == item.answer
+    assert answer["type"] == "answer"
+
+
+def test_hotline_answer_is_a_handover():
+    response = post({"text": demo.DEMO_SCRIPT[0].question})
+    assert response.json()["answer"]["type"] == "refer"
+
+
+def test_other_question_gets_the_fallback_answer():
+    response = post({"text": "Was kostet die Franchise?"})
+    assert response.status_code == 200
+    assert response.json()["answer"] == {
+        "text": demo.FALLBACK_ANSWER,
+        "type": "answer",
+        "language": "de",
+        "sources": [],
+        "uncertainty": None,
+        "next_step": None,
+        "calculation": None,
+    }
+
+
+def test_spoken_questions_play_the_script_in_order():
+    history = []
+    for item in [*demo.DEMO_SCRIPT, demo.DEMO_SCRIPT[0]]:
+        response = post(
+            {"history": json.dumps(history)}, files={"audio": ("frage.webm", b"\x1aE\xdf\xa3", "audio/webm")}
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["input_type"] == "audio"
+        assert body["transcript"]["text"] == item.question
+        assert body["answer"]["text"] == item.answer
+        assert "stt_seconds" not in body["timings"]
+        history += [{"role": "user", "text": item.question}, {"role": "assistant", "text": item.answer}]

@@ -25,8 +25,11 @@ from pydantic import TypeAdapter, ValidationError
 
 load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
 
+import demo  # noqa: E402
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
-from schemas import AskResponse, Language, Turn  # noqa: E402
+from schemas import AskResponse, Language, Transcript, Turn  # noqa: E402
+
+pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
 
 MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
 MAX_TEXT_CHARS = 2000
@@ -84,7 +87,12 @@ async def ask(
 
     timings: dict[str, float] = {}
     transcript = None
-    if audio_bytes:
+    dummy = pipeline.backend() == "dummy"
+    if audio_bytes and dummy:
+        # The demo plays its script: the recording stands for the next script question.
+        transcript = Transcript(text=demo.spoken_question(turns), language=language)
+        question = transcript.text
+    elif audio_bytes:
         step = time.perf_counter()
         try:
             transcript = await pipeline.transcribe(
@@ -101,7 +109,7 @@ async def ask(
 
     step = time.perf_counter()
     try:
-        result = await pipeline.answer(question, language, session_id, turns)
+        result = demo.answer(question) if dummy else await pipeline.answer(question, language, session_id, turns)
     except pipeline.LLMError as error:
         raise HTTPException(502, f"language model failed: {error}") from error
     timings["answer_seconds"] = round(time.perf_counter() - step, 3)
