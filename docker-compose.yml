@@ -19,7 +19,11 @@ services:
       - tts
 
   api:
-    build: src/backend
+    build:
+      context: src/backend
+      args:
+        # true = with the GLiNER2 model that takes names out of rating comments (PII_MODEL in .env).
+        ANONYMIZE: ${ANONYMIZE:-false}
     env_file:
       - path: .env
         required: false
@@ -31,6 +35,8 @@ services:
     volumes:
       # Interaction records, written only with INTERACTION_LOG_DIR=/data/interactions in .env.
       - interactions:/data/interactions
+      # The PII_MODEL download, kept between starts.
+      - pii-models:/data/pii-models
     depends_on:
       - stt
 
@@ -58,3 +64,4 @@ services:
 volumes:
   whisper-models:
   interactions:
+  pii-models:

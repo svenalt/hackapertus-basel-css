@@ -14,8 +14,10 @@ whose answers are rated down, a version that does worse than the one before),
 and not enough to read a conversation.
 
 A rating (POST /feedback) names the answer by its turn_id. Its comment is the
-only text of a person that is kept: the person wrote it to be read, and redact()
-takes out numbers and addresses that identify someone before it is written.
+only text of a person that is kept: the person wrote it to be read, and
+anonymize.py replaces what identifies someone before it is written (Swiss
+numbers, e-mail addresses and names after a cue word always; names, addresses and
+more with PII_MODEL).
 
 Keeping the questions themselves, which new test cases and knowledge base
 entries would be written from, needs the person's consent and a decision of
@@ -32,31 +34,15 @@ import hashlib
 import json
 import logging
 import os
-import re
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
 import knowledge
+from anonymize import anonymize
 from schemas import AskResponse, Feedback
 
 log = logging.getLogger(__name__)
-
-REMOVED = "[removed]"
-
-# What identifies a person in a comment: an e-mail address, and any run of six or
-# more digits, whatever separates them. That covers insurance numbers (100.000.001),
-# AHV numbers (756.1234.5678.97), phone numbers and dates of birth, and also takes
-# an amount of six digits or more with it. Names and street addresses stay: the
-# rating form asks the person not to write them.
-_IDENTIFYING = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\d(?:[\s.'’/-]{0,2}\d){5,}")
-
-
-def redact(comment: str | None) -> str | None:
-    """The comment without e-mail addresses and long numbers; None if nothing is left."""
-    cleaned = " ".join(_IDENTIFYING.sub(REMOVED, comment or "").split())
-    return cleaned or None
-
 
 @cache
 def _prompts_hash() -> str:
@@ -119,12 +105,15 @@ def record_turn(response: AskResponse, app_language: str, session_id: str | None
 
 
 def record_feedback(feedback: Feedback) -> None:
+    comment, removed = anonymize(feedback.comment)
     _write(
         "feedback",
         {
             "turn_id": feedback.turn_id,
             "rating": feedback.rating,
             "reason": feedback.reason,
-            "comment": redact(feedback.comment),
+            "comment": comment,
+            # What was taken out of the comment, per label: shows when a model update finds less.
+            "comment_removed": removed,
         },
     )
