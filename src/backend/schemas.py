@@ -124,6 +124,47 @@ class AskResponse(BaseModel):
     timings: dict[str, float] = Field(description="Seconds per processing step")
 
 
+# POST /ask/stream answers with these events, one JSON object per line, in this order:
+# transcript (audio input only), text (none, one or several), then answer or error.
+
+
+class TranscriptEvent(BaseModel):
+    """What was understood, as soon as the speech is recognised."""
+
+    event: Literal["transcript"] = "transcript"
+    transcript: Transcript
+
+
+class TextEvent(BaseModel):
+    """The next sentences of the answer while the model writes it, to append to those before.
+
+    A preview: each sentence passed the checks that work per sentence, the
+    checks on the whole answer have not run yet. If the text of the answer
+    event does not start with the pieces put together, it replaces them.
+    """
+
+    event: Literal["text"] = "text"
+    text: str
+
+
+class AnswerEvent(BaseModel):
+    """The last event: what POST /ask returns."""
+
+    event: Literal["answer"] = "answer"
+    response: AskResponse
+
+
+class ErrorEvent(BaseModel):
+    """The last event when a step failed: the status and detail POST /ask would have answered with."""
+
+    event: Literal["error"] = "error"
+    status: int
+    detail: str
+
+
+AskEvent = TranscriptEvent | TextEvent | AnswerEvent | ErrorEvent
+
+
 # Why an answer was not helpful, picked from this list in the chat.
 #   wrong           the answer states something that is not right
 #   not_understood  the answer is about something else than the question

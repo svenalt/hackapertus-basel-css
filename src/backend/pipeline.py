@@ -45,6 +45,11 @@ asked for personal data becomes a handover.
 
 Each of these checks that changes the model's answer is named in
 Answer.guardrails, so the evaluation can count them against its own judge.
+
+answer() can hand on the text while the model writes it (preview, used by POST
+/ask/stream): whole sentences only, each after the checks that work per
+sentence. The answer that comes back stays the valid one; _Preview says when
+it differs from what was handed on.
 """
 
 from __future__ import annotations
@@ -516,6 +521,95 @@ def _fields_before_text(text: str) -> dict | None:
     return fields if isinstance(fields, dict) and fields.get("antwortart") in prompts.ANSWER_TYPES else None
 
 
+_TEXT_VALUE = re.compile(r'\s*"((?:[^"\\]|\\.)*)("?)', re.DOTALL)
+
+
+def _text_so_far(so_far: str) -> tuple[str, bool] | None:
+    """The value of "text" as far as the stream has written it, and whether it is complete.
+
+    None before the value starts, when it is not a string (null), and while it
+    ends in the middle of an escape sequence.
+    """
+    before = _BEFORE_TEXT.match(so_far)
+    value = _TEXT_VALUE.match(so_far, before.end()) if before else None
+    if not value:
+        return None
+    raw, complete = value.group(1), bool(value.group(2))
+    if not complete:
+        raw = re.sub(r"\\u[0-9a-fA-F]{0,3}$", "", raw)  # a \uXXXX that is not all there yet
+    try:
+        return json.loads(f'"{raw}"', strict=False), complete
+    except ValueError:
+        return None
+
+
+# Where the checks split a text into sentences (privacy.py, wording.py).
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+class _Preview:
+    """Hands on the text of the answer while the model still writes it, for POST /ask/stream.
+
+    Only whole sentences, and each only after the checks that work per sentence:
+    no number from nowhere, no question for personal data, no recommendation.
+    The first sentence that fails ends the preview, and so does a text that does
+    not continue what was handed on (the second attempt of _chat_json). The
+    finished answer then differs from the preview and takes its place in the app.
+
+    Nothing is handed on of a reply to a request for a recommendation: the check
+    for a tendency drawn from the person's situation reads the whole text, and
+    it replaced half of those replies. What is only known after the text (the
+    sources the model names, its sentence on uncertainty) is checked on the
+    finished answer as before, which then also takes the place of the preview.
+    """
+
+    def __init__(self, send: Callable[[str], None], known: str) -> None:
+        self.send = send
+        self.known = known  # where a number may come from, next to the knowledge base
+        self.sent = ""
+        self.ended = False
+
+    def feed(self, so_far: str) -> None:
+        """Hands on the sentences that so_far completes."""
+        if self.ended:
+            return
+        fields = _fields_before_text(so_far)
+        if not fields:
+            return
+        if prompts.ANSWER_TYPES[fields["antwortart"]] == "refuse" or wording.findings(
+            _optional(fields.get("naechster_schritt")) or "", personal=False
+        ):
+            self.ended = True
+            return
+        value = _text_so_far(so_far)
+        if value is None:
+            return
+        text, complete = value[0].lstrip(), value[1]
+        if not text.startswith(self.sent):
+            self.ended = True
+            return
+        if complete:
+            end = len(text.rstrip())
+        else:
+            # Up to the last full stop that white space follows; the white space goes with the next sentence.
+            end = max((gap.start() for gap in _SENTENCE_END.finditer(text)), default=0)
+        new = text[len(self.sent) : end]
+        if not new.strip():
+            return
+        for sentence in _SENTENCE_END.split(new):
+            if (
+                explanation.MARKER in sentence
+                or (_optional(sentence) is None and sentence.strip())
+                or _invented_numbers(sentence, self.known, None)
+                or privacy.requests(sentence)
+                or wording.findings(sentence, personal=False)
+            ):
+                self.ended = True
+                return
+        self.sent = text[:end]
+        self.send(new)
+
+
 def _question_asked(history: Sequence[Turn]) -> str | None:
     """The voicebot's last turn if it asked the person something, for the number extraction.
 
@@ -593,6 +687,7 @@ async def answer(
     session_id: str | None,
     history: Sequence[Turn] = (),
     document: str | None = None,
+    preview: Callable[[str], None] | None = None,
 ) -> Answer:
     """Question to sourced answer.
 
@@ -612,6 +707,12 @@ async def answer(
     the calculation is the one on the statement, whatever else the person said
     about that bill. Only a bill of another amount that the person describes
     in the current question is calculated instead.
+
+    preview gets the text of the answer in pieces while the model writes it
+    (_Preview). The pieces, put together, are the start of the text that comes
+    back, unless a check changed the text after they were handed on: what comes
+    back is the answer. No pieces come for a fixed reply, for calculation steps
+    (both are there at once) and with CSS_APP_BACKEND=claude.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -713,6 +814,8 @@ async def answer(
         if handover:
             return handover
     sources = knowledge.entries()  # by id, which is what the model cites
+    # Not with a bill: code writes that text, or the model's text is checked against the steps first.
+    showing = _Preview(preview, said) if preview and not bill else None
 
     def enough(so_far: str) -> dict | None:
         """The answer as far as it is used, to end the answer call early.
@@ -723,6 +826,8 @@ async def answer(
         so the 10 to 15 seconds for a text that is dropped are not waited for.
         """
         medical = _medical_concern(so_far)
+        if showing and not medical:
+            showing.feed(so_far)
         if medical or not bill:
             return medical
         fields = _fields_before_text(so_far)
@@ -750,6 +855,8 @@ async def answer(
 
     guardrails: list[Guardrail] = []  # the checks below that change the model's answer, for the evaluation
     reply = await compose()
+    if showing:
+        showing.ended = True  # a second draft is not handed on: it does not continue the first
     if reply.get("anliegen") in prompts.MEDICAL:
         # No medical advice in whatever words the model found: the reply is fixed and
         # names the medical advice line, so none of the checks below run on it. The

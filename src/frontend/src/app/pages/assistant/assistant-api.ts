@@ -29,6 +29,18 @@ export interface Reply {
   turnId?: string;
 }
 
+/** What the backend tells before the answer is finished (POST /ask/stream). */
+export interface Progress {
+  /** What was understood of a spoken question, as soon as the speech is recognised. */
+  transcript?(text: string): void;
+  /**
+   * The next sentences of the answer while it is written, to append to those before.
+   * A preview: when the answer that comes back does not start with them, a check in
+   * the backend changed the text, and the answer takes their place.
+   */
+  text?(piece: string): void;
+}
+
 export type Rating = 'up' | 'down';
 
 /** Why an answer was not helpful (src/backend/schemas.py RatingReason). */
@@ -59,7 +71,7 @@ interface Turn {
   text: string;
 }
 
-/** The fields of the POST /ask response used here (src/backend/schemas.py). */
+/** The fields of the backend's response used here (src/backend/schemas.py AskResponse). */
 interface AskResponse {
   turn_id: string;
   transcript: { text: string } | null;
@@ -69,6 +81,31 @@ interface AskResponse {
     language: string;
     sources?: { topic?: string | null; publisher?: string | null; url?: string | null }[];
   };
+}
+
+/** One line of the POST /ask/stream response (src/backend/schemas.py AskEvent). */
+type AskEvent =
+  | { event: 'transcript'; transcript: { text: string } }
+  | { event: 'text'; text: string }
+  | { event: 'answer'; response: AskResponse }
+  | { event: 'error'; status: number; detail: string };
+
+/** The events of a POST /ask/stream response as they arrive: one JSON object per line. */
+async function* eventsOf(response: Response): AsyncGenerator<AskEvent> {
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let pending = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    pending += decoder.decode(value, { stream: !done });
+    const lines = pending.split('\n');
+    // The last piece is a line that is not all there yet, unless the response has ended.
+    pending = done ? '' : lines.pop()!;
+    for (const line of lines) {
+      if (line.trim()) yield JSON.parse(line) as AskEvent;
+    }
+    if (done) return;
+  }
 }
 
 /**
@@ -96,10 +133,11 @@ function sourceLinks(answer: AskResponse['answer']): SourceLink[] {
 }
 
 /**
- * Client for the backend's POST /ask (src/backend/README.md). The backend keeps no
- * conversation, so this service sends the earlier turns with every question. Questions
- * go in the interface language. Which answers come back (demo script, Apertus or
- * Claude) is set in the backend with CSS_APP_BACKEND.
+ * Client for the backend's POST /ask/stream (src/backend/README.md): the answer of
+ * POST /ask, with the transcript and the first sentences sent ahead of it. The backend
+ * keeps no conversation, so this service sends the earlier turns with every question.
+ * Questions go in the interface language. Which answers come back (demo script,
+ * Apertus or Claude) is set in the backend with CSS_APP_BACKEND.
  */
 @Injectable({ providedIn: 'root' })
 export class AssistantApi {
@@ -114,7 +152,8 @@ export class AssistantApi {
     this.history = [];
   }
 
-  async ask(question: Question): Promise<Reply> {
+  /** The reply to a question. progress hears what is known before the reply is finished. */
+  async ask(question: Question, progress: Progress = {}): Promise<Reply> {
     const form = new FormData();
     form.set('language', this.i18n.lang());
     form.set('session_id', this.sessionId);
@@ -131,11 +170,22 @@ export class AssistantApi {
     const document = question.files?.[0];
     if (document) form.set('document', document, document.name);
 
-    const response = await fetch(`${this.apiUrl}/ask`, { method: 'POST', body: form });
+    const response = await fetch(`${this.apiUrl}/ask/stream`, { method: 'POST', body: form });
     if (!response.ok) {
-      throw new Error(`POST /ask failed with ${response.status}: ${await response.text()}`);
+      throw new Error(`POST /ask/stream failed with ${response.status}: ${await response.text()}`);
     }
-    const { turn_id, transcript, answer } = (await response.json()) as AskResponse;
+    let result: AskResponse | undefined;
+    for await (const event of eventsOf(response)) {
+      if (event.event === 'transcript') progress.transcript?.(event.transcript.text);
+      else if (event.event === 'text') progress.text?.(event.text);
+      else if (event.event === 'answer') result = event.response;
+      else if (event.event === 'error') {
+        // A step failed after the response had begun (speech to text, document, model).
+        throw new Error(`POST /ask/stream failed with ${event.status}: ${event.detail}`);
+      }
+    }
+    if (!result) throw new Error('POST /ask/stream ended without an answer');
+    const { turn_id, transcript, answer } = result;
     const asked = transcript?.text ?? ('text' in question ? question.text : '');
     this.history.push({ role: 'user', text: asked }, { role: 'assistant', text: answer.text });
     return {

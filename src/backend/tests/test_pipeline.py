@@ -110,9 +110,9 @@ def reply(text, quellen=("franchise",), antwortart="erklaeren", sprache="de", ru
     }
 
 
-def ask(question="Was ist die Franchise?", history=(), language=None, document=None):
+def ask(question="Was ist die Franchise?", history=(), language=None, document=None, preview=None):
     turns = [Turn(role=role, text=text) for role, text in history]
-    return asyncio.run(pipeline.answer(question, language, None, turns, document))
+    return asyncio.run(pipeline.answer(question, language, None, turns, document, preview))
 
 
 QUESTION_2 = "Meine Franchise beträgt 300 Franken und ich bekomme eine Arztrechnung über 1’000 Franken."
@@ -1414,3 +1414,136 @@ def test_what_was_paid_before_does_not_come_from_a_document(kb, monkeypatch):
     assert result.calculation.invoice_chf == 400
     assert result.calculation.deductible_paid_before_chf == 0
     assert "nothing_paid_before" in result.calculation.assumptions
+
+
+# --- The text handed on while the model writes it (POST /ask/stream) ---------
+
+
+def in_pieces(whole: str, size: int = 7) -> list[str]:
+    return [whole[start : start + size] for start in range(0, len(whole), size)]
+
+
+def streamed(text: str, antwortart="erklaeren", quellen='["franchise"]') -> list[str]:
+    """An answer of the model with this text, as the gateway streams it: a few characters at a time."""
+    return in_pieces(
+        f'{{"anliegen": "versicherung", "antwortart": "{antwortart}", "naechster_schritt": null, "rueckfrage": null, '
+        f'"sprache": "de", "text": {json.dumps(text)}, "unsicherheit": null, "verwendete_quellen": {quellen}}}'
+    )
+
+
+TWO_SENTENCES = "Die Franchise ist ein fester Jahresbetrag. Danach folgt der Selbstbehalt."
+
+
+def test_preview_hands_on_each_sentence_once_it_is_complete(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
+    shown = []
+    result = ask(preview=shown.append)
+    assert shown == ["Die Franchise ist ein fester Jahresbetrag.", " Danach folgt der Selbstbehalt."]
+    assert result.text == TWO_SENTENCES + SOURCE  # what was handed on is the start of the answer
+    assert result.guardrails == []
+
+
+def test_answer_is_the_same_with_and_without_a_preview(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
+    assert ask(preview=lambda piece: None) == ask()
+
+
+def test_preview_comes_before_the_answer_call_has_ended(kb, monkeypatch):
+    pieces = streamed(TWO_SENTENCES)
+    _, read = streaming_gateway(monkeypatch, pieces)
+    read_at = []
+    ask(preview=lambda piece: read_at.append(len(read)))
+    assert read_at[0] < read_at[1] < len(pieces)
+
+
+@pytest.mark.parametrize(("dash", "size"), [("–", 1), ("\\u2013", 3), ("\\u2013", 4)])
+def test_preview_decodes_what_the_model_escaped(kb, monkeypatch, dash, size):
+    text = 'Die Franchise heisst auch "Jahresfranchise".\nSie gilt pro Kalenderjahr – für alle.'
+    streaming_gateway(monkeypatch, in_pieces("".join(streamed(text)).replace("–", dash), size))
+    shown = []
+    result = ask(preview=shown.append)
+    assert "".join(shown) == text
+    assert result.text.startswith(text)
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        "Sie beträgt mindestens 4321 Franken.",  # a number from nowhere
+        "Wie lautet Ihre Versichertennummer?",  # asks for personal data
+        "Ich empfehle Ihnen die Franchise von 2500 Franken.",  # recommends
+    ],
+)
+def test_preview_ends_at_the_first_sentence_that_fails_a_check(kb, monkeypatch, second):
+    first = "Die Franchise ist ein fester Jahresbetrag."
+    streaming_gateway(monkeypatch, streamed(f"{first} {second} Der Selbstbehalt folgt danach."))
+    shown = []
+    result = ask("Was ist die Franchise? Es gibt eine von 2500 Franken.", preview=shown.append)
+    assert shown == [first]
+    assert result.guardrails  # the check stepped in on the finished answer as before
+    assert second not in result.text
+
+
+def test_no_preview_of_a_reply_to_a_request_for_a_recommendation(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed("Das hängt von Ihren Gesundheitskosten ab. Mehr dazu weiss der Kundenservice.", "keine_empfehlung"))
+    shown = []
+    assert ask(QUESTION_7, preview=shown.append).type == "refuse"
+    assert shown == []
+
+
+def test_no_preview_with_a_bill(kb, monkeypatch):
+    text = "Wie viel Franchise ist dieses Jahr schon angerechnet?"
+    numbers_then_stream(monkeypatch, numbers(1000, 300), answer_pieces(f"Dazu fehlt mir eine Angabe. {text}", "rueckfrage"))
+    shown = []
+    assert ask(QUESTION_2, preview=shown.append).type == "clarify"
+    assert shown == []
+
+
+def test_no_preview_of_the_word_that_stands_for_the_calculation_steps(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed(explanation.MARKER))
+    shown = []
+    ask(preview=shown.append)
+    assert shown == []
+
+
+def test_preview_does_not_go_on_with_a_second_draft(kb, monkeypatch):
+    drafts = iter([TWO_SENTENCES + " Sie beträgt 4321 Franken.", "Die Franchise zahlen Sie selbst. Danach folgt der Selbstbehalt."])
+
+    async def stream(url, body, headers, early):
+        text = ""
+        for piece in streamed(next(drafts)):
+            text += piece
+            assert early(text) is None
+        return None, {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(pipeline, "_stream", stream)
+    shown = []
+    result = ask(preview=shown.append)
+    assert result.guardrails == ["invented_numbers_rewritten"]
+    assert "".join(shown) == TWO_SENTENCES  # of the first draft; the answer is the second and replaces it
+    assert result.text == "Die Franchise zahlen Sie selbst. Danach folgt der Selbstbehalt." + SOURCE
+
+
+def test_answer_without_a_source_replaces_what_was_handed_on(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed(TWO_SENTENCES, quellen="[]"))
+    shown = []
+    result = ask(preview=shown.append)
+    assert result.guardrails == ["no_source"]
+    assert shown and not result.text.startswith("".join(shown))
+
+
+@pytest.mark.parametrize(
+    ("so_far", "value"),
+    [
+        ('{"antwortart": "erklaeren", "text": "Vous pay', ("Vous pay", False)),
+        ('{"antwortart": "erklaeren", "text": "Vous payez.", "unsicher', ("Vous payez.", True)),
+        ('{"antwortart": "erklaeren", "text": "Zeile\\', ("Zeile", False)),  # half an escape sequence
+        ('{"antwortart": "erklaeren", "text": "f\\u00', ("f", False)),
+        ('{"antwortart": "erklaeren", "text": "f\\u00fcr \\"alle\\"', ('für "alle"', False)),
+        ('{"antwortart": "erklaeren", "text": null, "unsicher', None),
+        ('{"antwortart": "erklaeren", "text":', None),
+        ('{"antwortart": "erklaeren", "te', None),
+    ],
+)
+def test_text_of_a_streamed_answer_so_far(so_far, value):
+    assert pipeline._text_so_far(so_far) == value
