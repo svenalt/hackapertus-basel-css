@@ -364,6 +364,61 @@ mat-icon {
   width: 100%;
 }
 
+// The pages an answer rests on, below its text: one link per page.
+.sources {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--ka-chip-line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.source {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  color: var(--ka-blue);
+  text-decoration: none;
+
+  mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    font-size: 16px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ka-cyan);
+    outline-offset: 1px;
+  }
+}
+
+.source-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.source-publisher {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.source-topic {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 300;
+  color: var(--ka-mid);
+  overflow-wrap: anywhere;
+}
+
 .working-dot {
   flex: none;
   width: 10px;

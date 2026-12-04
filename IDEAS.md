@@ -10,7 +10,6 @@ Not developed yet.
   every push and publishes them to a container registry (ghcr.io or the GitLab registry),
   tagged with the commit SHA and `latest` on main.
 - Enhance the examples with generation?
-- Add in the front end the links to the pages that were used to answer
 - **Several documents per question.** Today `/ask` reads one `document` and the frontend
   sends only the first attachment. Decided so far:
   - `/ask` accepts the `document` form field more than once; one document keeps working

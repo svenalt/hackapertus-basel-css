@@ -36,6 +36,10 @@ development server forwards `/ask` to `http://localhost:8000` (`proxy.conf.json`
 start the API there first. Its `CSS_APP_BACKEND` variable decides what answers: the demo
 script (default), Apertus or Claude.
 
+Below an answer, the chat links the pages the answer rests on (`answer.sources` of the
+API): one link per page, opened in a new tab, with who publishes the page as its text.
+The demo script has no sources, so it shows no links.
+
 To run the frontend together with the API and speech-to-text in containers, run this
 from the repo root and open http://localhost:8080. In the container, nginx serves the
 built app and forwards `/ask` to the API (`nginx.conf`):
