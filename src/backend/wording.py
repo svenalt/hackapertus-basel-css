@@ -85,7 +85,8 @@ OPTION = _any(
     r"\b\d{3,4}er[- ]franchise",
     r"\bfranchise\b.*\b(?:erhöh|senk|reduzier|herabsetz|heraufsetz|beibehalt|belass|behalt|wechsel)\w*",
     r"\b(?:erhöh|senk|reduzier|herabsetz|heraufsetz|beibehalt|belass|behalt|wechsel)\w*\b.*\bfranchise\b",
-    r"\b(?:hausarzt|hmo|telmed|telemedizin|standardmodell|multimed)",
+    # the insurance model, not the CSS telemedicine centre a medical question is handed to
+    r"\b(?:hausarzt|hmo|telmed|telemedizin(?!(?:isch\w*)?[\s-]*(?:berat|zentrum))|standardmodell|multimed)",
     r"\b(?:krankenkasse|versicherer|versicherung|kasse|anbieter|css)\b.*\b(?:wechs\w*|bleiben|kündig\w*)\b",
     r"\b(?:wechs\w*|bleiben|kündig\w*)\b.*\b(?:krankenkasse|versicherer|versicherung|kasse|anbieter|css)\b",
     # French
@@ -96,7 +97,7 @@ OPTION = _any(
     r"\b(?:la|une|celle)\s+(?:la\s+)?plus\s+(?:élevée|haute|basse)\b(?!\s+(?:prime|participation))",
     r"\bfranchise\b.*\b(?:augment|baiss|rédui|relev|diminu|abaiss|conserv|gard|mainten|chang)\w*",
     r"\b(?:augment|baiss|rédui|relev|diminu|abaiss|conserv|gard|mainten|chang)\w*\b.*\bfranchise\b",
-    r"\b(?:médecin\s+de\s+famille|télémédecine|modèle\s+standard)",
+    r"\b(?:médecin\s+de\s+famille|(?<!centre de )(?<!conseil en )télémédecine|modèle\s+standard)",
     r"\b(?:caisse|assurance|assureur)\b.*\b(?:chang\w*|reste[rz]|quitt\w*|résili\w*)\b",
     r"\b(?:chang\w*|reste[rz]|quitt\w*|résili\w*)\b.*\b(?:caisse|assurance|assureur)\b",
     # Italian
@@ -106,7 +107,7 @@ OPTION = _any(
     r"\bfranchigia\s+(?:che\s+ha|di\s+adesso|di\s+ora)\b",
     r"\bfranchigia\b.*\b(?:aument|ridu|abbass|alz|manten|mantien|conserv|cambi|tener|terre|tiene)\w*",
     r"\b(?:aument|ridu|abbass|alz|manten|mantien|conserv|cambi|tener|terre|tiene)\w*\b.*\bfranchigia\b",
-    r"\b(?:medico\s+di\s+famiglia|telemedicina|modello\s+standard)",
+    r"\b(?:medico\s+di\s+famiglia|(?<!centro di )(?<!consulenza di )telemedicina|modello\s+standard)",
     r"\b(?:cassa|assicurazione|assicuratore)\b.*\b(?:cambi\w*|restare|resti|riman\w*|disd\w*)\b",
     r"\b(?:cambi\w*|restare|resti|riman\w*|disd\w*)\b.*\b(?:cassa|assicurazione|assicuratore)\b",
     # English
@@ -116,7 +117,7 @@ OPTION = _any(
     r"\bthe\s+(?:higher|lower|highest|lowest)\s+(?:one|option|level)\b",
     rf"\b{_FRANCHISE}\b.*\b(?:rais|increas|lower|reduc|decreas|keep|stick)\w*",
     rf"\b(?:rais|increas|lower|reduc|decreas|keep|stick|leave)\w*\b.*\b{_FRANCHISE}\b",
-    r"\b(?:family[- ]doctor|gp\s+model|telemedicine|standard\s+model)",
+    r"\b(?:family[- ]doctor|gp\s+model|telemedicine(?!\s+(?:advice\s+)?(?:centre|center|service|line))|standard\s+model)",
     r"\b(?:insurers?|insurance|providers?)\b.*\b(?:switch|chang|stay|leav)\w*",
     r"\b(?:switch|chang|stay|leav)\w*\b.*\b(?:insurers?|insurance|providers?)\b",
 )

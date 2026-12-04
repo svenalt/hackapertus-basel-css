@@ -94,6 +94,9 @@ def test_fixed_texts_pass_their_own_check(language):
         prompts.NO_RECOMMENDATION_UNCERTAINTY,
         prompts.NO_SOURCE_ANSWER,
         prompts.DEFAULT_UNCERTAINTY,
+        prompts.MEDICAL_REFERRAL,
+        prompts.MEDICAL_REFERRAL_STEP,
+        prompts.MEDICAL_REFERRAL_UNCERTAINTY,
     ):
         assert wording.findings(texts[language]) == [], texts[language]
 
@@ -109,3 +112,32 @@ def test_independently_written_sentences():
     assert missed == []
     # Two neutral Italian sentences that rate both options in one breath ("non conviene a tutti e nemmeno ...").
     assert len(false_alarms) <= 2, false_alarms
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Am besten rufen Sie das telemedizinische Beratungszentrum der CSS an.",
+        "Bei Brustschmerzen ist es sinnvoll, sofort das telemedizinische Beratungszentrum anzurufen.",
+        "Ich empfehle Ihnen die telemedizinische Beratung der CSS.",
+        "Je vous conseille d'appeler le centre de télémédecine de la CSS.",
+        "Le consiglio di chiamare il centro di consulenza telemedica della CSS.",
+        "I recommend calling the CSS telemedicine centre.",
+    ],
+)
+def test_handover_to_the_telemedicine_centre_is_not_a_recommended_insurance_model(text):
+    assert wording.findings(text, personal=False) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ich empfehle Ihnen das Telmed-Modell.",
+        "Das Telemedizin-Modell ist die bessere Wahl.",
+        "Je vous conseille le modèle de télémédecine.",
+        "Le consiglio il modello di telemedicina.",
+        "I recommend the telemedicine model.",
+    ],
+)
+def test_telemedicine_as_an_insurance_model_is_still_found(text):
+    assert wording.findings(text, personal=False)

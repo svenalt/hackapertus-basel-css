@@ -33,8 +33,8 @@ not loaded.
 | BAG: Kostenbeteiligung, Kostenbeteiligung der in der Schweiz versicherten Personen, Prämien und Kostenbeteiligung (FAQ), Wahlfranchisen, Spitalbehandlung, Prämienverbilligung, Differenzierter Selbstbehalt, KVG-Änderung Paket 2 | pages updated 2025–2026 |
 | BAG fact sheet "Wechsel der Krankenkasse" | 29 September 2026 |
 | priminfo.admin.ch: Prämienrechner, Sparen, Wechsel, FAQ, Prämienverbilligung | release 2026-10-22 |
-| ch.ch: Kosten für Krankenkasse | updated 30 July 2025 |
-| css.ch: Kostenbeteiligung, Franchise ändern, Kontakt, Frage zur Rechnung, Frage zu Leistungen, myCSS, Medizinische Hilfe; fact sheet "Berechnung der Kostenbeteiligung" | fact sheet valid from 1 January 2024 |
+| ch.ch: Kosten für Krankenkasse; Notfälle und Gefahren (emergency number 144) | updated 30 July 2025; read on 4 December 2026 |
+| css.ch: Kostenbeteiligung, Franchise ändern, Kontakt, Frage zur Rechnung, Frage zu Leistungen, myCSS, Medizinische Hilfe, Medizinische Beratung: 24h Rat per Telefon, Kids Line; fact sheet "Berechnung der Kostenbeteiligung" | fact sheet valid from 1 January 2024 |
 
 ## Known conflicts and upcoming changes
 

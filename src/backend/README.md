@@ -76,7 +76,7 @@ set when the answer works through a bill: the amounts come from
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
 `impossible_deductible`, `invented_numbers_rewritten`, `invented_numbers`,
-`no_source` or `recommendation` (see [schemas.py](schemas.py)). It is empty for most answers.
+`no_source`, `recommendation` or `medical_referral` (see [schemas.py](schemas.py)). It is empty for most answers.
 The frontend can ignore it. The evaluation
 ([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
 against its judge.
@@ -195,12 +195,24 @@ documents only (challenge rule on external services).
    answered the test example (CHF 1000, deductible CHF 300) with CHF 300 instead
    of CHF 370.
 4. **Answer.** A second call to the model gets the whole knowledge base
-   ([kb/](kb), 25 entries, about 19 000 characters) in its system prompt, decides the
+   ([kb/](kb), 26 entries, about 19 000 characters) in its system prompt, decides the
    behaviour (answer, clarify, refuse, refer) and writes the text with the
    computed amounts. There is no retrieval step: the knowledge base is small,
    the gateway caches the unchanged prompt prefix, and nothing can be missed
    because a dialect transcript or a French question did not match German text.
 5. **Checks in code** ([pipeline.py](pipeline.py)):
+   - With the answer, the model says what the person wants (`anliegen`):
+     medical advice (what to do about symptoms, a diagnosis, a treatment, a
+     medication, whether to see a doctor, also when the person makes that
+     depend on the deductible) or anything about insurance. A cost question
+     that names an illness is not medical. For medical advice the model's text
+     is dropped: the reply is a fixed handover of type `refer` to the CSS
+     medical advice line, the "24/7 medizinischer Rat" of the myCSS app
+     (+41 58 277 77 77, or a callback booked in the app), and the emergency
+     number 144, with `medical_referral` in `answer.guardrails`. `anliegen`
+     is the first field of the answer, and the answer call is streamed: at this
+     field the backend closes the connection instead of waiting for a text it
+     drops, so the handover comes after about 2 s.
    - Sources are knowledge base entries the model cited; an answer of type
      `answer` without one becomes a handover (`refer`).
    - Every number of 10 or more in the text must occur in what the user said,
@@ -268,11 +280,19 @@ happened in both runs after it was added.
 
 Known limits:
 
-- **Speed.** The 70B model produced 5 to 20 tokens per second on the shared
-  gateway, so an answer of 80 words takes 10 to 40 s. Shorter answers or
-  dedicated inference capacity would change that. (`apertus-v1-5-8b` answers
-  in about a second, but as the model deciding the behaviour it missed both
-  clarifying questions.)
+- **Speed.** The 70B model produces 8 to 22 tokens per second, so an answer of
+  180 to 300 tokens takes 10 to 25 s. The prompt is not what costs time: its
+  8 800 tokens are cached, and the first token arrives after about a second.
+  Measured on 4 December 2026 with the answer prompt, one request at a time:
+  10 to 14 tokens per second on the CSCS inference service, 8 to 12 on the
+  Keera gateway; with four requests in parallel 18 to 22 and 14 to 15. Both
+  report the same cached token counts, so they seem to share the servers, and
+  the speed varies with their load more than between the two: the 10 test
+  questions took 9 to 45 s through CSCS and 6 to 17 s through Keera an hour
+  earlier, both 10 of 10. Shorter answers or dedicated inference capacity
+  would change that. (`swiss-ai/Apertus-v1.5-8B` produced about 120 tokens
+  per second on CSCS and answers in two seconds, but as the model deciding the
+  behaviour it missed both clarifying questions.)
 - **Recommendation check.** It reads words, not meaning. On 80 replies in four
   languages that an independent agent wrote and that were kept aside, the
   rules found 29 of 41 recommendations (German: 8 of 9) and flagged 3 of 39
@@ -287,6 +307,14 @@ Known limits:
   sometimes returns only whitespace (4 of 10 questions in the last run). The
   call then repeats with the fields listed in the prompt, which worked every
   time but adds a second generation.
+- **Medical handover.** Tried on 4 December 2026 with 13 single questions. The
+  7 that ask for medical advice (German, Basel dialect, French, Italian; one
+  of them makes the visit to the doctor depend on the deductible) all got the
+  fixed handover in the language of the question, 1.5 to 2.2 s after the
+  question (13 to 34 s before the answer call was ended early). The 6 others did not: cost
+  questions that name an illness or an emergency visit, and four types of the
+  test set. Whether a question is medical is the model's decision; a medical
+  question it takes for an insurance question is answered as before.
 - **Sources.** Cited entries always exist, but some answers list one that the
   text barely uses.
 - **Questions beyond the test set.** Seven questions on the entries added
@@ -306,9 +334,9 @@ Known limits:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus |
-| `LLM_API_KEY` | none | Key for that endpoint |
-| `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer |
+| `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus: the Keera gateway (`https://gateway.keera.ch/api/v1`) or the CSCS inference service (`https://api.inference.cscs.ch/v1`) |
+| `LLM_API_KEY` | none | Key for that endpoint; each endpoint has its own |
+| `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer. The default is the name on the Keera gateway; on CSCS the model is `swiss-ai/Apertus-v1.5-70B` |
 | `LLM_TIMEOUT_SECONDS` | `90` | Timeout per model call |
 | `KB_DIR` | `kb` next to the code | Folder with the knowledge base entries |
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |

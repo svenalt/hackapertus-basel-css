@@ -8,7 +8,7 @@ version was scored more than once) and writes a self-contained SVG, standard lib
   python3 src/eval/plot_progress.py --out slides/progress.svg --history other.csv
 
 Lines: the official score (CSS test set Q01-Q10 + CSS sample bill B01-B02) and our
-extended set (E01-E25). Colours: reference palette slots 1 (blue) and 2 (orange),
+extended set (E01-E28). Colours: reference palette slots 1 (blue) and 2 (orange),
 validated for colour-vision deficiency as an adjacent pair; identity is also given
 by the legend and the direct labels.
 """

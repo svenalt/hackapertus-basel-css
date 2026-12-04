@@ -32,11 +32,12 @@ Answer.guardrails, so the evaluation can count them against its own judge.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal
 
@@ -131,12 +132,53 @@ def _check(result: object, schema: dict) -> dict:
     return result
 
 
-async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens: int, model: str) -> dict:
+async def _stream(url: str, body: dict, headers: dict, early: Callable[[str], dict | None]) -> tuple[dict | None, dict]:
+    """A streamed chat completion, read only until early() has what it needs.
+
+    early() gets the text so far after every chunk. Once it returns a result,
+    the connection is closed, which ends the generation on the server, and the
+    result comes back first. Otherwise None comes back with the whole
+    completion, in the shape of a response that was not streamed.
+    """
+    text, finish_reason = "", None
+    async with asyncio.timeout(LLM_TIMEOUT_SECONDS):  # the client's timeout only limits the wait for the next chunk
+        async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
+            async with client.stream("POST", url, json={**body, "stream": True}, headers=headers) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    try:
+                        choices = json.loads(line[5:]).get("choices") or []
+                    except ValueError:  # "[DONE]", or a chunk that is not JSON
+                        continue
+                    for choice in choices:
+                        text += (choice.get("delta") or {}).get("content") or ""
+                        finish_reason = choice.get("finish_reason") or finish_reason
+                    found = early(text)
+                    if found is not None:
+                        return found, {}
+    return None, {"choices": [{"message": {"content": text}, "finish_reason": finish_reason}]}
+
+
+async def _chat_json(
+    system: str,
+    user: str,
+    schema: dict,
+    name: str,
+    max_tokens: int,
+    model: str,
+    early: Callable[[str], dict | None] | None = None,
+) -> dict:
     """One chat completion whose answer is JSON that fits the schema.
 
     The first attempt lets the gateway enforce the schema. If its output is
     unusable, the second attempt lists the fields in the prompt instead and
     checks the result here: a retry in the same mode failed the same way.
+
+    With early, the completion is streamed, and what early() returns for the
+    text so far is the result as soon as it is not None: the rest of the answer
+    is not waited for, and the result is not checked against the schema.
     """
     base_url = os.environ["LLM_BASE_URL"].rstrip("/")
     headers = {"Authorization": f"Bearer {os.environ.get('LLM_API_KEY', '')}"}
@@ -155,13 +197,18 @@ async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens
             **extra,
         }
         try:
-            async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
-                response = await client.post(f"{base_url}/chat/completions", json=body, headers=headers)
-            response.raise_for_status()
-        except httpx.HTTPError as error:
+            if early:
+                found, completion = await _stream(f"{base_url}/chat/completions", body, headers, early)
+                if found is not None:
+                    return found
+            else:
+                async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
+                    response = await client.post(f"{base_url}/chat/completions", json=body, headers=headers)
+                response.raise_for_status()
+        except (httpx.HTTPError, TimeoutError) as error:
             raise LLMError(f"{name}: {error!r}") from error
         try:
-            choice = response.json()["choices"][0]
+            choice = (completion if early else response.json())["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ValueError(f"output cut off at {max_tokens} tokens")
             content = choice["message"]["content"] or ""
@@ -251,6 +298,46 @@ def _mentions(text: str, amount: Decimal) -> bool:
     whole = amount == amount.to_integral_value()
     forms = {f"{amount:.0f}"} if whole else {f"{amount:.2f}", f"{amount:.2f}".replace(".", ",")}
     return any(re.search(rf"(?<![\d.,]){re.escape(form)}(?![\d]|[.,]\d)", digits) for form in forms)
+
+
+# Frequent short words of each language. Enough to tell which of the four a question is
+# in; Swiss German shares "ich", "und", "was", "mit" with German.
+_COMMON_WORDS = {
+    language: frozenset(words.split())
+    for language, words in {
+        "de": "ich und der die das was ist nicht mit soll habe ha isch nid seit sit zum oder mein meine kann wie wenn",
+        "fr": "je j ai est que quel quelle les des une mes mon pour dois puis avec pas depuis suis faire contre chez et",
+        "it": "ho il che devo sono della dal del gli una per non mio mia posso cosa fare quale contro di da",
+        "en": "i the have what should my is do for which can take and with been since to of it",
+    }.items()
+}
+
+
+def _language_of(text: str) -> str | None:
+    """The language of the text if its common words settle it, else None.
+
+    For a medical question the model answered in German and reported "de" whatever
+    the language of the question, so the fixed handover does not rely on it.
+    """
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    hits = sorted(
+        ((sum(word in common for word in words), language) for language, common in _COMMON_WORDS.items()), reverse=True
+    )
+    (best, language), (second, _) = hits[0], hits[1]
+    return language if best >= 2 and best > second else None
+
+
+_MEDICAL_CONCERN = re.compile(r'"anliegen"\s*:\s*"(' + "|".join(prompts.MEDICAL) + ')"')
+
+
+def _medical_concern(text: str) -> dict | None:
+    """The answer as far as it is used, once its first field says the person wants medical advice.
+
+    The reply to that is fixed, so the answer call ends here instead of waiting
+    10 to 20 seconds for a text that is dropped.
+    """
+    found = _MEDICAL_CONCERN.search(text)
+    return {"anliegen": found.group(1)} if found else None
 
 
 def _optional(value: str | None) -> str | None:
@@ -365,6 +452,7 @@ async def answer(
             "antwort",
             max_tokens=500,
             model=model,
+            early=_medical_concern,
         )
 
     def invented_in(reply: dict) -> list[str]:
@@ -372,6 +460,21 @@ async def answer(
 
     guardrails: list[Guardrail] = []  # the checks below that change the model's answer, for the evaluation
     reply = await compose()
+    if reply.get("anliegen") in prompts.MEDICAL:
+        # No medical advice in whatever words the model found: the reply is fixed and
+        # names the medical advice line, so none of the checks below run on it. The
+        # answer call was ended at this field (_medical_concern), so there is no more.
+        lang = _language_of(question) or reply.get("sprache") or language or "de"
+        log.info("session %s: medical question, handing over to the medical advice line", session_id or "-")
+        return Answer(
+            text=prompts.MEDICAL_REFERRAL.get(lang, prompts.MEDICAL_REFERRAL["de"]),
+            type="refer",
+            language=lang,
+            sources=_sources(_by_id(prompts.MEDICAL_REFERRAL_SOURCES), lang),
+            uncertainty=prompts.MEDICAL_REFERRAL_UNCERTAINTY.get(lang, prompts.MEDICAL_REFERRAL_UNCERTAINTY["de"]),
+            next_step=prompts.MEDICAL_REFERRAL_STEP.get(lang, prompts.MEDICAL_REFERRAL_STEP["de"]),
+            guardrails=["medical_referral"],
+        )
     invented = invented_in(reply)
     if invented:
         log.warning("answer names numbers from nowhere (%s), writing it again", ", ".join(invented))
