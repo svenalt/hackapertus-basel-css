@@ -701,6 +701,7 @@ async def answer(
     history: Sequence[Turn] = (),
     document: str | None = None,
     preview: Callable[[str], None] | None = None,
+    spoken: bool = False,
 ) -> Answer:
     """Question to sourced answer.
 
@@ -726,6 +727,11 @@ async def answer(
     back, unless a check changed the text after they were handed on: what comes
     back is the answer. No pieces come for a fixed reply, for calculation steps
     (both are there at once) and with CSS_APP_BACKEND=claude.
+
+    spoken asks for the short format of the phone call, read aloud while it is
+    written (prompts.spoken_answer_schema, prompts.SPOKEN_NOTE): the answer type
+    and the sources come before the text, and the fields that are not spoken
+    are left out, so the first sentence comes sooner. All checks stay the same.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -863,8 +869,9 @@ async def answer(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
                 question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document
-            ),
-            prompts.answer_schema(list(sources)),
+            )
+            + (f"\n{prompts.SPOKEN_NOTE}" if spoken else ""),
+            (prompts.spoken_answer_schema if spoken else prompts.answer_schema)(list(sources)),
             "antwort",
             max_tokens=500,
             model=model,

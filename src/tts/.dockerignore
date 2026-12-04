@@ -1,0 +1,7 @@
+.venv
+__pycache__
+.pytest_cache
+Dockerfile
+tests
+samples
+hf_endpoint

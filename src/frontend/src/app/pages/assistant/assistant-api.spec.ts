@@ -125,6 +125,31 @@ describe('AssistantApi', () => {
     expect((sent[0]['document'] as File).name).toBe('rechnung.pdf');
   });
 
+  it('names a conversation turn frage.wav', async () => {
+    const sent = fakeBackend([{ text: 'Antwort', transcript: 'Hallo' }]);
+    await api.ask({ audio: new Blob(['RIFF'], { type: 'audio/wav' }) });
+    expect((sent[0]['audio'] as File).name).toBe('frage.wav');
+  });
+
+  it('asks for the short spoken format only in a call', async () => {
+    const sent = fakeBackend([{ text: 'Kurz.' }, { text: 'Lang.' }]);
+    await api.ask({ text: 'Am Telefon' }, {}, { spoken: true });
+    await api.ask({ text: 'Im Chat' });
+    expect(sent.map((fields) => fields['spoken'])).toEqual(['true', undefined]);
+  });
+
+  it('keeps an aborted question out of the history', async () => {
+    const sent = fakeBackend([{ text: 'Erste' }, { text: 'Zweite' }]);
+    const controller = new AbortController();
+    controller.abort();
+    vi.mocked(fetch).mockRejectedValueOnce(new DOMException('', 'AbortError'));
+    await expect(
+      api.ask({ text: 'Abgebrochen' }, {}, { signal: controller.signal }),
+    ).rejects.toThrow();
+    await api.ask({ text: 'Neu' });
+    expect(JSON.parse(sent[0]['history'] as string)).toEqual([]);
+  });
+
   it('links each page an answer rests on once, with who publishes it', async () => {
     const bag = 'https://www.bag.admin.ch/de/krankenversicherung-praemien-und-kostenbeteiligung';
     const css =

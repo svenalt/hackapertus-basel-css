@@ -26,6 +26,9 @@ import { MicGlyph } from '../../shared/mic-glyph';
 import { SalusGlyph } from '../../shared/salus-glyph';
 import { showToast } from '../../shared/toast';
 import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink } from './assistant-api';
+import { CallBar } from './call-bar';
+import { Conversation } from './conversation';
+import { AudioPlayer } from './player';
 import { openRatingSheet, RatingSheet } from './rating-sheet/rating-sheet';
 import {
   canRecord,
@@ -40,6 +43,8 @@ import {
   recordingIssue,
   toBars,
 } from './recorder';
+import { SpeechApi, SpeechError } from './speech-api';
+import { encodeWav, loudness } from './wav';
 
 /**
  * Microphone: idle, press (held down), locked (tapped once: hands-free), review
@@ -161,6 +166,27 @@ const TAP_MS = 350;
 const SWIPE_DELETE_PX = 110;
 const STREAM_TICK_MS = 28;
 
+/** The sentences of a text, split where the backend's checks split them: an end mark, then a space. */
+function sentencesOf(text: string): string[] {
+  return text
+    .replace(/([.!?…])\s+/g, '$1\n')
+    .split('\n')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** What text says after the words of said, or null if it does not start with them; spaces do not count. */
+function restAfter(text: string, said: string): string | null {
+  let i = 0;
+  for (const char of said) {
+    if (/\s/.test(char)) continue;
+    while (i < text.length && /\s/.test(text[i])) i++;
+    if (text[i] !== char) return null;
+    i++;
+  }
+  return text.slice(i);
+}
+
 /** How many characters two texts have in common at their start. */
 function sameStart(a: string, b: string): number {
   let length = 0;
@@ -225,6 +251,7 @@ export const stepBackBeforeLeaving: CanDeactivateFn<Assistant> = (assistant) =>
 @Component({
   selector: 'app-assistant',
   imports: [
+    CallBar,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
@@ -233,7 +260,7 @@ export const stepBackBeforeLeaving: CanDeactivateFn<Assistant> = (assistant) =>
     NgTemplateOutlet,
     SalusGlyph,
   ],
-  providers: [Recorder],
+  providers: [Recorder, Conversation, AudioPlayer],
   templateUrl: './assistant.html',
   styleUrl: './assistant.scss',
   host: {
@@ -249,8 +276,10 @@ export class Assistant implements OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly api = inject(AssistantApi);
+  private readonly speech = inject(SpeechApi);
   protected readonly t = inject(I18n).t;
   protected readonly recorder = inject(Recorder);
+  protected readonly conversation = inject(Conversation);
   protected readonly cues = inject(Cues);
 
   private readonly draftInput = viewChild<ElementRef<HTMLInputElement>>('draftInput');
@@ -277,6 +306,10 @@ export class Assistant implements OnDestroy {
   protected readonly review = signal<Recording | null>(null);
   /** What plays: a voice message id or the recording under review. */
   protected readonly playing = signal<{ id: number | 'review'; pct: number } | null>(null);
+  /** The answer read aloud (src/tts): its audio is loading, or it plays. */
+  protected readonly reading = signal<{ id: number; loading: boolean } | null>(null);
+  /** A hands-free conversation is running (conversation.ts). */
+  protected readonly inCall = computed(() => this.conversation.state() !== 'off');
 
   /** The sent file shown full screen in the app (see openFile), or null. */
   protected readonly viewing = signal<Attachment | null>(null);
@@ -358,6 +391,8 @@ export class Assistant implements OnDestroy {
     this.t(WORKING[Math.min(this.workStep(), WORKING.length - 1)]),
   );
   private audio?: HTMLAudioElement;
+  /** Spoken answers already fetched, by message id: reading again costs no TTS time. */
+  private readonly answerAudio = new Map<number, string>();
   private playFrame = 0;
   private destroyed = false;
   private sending = false;
@@ -458,6 +493,7 @@ export class Assistant implements OnDestroy {
   // --- Recording -------------------------------------------------------------
 
   onMicDown(event: PointerEvent): void {
+    if (this.inCall()) return;
     if (this.rec() === 'locked') {
       this.ignoreUp = true;
       void this.stopRecording();
@@ -476,6 +512,7 @@ export class Assistant implements OnDestroy {
   /** Keyboard and screen readers: Enter or Space toggles hands-free recording. */
   onMicKey(event: Event): void {
     event.preventDefault();
+    if (this.inCall()) return;
     if (this.rec() === 'locked') {
       void this.stopRecording();
     } else if (this.rec() === 'idle' && !this.starting() && this.mayRecord()) {
@@ -783,6 +820,158 @@ export class Assistant implements OnDestroy {
     this.ensureStream();
   }
 
+  /** Removes an aborted question and its pending answer from the chat. */
+  private takeBack(aiId: number, voiceId: number): void {
+    const voice = this.messages().find((m) => m.id === voiceId);
+    if (voice?.kind === 'voice') URL.revokeObjectURL(voice.recording.url);
+    this.messages.update((list) => list.filter((m) => m.id !== aiId && m.id !== voiceId));
+  }
+
+  // --- Conversation ------------------------------------------------------------
+
+  /** Starts a hands-free call: the chat stays, the dock becomes the call bar. */
+  startCall(): void {
+    if (this.inCall() || this.rec() !== 'idle' || this.starting() || this.sending) return;
+    this.stopPlayback();
+    this.toVoice();
+    this.notice.set(null);
+    void this.conversation.start({
+      answer: (audio, signal, sentence) => this.answerTurn(audio, signal, sentence),
+      notice: (message) => showToast(this.snackBar, message),
+    });
+  }
+
+  hangUp(): void {
+    this.conversation.stop();
+  }
+
+  /** One turn of the call becomes a voice message, sent like a recorded one. */
+  private answerTurn(
+    audio: Float32Array,
+    signal: AbortSignal,
+    sentence: (text: string, language?: string) => void,
+  ): Promise<{ id: number; text: string } | null> {
+    const blob = encodeWav(audio);
+    const recording: Recording = {
+      blob,
+      url: URL.createObjectURL(blob),
+      durationMs: (audio.length / 16000) * 1000,
+      levels: loudness(audio),
+    };
+    const id = this.nextId++;
+    this.messages.update((list) => [
+      ...list,
+      {
+        kind: 'voice',
+        id,
+        recording,
+        bars: toBars(recording.levels, 30, 5, 30),
+        transcript: '',
+        shown: 0,
+        transcribing: true,
+        open: true,
+        fresh: true,
+        attachments: [],
+      },
+    ]);
+    return this.answerStreaming({ audio: blob }, id, signal, sentence);
+  }
+
+  /**
+   * A call turn, through the same POST /ask/stream as the chat, in the short spoken format.
+   * The transcript shows as soon as it is recognised; each sentence of the preview grows
+   * the answer bubble and is read aloud (`sentence`) at once. The finished answer is the
+   * valid one: what it adds is read too, and if a check in the backend changed what was
+   * already said, Salus says so and reads the answer. Resolves with the answer; null when
+   * `signal` aborted the question before anything was said (the caller kept speaking),
+   * which then disappears from the chat again.
+   */
+  private async answerStreaming(
+    question: Question,
+    voiceId: number,
+    signal: AbortSignal,
+    sentence: (text: string) => void,
+  ): Promise<{ id: number; text: string } | null> {
+    const aiId = this.nextId++;
+    this.messages.update((list) => [
+      ...list,
+      { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false, sources: [] },
+    ]);
+    this.startWorking();
+    // Salus greets once, at the start of its first reply, in the chat and aloud; a turn
+    // taken back before anything was said leaves the greeting for the next one.
+    const greeting = this.greeted ? '' : 'Salut! ';
+    let said = '';
+    const say = (text: string) => {
+      for (const part of sentencesOf(text)) {
+        this.greeted = true;
+        sentence(said ? part : greeting + part);
+        said = said ? `${said} ${part}` : greeting + part;
+      }
+    };
+    const show = (patch: Partial<AiMessage>) => {
+      this.updateMessage(aiId, (m) => (m.kind === 'ai' ? { ...m, ...patch } : m));
+      this.ensureStream();
+    };
+
+    let preview = '';
+    let reply: Reply;
+    try {
+      reply = await this.api.ask(
+        question,
+        {
+          transcript: (text) => {
+            if (!signal.aborted) this.showTranscript(voiceId, text);
+          },
+          text: (piece) => {
+            if (this.destroyed) return;
+            preview += piece;
+            show({ working: false, streaming: true, text: greeting + preview.trimStart() });
+            say(piece);
+          },
+        },
+        { signal, spoken: true },
+      );
+    } catch {
+      if (signal.aborted && !said) {
+        this.takeBack(aiId, voiceId);
+        return null;
+      }
+      reply = {
+        transcript: '',
+        answer: preview || this.t('chat.error'),
+        sources: [],
+        offerHotline: false,
+      };
+      if (!said) say(reply.answer);
+    }
+    if (this.destroyed) return null;
+    if (signal.aborted && !said) {
+      this.takeBack(aiId, voiceId);
+      return null;
+    }
+    this.showTranscript(voiceId, reply.transcript);
+    const text = greeting + reply.answer;
+    this.greeted = true;
+    const rest = restAfter(text, said);
+    if (rest !== null) say(rest);
+    else {
+      // What was said cannot be taken back: Salus corrects itself and reads the valid answer.
+      sentence(this.t('call.correction'));
+      for (const part of sentencesOf(reply.answer)) sentence(part);
+    }
+    // Its sources and turn id come with it: links below it, and it can be rated like any other.
+    show({
+      working: false,
+      streaming: false,
+      text,
+      hotline: reply.offerHotline,
+      sources: reply.sources,
+      turnId: reply.turnId,
+    });
+    return { id: aiId, text };
+  }
+
   /** The sheet asking why an answer was rated down, while it is open. */
   private ratingSheet?: MatBottomSheetRef<RatingSheet, RatingDetails>;
 
@@ -873,7 +1062,7 @@ export class Assistant implements OnDestroy {
   }
 
   toText(): void {
-    if (this.recording()) return;
+    if (this.recording() || this.inCall()) return;
     this.inputMode.set('text');
     if (this.notice() !== 'noisy') this.notice.set(null);
     // Draw the field now and focus it within the tap: iOS only opens the keyboard
@@ -927,6 +1116,7 @@ export class Assistant implements OnDestroy {
   // --- Playback --------------------------------------------------------------
 
   togglePlay(id: number | 'review', recording: Recording): void {
+    if (this.inCall()) return;
     if (this.playing()?.id === id) {
       this.stopPlayback();
       return;
@@ -961,6 +1151,39 @@ export class Assistant implements OnDestroy {
     cancelAnimationFrame(this.playFrame);
     this.audio?.pause();
     this.playing.set(null);
+    this.reading.set(null);
+  }
+
+  /** Reads an answer aloud, or stops it. Without the TTS service only a short notice appears. */
+  async toggleRead(m: AiMessage): Promise<void> {
+    if (this.inCall()) return;
+    if (this.reading()?.id === m.id) {
+      this.stopPlayback();
+      return;
+    }
+    this.stopPlayback();
+    this.reading.set({ id: m.id, loading: true });
+    let url = this.answerAudio.get(m.id);
+    if (!url) {
+      try {
+        url = URL.createObjectURL(await this.speech.speak(m.text));
+        this.answerAudio.set(m.id, url);
+      } catch (error) {
+        if (this.reading()?.id === m.id) this.reading.set(null);
+        showToast(
+          this.snackBar,
+          error instanceof SpeechError ? error.message : this.t('read.unavailable'),
+        );
+        return;
+      }
+    }
+    // Stopped, or another answer or recording started, while the audio was loading.
+    if (this.destroyed || this.reading()?.id !== m.id) return;
+    const audio = (this.audio ??= new Audio());
+    audio.src = url;
+    audio.onended = () => this.stopPlayback();
+    void audio.play()?.catch(() => this.stopPlayback());
+    this.reading.set({ id: m.id, loading: false });
   }
 
   // --- Navigation and housekeeping ------------------------------------------
@@ -982,6 +1205,10 @@ export class Assistant implements OnDestroy {
   stepBack(): boolean {
     if (this.ratingSheet) {
       this.ratingSheet.dismiss();
+      return true;
+    }
+    if (this.inCall()) {
+      this.hangUp();
       return true;
     }
     if (this.viewing()) {
@@ -1011,11 +1238,13 @@ export class Assistant implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.conversation.stop();
     this.ratingSheet?.dismiss();
     this.clearTimers();
     this.stopPlayback();
     this.audio?.removeAttribute('src');
     this.objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    this.answerAudio.forEach((url) => URL.revokeObjectURL(url));
   }
 
   protected readonly formatDuration = formatDuration;

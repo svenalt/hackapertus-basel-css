@@ -41,6 +41,14 @@ export interface Progress {
   text?(piece: string): void;
 }
 
+/** How a question is asked: in the hands-free conversation, or typed and recorded in the chat. */
+export interface AskOptions {
+  /** Ends the question (in a call, the caller kept speaking): it stays out of the history. */
+  signal?: AbortSignal;
+  /** The phone call: the backend writes a short answer, to be read aloud while it is written. */
+  spoken?: boolean;
+}
+
 export type Rating = 'up' | 'down';
 
 /** Why an answer was not helpful (src/backend/schemas.py RatingReason). */
@@ -152,25 +160,27 @@ export class AssistantApi {
     this.history = [];
   }
 
-  /** The reply to a question. progress hears what is known before the reply is finished. */
-  async ask(question: Question, progress: Progress = {}): Promise<Reply> {
+  /**
+   * The reply to a question. progress hears what is known before the reply is finished.
+   * The turn goes into the history only with its answer: an aborted question never does.
+   */
+  async ask(question: Question, progress: Progress = {}, options: AskOptions = {}): Promise<Reply> {
     const form = new FormData();
     form.set('language', this.i18n.lang());
     form.set('session_id', this.sessionId);
     form.set('history', JSON.stringify(this.history));
-    // Safari records mp4, other browsers webm.
-    if ('audio' in question)
-      form.set(
-        'audio',
-        question.audio,
-        question.audio.type.includes('mp4') ? 'frage.mp4' : 'frage.webm',
-      );
+    if ('audio' in question) form.set('audio', question.audio, fileName(question.audio));
     else form.set('text', question.text);
+    if (options.spoken) form.set('spoken', 'true');
     // The backend reads one document per question: the first attachment.
     const document = question.files?.[0];
     if (document) form.set('document', document, document.name);
 
-    const response = await fetch(`${this.apiUrl}/ask/stream`, { method: 'POST', body: form });
+    const response = await fetch(`${this.apiUrl}/ask/stream`, {
+      method: 'POST',
+      body: form,
+      signal: options.signal,
+    });
     if (!response.ok) {
       throw new Error(`POST /ask/stream failed with ${response.status}: ${await response.text()}`);
     }
@@ -215,4 +225,10 @@ export class AssistantApi {
     });
     if (!response.ok) throw new Error(`POST /feedback failed with ${response.status}`);
   }
+}
+
+/** Safari records mp4, other browsers webm; a turn of the call is WAV (wav.ts). */
+function fileName(audio: Blob): string {
+  if (audio.type.includes('wav')) return 'frage.wav';
+  return audio.type.includes('mp4') ? 'frage.mp4' : 'frage.webm';
 }

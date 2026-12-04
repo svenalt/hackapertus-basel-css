@@ -199,6 +199,19 @@ app replaces what it showed. Otherwise the pieces are the start of
 `answer.text`, which may go on (the question of a clarifying answer, the
 sentence that names the sources).
 
+**The phone call (`spoken=true`).** The hands-free conversation in the app reads
+the answer aloud while it is written, and sends the form field `spoken=true`.
+The answer then has a short spoken format: its schema puts `anliegen`,
+`antwortart`, `sprache` and `verwendete_quellen` before `text` and leaves out
+`naechster_schritt` and `unsicherheit`, and the user prompt asks for at most
+three short sentences (`prompts.SPOKEN_FIELDS`, `prompts.SPOKEN_NOTE`). The
+system prompt and all checks are the same. Fewer tokens come before the text,
+so the first sentence is there sooner: in the app call, 4 to 6 s from the end
+of the question to the first spoken word (4 December 2026, Apertus 70B on CSCS,
+speech recognition with `STT_BACKEND=mlx`). What was already said cannot be
+taken back: when `answer.text` does not start with the pieces, the app says
+that it corrects itself and reads the answer.
+
 No `text` event comes when there is nothing to wait for or the text cannot be
 checked in parts: a fixed reply and the calculation steps of a bill (both are
 written by code and arrive with `answer`), a reply to a request for a

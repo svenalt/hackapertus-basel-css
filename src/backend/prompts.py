@@ -452,11 +452,12 @@ class AnswerReply(BaseModel):
 
     anliegen: Concern
     antwortart: AnswerType
-    naechster_schritt: str | None
+    # The phone call leaves these two out (SPOKEN_FIELDS): they are not spoken.
+    naechster_schritt: str | None = None
     rueckfrage: str | None
     sprache: Literal["de", "fr", "it", "en"]
     text: str
-    unsicherheit: str | None
+    unsicherheit: str | None = None
     # No limit here: the pipeline keeps the first 3 distinct sources, as on main. A limit
     # rejected whole answers that cited 4 entries (E03 in 2 of 3 runs of the evaluation).
     verwendete_quellen: list[str]
@@ -500,6 +501,31 @@ class MedicalConcern(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     anliegen: MedicalConcernType
+
+
+# The phone call reads the answer aloud while it is written (POST /ask/stream with
+# spoken=true). There the fields come in this order: the gateway follows the order of
+# the schema's properties (checked on 2026-12-04 with Apertus 70B on CSCS), so the
+# answer type and the sources are known before the first sentence. naechster_schritt
+# and unsicherheit are left out: they are not spoken, and the text starts sooner.
+SPOKEN_FIELDS = ("anliegen", "antwortart", "sprache", "verwendete_quellen", "text", "rueckfrage")
+
+SPOKEN_NOTE = (
+    "AM TELEFON: Die Antwort wird Satz für Satz vorgelesen, während du schreibst. Höchstens drei "
+    "kurze Sätze, etwa 50 Wörter. Der erste Satz beantwortet die Frage direkt. Die Felder "
+    "naechster_schritt und unsicherheit entfallen."
+)
+
+
+def spoken_answer_schema(source_labels: list[str]) -> dict:
+    """answer_schema for the phone call: SPOKEN_FIELDS in that order."""
+    full = answer_schema(source_labels)
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(SPOKEN_FIELDS),
+        "properties": {name: full["properties"][name] for name in SPOKEN_FIELDS},
+    }
 
 
 def calculation_block(share: CostShare, assumptions: list[str]) -> str:
