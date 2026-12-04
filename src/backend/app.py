@@ -225,7 +225,7 @@ async def _turn(asked: Asked, emit: Callable[[AskEvent], None] | None = None) ->
                 language,
                 asked.session_id,
                 turns,
-                read.text if read else None,
+                read,
                 **({"preview": preview} if emit else {}),
                 **({"spoken": True} if asked.spoken else {}),
             )

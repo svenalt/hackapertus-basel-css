@@ -73,7 +73,7 @@ import prompts
 import statement
 import wording
 from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, cost_share
-from schemas import Answer, Calculation, Guardrail, Source, Transcript, Turn
+from schemas import Answer, Calculation, DocumentText, Guardrail, Source, Transcript, Turn
 
 log = logging.getLogger(__name__)
 LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "90"))
@@ -451,6 +451,73 @@ def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[st
     return cost_share(invoice, deductible, deductible_paid, copay_paid, child=child), assumptions
 
 
+_NO = re.compile(r"\b(?:nein|nei|nö|stimmt nicht|falsch|non|no|not|wrong|sbagliato)\b", re.IGNORECASE)
+
+
+def _amount(value: Decimal) -> str:
+    """245.30 or 300, as the fixed questions name an amount."""
+    return f"{value:.0f}" if value == value.to_integral_value() else f"{value:.2f}"
+
+
+def _marked_numbers(text: str) -> set[Decimal]:
+    """The numbers the reading of a photo marked as uncertain ("245.30[?]"), if it marks any: documents.READ_SYSTEM no longer asks for it."""
+    return {n for match in re.finditer(r"(\d[\d'’ .,]*)\s*\[\?\]", text) for n in _numbers_in(match.group(1))}
+
+
+def _asked_to_confirm(history: Sequence[Turn]) -> bool:
+    """Whether the voicebot's last turn was one of the fixed questions about an amount on the document."""
+    if not history or history[-1].role != "assistant":
+        return False
+    templates = [*prompts.CONFIRM_DOCUMENT_AMOUNT.values(), *prompts.CONFLICTING_DOCUMENT_AMOUNT.values()]
+    return any(history[-1].text.startswith(template.split("{")[0]) for template in templates)
+
+
+def _confirm_document_amount(
+    numbers: dict, own: str, document: str, history: Sequence[Turn], question: str, language: str
+) -> Answer | str | None:
+    """The question to confirm an amount from the document, before the calculation uses it.
+
+    For the bill amount and the deductible: one the reading of a photo is unsure
+    of (the model's "unsicher", or a [?] after it on the document), or a bill
+    amount the person names differently from the document. Both are asked once:
+    the answer to the question settles it, and "nein" without a new amount
+    returns "rejected". None when nothing needs asking.
+    """
+    if _asked_to_confirm(history):
+        return "rejected" if _NO.search(question) and not re.search(r"\d", question) else None
+    on_document, spoken = _numbers_in(document), _numbers_in(own)
+    flagged, marked = set(numbers.get("unsicher") or []), _marked_numbers(document)
+    names = prompts.DOCUMENT_AMOUNT_NAMES.get(language, prompts.DOCUMENT_AMOUNT_NAMES["de"])
+    for field in ("rechnung_chf", "franchise_chf"):
+        if numbers.get(field) is None:
+            continue
+        value = Decimal(str(numbers[field]))
+        if value in spoken or value not in on_document:
+            continue  # the person said it, or it is not from the document
+        if field in flagged or value in marked:
+            text = prompts.CONFIRM_DOCUMENT_AMOUNT.get(language, prompts.CONFIRM_DOCUMENT_AMOUNT["de"])
+            return Answer(
+                text=text.format(what=names[field], amount=_amount(value)),
+                type="clarify",
+                language=language,
+                uncertainty=prompts.DEFAULT_UNCERTAINTY[language],
+                guardrails=["uncertain_document_amount"],
+            )
+    said, printed = numbers.get("rechnung_chf"), numbers.get("rechnung_laut_dokument_chf")
+    if said is not None and printed is not None:
+        said, printed = Decimal(str(said)), Decimal(str(printed))
+        if said != printed and said in spoken and printed in on_document:
+            text = prompts.CONFLICTING_DOCUMENT_AMOUNT.get(language, prompts.CONFLICTING_DOCUMENT_AMOUNT["de"])
+            return Answer(
+                text=text.format(document=_amount(printed), said=_amount(said)),
+                type="clarify",
+                language=language,
+                uncertainty=prompts.DEFAULT_UNCERTAINTY[language],
+                guardrails=["conflicting_document_amount"],
+            )
+    return None
+
+
 def _numbers_model(stated: Sequence[str], document: str | None) -> str:
     """The model that copies the amounts out of what the person said.
 
@@ -699,7 +766,7 @@ async def answer(
     language: str | None,
     session_id: str | None,
     history: Sequence[Turn] = (),
-    document: str | None = None,
+    document: DocumentText | str | None = None,
     preview: Callable[[str], None] | None = None,
     spoken: bool = False,
 ) -> Answer:
@@ -727,6 +794,11 @@ async def answer(
     back, unless a check changed the text after they were handed on: what comes
     back is the answer. No pieces come for a fixed reply, for calculation steps
     (both are there at once) and with CSS_APP_BACKEND=claude.
+
+    The prompts get the document with the origin of each part (prompts.document_block):
+    text read off a photo may have misread digits. An amount the calculation needs
+    that the reading marks as uncertain, or that the person contradicts, is not
+    calculated with: the reply asks the person to confirm it.
 
     spoken asks for the short format of the phone call, read aloud while it is
     written (prompts.spoken_answer_schema, prompts.SPOKEN_NOTE): the answer type
@@ -766,20 +838,22 @@ async def answer(
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
     own = "\n".join(stated)  # the person's own words
     # A statement whose printed amounts add up is read in code; the number extraction does not get it.
-    printed = statement.read(document) if document else None
+    document_text = document.text if isinstance(document, DocumentText) else document
+    printed = statement.read(document_text) if document_text else None
     shown = None if printed else document
-    given = "\n".join(stated + ([shown] if shown else []))  # what the person said, or showed in another document
-    said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
+    shown_text = None if printed else document_text
+    given = "\n".join(stated + ([shown_text] if shown_text else []))  # what the person said, or showed in another document
+    said = "\n".join([turn.text for turn in history] + [question] + ([document_text] if document_text else []))
     bill = None
     if re.search(r"\d", given):
         try:
             numbers = await _chat_json(
-                prompts.NUMBERS_SYSTEM,
+                prompts.NUMBERS_SYSTEM + (prompts.NUMBERS_DOCUMENT_SYSTEM if shown else ""),
                 prompts.numbers_user(stated, _question_asked(history), shown),
-                prompts.NUMBERS_SCHEMA,
+                prompts.NUMBERS_DOCUMENT_SCHEMA if shown else prompts.NUMBERS_SCHEMA,
                 "zahlen",
-                max_tokens=150,
-                model=_numbers_model(stated, shown),
+                max_tokens=250 if shown else 150,
+                model=_numbers_model(stated, shown_text),
             )
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
@@ -809,7 +883,18 @@ async def answer(
                     uncertainty=prompts.DEFAULT_UNCERTAINTY[lang],
                     guardrails=["impossible_deductible"],
                 )
-            bill = _split_bill(numbers, given, own)
+            lang = (numbers.get("sprache") if re.search(r"[^\W\d_]{3}", question) else None) or language or "de"
+            confirm = _confirm_document_amount(numbers, own, shown_text, history, question, lang) if shown_text else None
+            if confirm == "rejected":
+                # The person said no to the amount read off the document and named none: nothing is calculated.
+                log.info("session %s: the amount read off the document was not confirmed", session_id or "-")
+            elif confirm:
+                if scope:
+                    scope.cancel()
+                log.info("session %s: an amount on the document is uncertain or contradicted, asking", session_id or "-")
+                return confirm
+            else:
+                bill = _split_bill(numbers, given, own)
     if printed:
         # Another bill is one of another amount that this question names. A bill from an
         # earlier turn, before the statement came, is not what the person asks about now.
@@ -868,7 +953,7 @@ async def answer(
         return await _chat_json(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
-                question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document
+                question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document_text
             )
             + (f"\n{prompts.SPOKEN_NOTE}" if spoken else ""),
             (prompts.spoken_answer_schema if spoken else prompts.answer_schema)(list(sources)),
