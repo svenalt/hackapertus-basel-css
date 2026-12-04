@@ -13,6 +13,12 @@ Where the information is:
 | CSS evaluation criteria | `docs/css_evaluation.md` |
 | Test questions and sample bills | `data/`, described in `data/data_description.md` |
 | Architecture, evaluation, limitations | `technical_report.md` |
-| Frontend code (Angular SPA) | `src/frontend/` |
+| Frontend code (Angular SPA) | `src/frontend/`; pages in `src/app/pages/`, chat in `pages/assistant/` (backend call: `assistant-api.ts`) |
 | Frontend commands: install, run, build, test | `src/frontend/README.md` |
+| Backend API (FastAPI): `/ask` contract, run, configuration | `src/backend/README.md`; entry `app.py`, answers `pipeline.py`, response shapes `schemas.py`, prompts `prompts.py`, knowledge base `kb/`, demo answers `demo.py` |
+| Speech-to-text service | `src/stt/`; entry `api.py` |
+| Apertus harness (local and gateway) | `src/apertus/` |
+| Evaluation against the CSS criteria | `src/eval/`; entry `run_eval.py`, test cases `test_cases*.json` |
+
+Update this map when you add, move or remove a folder or an entry-point file.
 | Screenshots of the myCSS app login screen | `screenshots/` |
