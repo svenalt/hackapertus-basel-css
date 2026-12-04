@@ -27,14 +27,14 @@ not loaded.
 
 | Source | Version |
 | --- | --- |
-| KVG, SR 832.10, Art. 7, 16, 16a, 29, 64 ([fedlex](https://www.fedlex.admin.ch/eli/cc/1995/1328_1328_1328/de)) | as of 1 July 2026 |
-| KVV, SR 832.102, Art. 93–95, 103–105 ([fedlex](https://www.fedlex.admin.ch/eli/cc/1995/3867_3867_3867/de)) | as of 22 October 2026 |
-| KLV, SR 832.112.31, Art. 38a ([fedlex](https://www.fedlex.admin.ch/eli/cc/1995/4964_4964_4964/de)) | as of 1 August 2026, unchanged on 1 January 2027 |
-| BAG: Kostenbeteiligung, Prämien und Kostenbeteiligung (FAQ), Wahlfranchisen, Spitalbehandlung, Prämienverbilligung, Differenzierter Selbstbehalt, KVG-Änderung Paket 2 | pages updated 2025–2026 |
+| KVG, SR 832.10, Art. 1a, 7, 8, 16, 16a, 29, 42, 64, 64a ([fedlex](https://www.fedlex.admin.ch/eli/cc/1995/1328_1328_1328/de)) | as of 1 July 2026 |
+| KVV, SR 832.102, Art. 36, 90, 93–95, 103–105 ([fedlex](https://www.fedlex.admin.ch/eli/cc/1995/3867_3867_3867/de)) | as of 22 October 2026 |
+| KLV, SR 832.112.31, Art. 12e, 38a ([fedlex](https://www.fedlex.admin.ch/eli/cc/1995/4964_4964_4964/de)) | as of 1 August 2026, unchanged on 1 January 2027 |
+| BAG: Kostenbeteiligung, Kostenbeteiligung der in der Schweiz versicherten Personen, Prämien und Kostenbeteiligung (FAQ), Wahlfranchisen, Spitalbehandlung, Prämienverbilligung, Differenzierter Selbstbehalt, KVG-Änderung Paket 2 | pages updated 2025–2026 |
 | BAG fact sheet "Wechsel der Krankenkasse" | 29 September 2026 |
 | priminfo.admin.ch: Prämienrechner, Sparen, Wechsel, FAQ, Prämienverbilligung | release 2026-10-22 |
 | ch.ch: Kosten für Krankenkasse | updated 30 July 2025 |
-| css.ch: Kostenbeteiligung, Franchise ändern, Kontakt, Frage zur Rechnung, myCSS, Medizinische Hilfe; fact sheet "Berechnung der Kostenbeteiligung" | fact sheet valid from 1 January 2024 |
+| css.ch: Kostenbeteiligung, Franchise ändern, Kontakt, Frage zur Rechnung, Frage zu Leistungen, myCSS, Medizinische Hilfe; fact sheet "Berechnung der Kostenbeteiligung" | fact sheet valid from 1 January 2024 |
 
 ## Known conflicts and upcoming changes
 
@@ -50,6 +50,23 @@ not loaded.
 - **Under consultation, not in force:** a higher ordinary deductible
   (Vernehmlassung EDI, March 2026) and a co-payment for emergency-room visits.
   Neither is in the knowledge base.
+- **Screening without deductible.** `vorsorge-ohne-franchise` lists the
+  cantons with a colorectal cancer programme from KLV Art. 12e. The list is the
+  same in the version of 1 January 2027; it has grown with past revisions, so
+  check it with every new version of the KLV.
+- **Treatment abroad.** The statement that a cost share paid in an EU or EFTA
+  state does not count towards the Swiss deductible comes from a BAG page
+  written for insured persons who live abroad. It describes treatment with the
+  European Health Insurance Card, which is why `leistungen-im-ausland` words it that way.
+- **Short-term insurance.** KVV Art. 103 Abs. 5 allows a flat cost share of
+  CHF 250 per 90 days for adults insured for less than a calendar year. It is
+  not in the knowledge base, and the deductible check in `pipeline.py` treats
+  CHF 250 as a deductible that does not exist.
+- **Order of the files.** The model sees the entries in file order and tends to
+  cite the first one when no entry fits, for example with a clarifying
+  question. With an entry on treatment abroad in first place, it was cited for
+  test questions 4 and 8. Keep `css-kostenbeteiligung`, the general entry with
+  the worked example, first.
 - **Errors in sources:** the second example in the CSS fact sheet miscalculates
   10 % of 1425.25 (prints 145.50), so the knowledge base uses only its first
   example (CHF 450, cost share CHF 315).

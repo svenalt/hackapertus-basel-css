@@ -19,6 +19,10 @@ from decimal import ROUND_HALF_UP, Decimal
 COPAY_RATE = Decimal("0.10")
 COPAY_CAP_ADULT = Decimal("700")
 COPAY_CAP_CHILD = Decimal("350")
+# The deductibles the ordinance provides (KVV Art. 93 Abs. 1 and Art. 103 Abs. 1, as of 2026):
+# the ordinary one of 300 francs and the optional ones; children have no ordinary deductible.
+DEDUCTIBLES_ADULT = tuple(Decimal(level) for level in (300, 500, 1000, 1500, 2000, 2500))
+DEDUCTIBLES_CHILD = tuple(Decimal(level) for level in (0, 100, 200, 300, 400, 500, 600))
 CENT = Decimal("0.01")
 
 

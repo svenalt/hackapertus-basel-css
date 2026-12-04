@@ -17,8 +17,8 @@ Where the information is:
 | Frontend commands: install, run, build, test | `src/frontend/README.md` |
 | Backend API (FastAPI): `/ask` contract, run, configuration | `src/backend/README.md`; entry `app.py`, answers `pipeline.py`, response shapes `schemas.py`, prompts `prompts.py`, knowledge base `kb/`, demo answers `demo.py` |
 | Speech-to-text service | `src/stt/`; entry `api.py` |
-| Apertus harness (local and gateway) | `src/apertus/` |
-| Evaluation against the CSS criteria | `src/eval/`; entry `run_eval.py`, test cases `test_cases*.json` |
+| Apertus harness (local MLX / remote gateway backends, agent loop) | `src/apertus/`, see its `README.md` |
+| Evaluation against the CSS criteria: metrics, test cases, how to run, progress curve | `docs/evaluation_metrics.md`; code `src/eval/`, entry `run_eval.py`, test cases `test_cases*.json` |
+| Screenshots of the myCSS app login screen | `screenshots/` |
 
 Update this map when you add, move or remove a folder or an entry-point file.
-| Screenshots of the myCSS app login screen | `screenshots/` |

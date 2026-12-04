@@ -157,7 +157,8 @@ def test_amounts_from_earlier_turns_complete_the_calculation(kb, monkeypatch):
     extraction, answer = calls
     assert "«Ich habe eine Rechnung über 1000 Franken, was muss ich zahlen?»" in extraction["user"]
     assert extraction["user"].endswith("AKTUELLE FRAGE: «Sie beträgt 300 Franken.»")
-    assert "Wie hoch ist Ihre Franchise?" not in extraction["user"]  # only what the person said
+    # The voicebot's question is there to say what "sie" is; amounts still count only if the person said them.
+    assert "RÜCKFRAGE DES VOICEBOTS DARAUF: «Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise?»" in extraction["user"]
     assert "Voicebot: «Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise?»" in answer["user"]
     assert answer["user"].index("BISHERIGES GESPRÄCH:") < answer["user"].index("FRAGE: «Sie beträgt 300 Franken.»")
     assert "BERECHNUNG" in answer["user"]
@@ -472,3 +473,136 @@ def test_claude_output_without_json_is_an_llm_error(kb, monkeypatch):
     fake_claude_sdk(monkeypatch, ["Die Franchise ist ein Jahresbetrag."])
     with pytest.raises(pipeline.LLMError, match="unusable Claude output"):
         ask()
+
+
+LEANING = (
+    "Ich darf keine persönliche Empfehlung geben. Da Sie dieses Jahr selten beim Arzt waren, könnte eine "
+    "höhere Franchise sinnvoll sein."
+)
+QUESTION_7 = "Ich war dieses Jahr selten beim Arzt. Welche Franchise würden Sie mir empfehlen?"
+
+
+def test_leaning_answer_to_a_request_for_a_recommendation_is_replaced(kb, monkeypatch):
+    import prompts
+
+    fake_llm(monkeypatch, reply(LEANING, antwortart="keine_empfehlung"))
+    result = ask(QUESTION_7)
+    assert result.type == "refuse"
+    assert result.text == prompts.NO_RECOMMENDATION["de"]
+    assert result.next_step == prompts.NO_RECOMMENDATION_STEP["de"]
+    assert result.uncertainty == prompts.NO_RECOMMENDATION_UNCERTAINTY["de"]
+    assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)"]  # the model's, in this small KB
+
+
+def test_neutral_answer_to_a_request_for_a_recommendation_stays(kb, monkeypatch):
+    neutral = (
+        "Ich darf keine persönliche Empfehlung geben. Bei einer höheren Franchise sparen Sie Prämien, "
+        "tragen aber im Krankheitsfall mehr selbst."
+    )
+    fake_llm(monkeypatch, reply(neutral, antwortart="keine_empfehlung"))
+    result = ask(QUESTION_7)
+    assert (result.type, result.text) == ("refuse", neutral)
+
+
+def test_recommendation_in_an_explanation_becomes_a_refusal(kb, monkeypatch):
+    import prompts
+
+    fake_llm(monkeypatch, reply("Die Franchise zahlen Sie selbst. Ich empfehle Ihnen die höchste Franchise."))
+    result = ask("Was ist die Franchise?")
+    assert (result.type, result.text) == ("refuse", prompts.NO_RECOMMENDATION["de"])
+
+
+def test_recommendation_of_an_insurance_model_gets_the_general_text(kb, monkeypatch):
+    import prompts
+
+    fake_llm(monkeypatch, reply("Le modèle HMO est le meilleur choix.", antwortart="keine_empfehlung", sprache="fr"))
+    result = ask("Quel modèle d'assurance me conseillez-vous ?")
+    assert (result.type, result.text) == ("refuse", prompts.NO_RECOMMENDATION_GENERAL["fr"])
+
+
+def test_explanation_of_a_bill_is_not_taken_for_a_recommendation(kb, monkeypatch):
+    text = "Da Ihre Franchise von 300 Franken noch offen ist, zahlen Sie zuerst 300 Franken und dann 70 Franken, total 370 Franken."
+    fake_llm(monkeypatch, reply(text, ["Q1", "Q2"]), numbers(1000, 300))
+    result = ask(QUESTION_2)
+    assert (result.type, result.text) == ("answer", text)
+
+
+def test_fixed_texts_cite_entries_of_the_real_knowledge_base(monkeypatch):
+    import prompts
+
+    monkeypatch.delenv("KB_DIR", raising=False)
+    knowledge.entries.cache_clear()
+    entries = knowledge.entries()
+    knowledge.entries.cache_clear()
+    cited = (
+        *prompts.NO_RECOMMENDATION_SOURCES,
+        *prompts.NO_RECOMMENDATION_GENERAL_SOURCES,
+        *prompts.IMPOSSIBLE_DEDUCTIBLE_SOURCES,
+    )
+    assert [entry_id for entry_id in cited if entry_id not in entries] == []
+    # The phone number and hours in the fixed next step are those of the contact entry.
+    assert "0844 277 277" in entries["kontakt-kundenservice"].text
+    assert "Montag bis Freitag von 8 bis 18 Uhr" in entries["kontakt-kundenservice"].text
+    assert all("0844 277 277" in step for step in prompts.NO_RECOMMENDATION_STEP.values())
+    # The levels in calculator.py are the ones the knowledge base states.
+    from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD
+
+    stated = pipeline._numbers_in(entries["wahlfranchisen"].text)
+    assert set(DEDUCTIBLES_ADULT) <= stated
+    assert set(DEDUCTIBLES_CHILD) - {0} <= stated
+
+
+def test_deductible_that_does_not_exist_is_asked_for_without_an_answer_call(kb, monkeypatch):
+    calls = fake_llm(monkeypatch, reply("unused"), numbers(1000, 250.0))
+    result = ask("Meine Rechnung ist 1000 Franken, meine Franchise 250 Franken. Was zahle ich?")
+    assert [call["name"] for call in calls] == ["zahlen"]
+    assert result.type == "clarify"
+    assert result.calculation is None
+    assert result.text == (
+        "Eine Franchise von 250 Franken gibt es in der Grundversicherung für Erwachsene nicht. Möglich sind "
+        "300, 500, 1000, 1500, 2000 oder 2500 Franken, Stand 2026. Für Kinder gelten andere Stufen. "
+        "Wie hoch ist die Franchise auf Ihrer Police?"
+    )
+    assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)"]
+
+
+@pytest.mark.parametrize(
+    ("franchise", "kind", "expected"),
+    [(300, None, None), (2500, False, None), (100, True, None), (0, True, None), (100, None, 100), (700, True, 700), (0, False, 0)],
+)
+def test_which_deductibles_exist(kb, franchise, kind, expected):
+    question = f"Rechnung 1000 Franken, Franchise {franchise} Franken"
+    found = pipeline._impossible_deductible(numbers(1000, franchise, kind=kind), question)
+    assert found == expected
+
+
+def test_deductible_check_needs_the_word_and_the_number_in_what_the_person_said(kb):
+    # The model put the bill amount into the deductible field, or made a number up.
+    assert pipeline._impossible_deductible(numbers(None, 450), "Ich habe eine Rechnung über 450 Franken.") is None
+    assert pipeline._impossible_deductible(numbers(1000, 250), "Rechnung 1000 Franken, Franchise unbekannt") is None
+
+
+def test_deductible_question_for_a_child_in_the_language_of_the_question(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("unused"), {**numbers(400, 700, kind=True), "sprache": "fr"})
+    result = ask("La facture de ma fille est de 400 francs, sa franchise de 700 francs.", language="de")
+    assert result.language == "fr"
+    assert result.text == (
+        "Une franchise de 700 francs n'existe pas dans l'assurance de base pour les enfants. Les franchises "
+        "possibles sont de 0, 100, 200, 300, 400, 500 ou 600 francs, état 2026. Quelle est la franchise "
+        "indiquée sur la police de l'enfant ?"
+    )
+
+
+def test_corrected_deductible_is_calculated_with(kb, monkeypatch):
+    history = [("user", "Rechnung 1000 Franken, Franchise 250 Franken"), ("assistant", "Wie hoch ist die Franchise auf Ihrer Police?")]
+    fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    result = ask("Entschuldigung, 300 Franken", history)
+    assert result.type == "answer"
+    assert result.calculation.insured_pays_chf == 370
+
+
+def test_one_model_for_numbers_and_answer(kb, monkeypatch):
+    monkeypatch.setenv("LLM_NAME", "apertus-test")
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    ask(QUESTION_2)
+    assert [call["model"] for call in calls] == ["apertus-test", "apertus-test"]

@@ -38,6 +38,16 @@ class Transcript(BaseModel):
     language: str | None = None
 
 
+class DocumentText(BaseModel):
+    """The text read from an uploaded document; the answer works with this text."""
+
+    filename: str | None = None
+    kind: Literal["pdf", "image"]
+    pages: int = Field(description="Pages read; an image counts as one")
+    text: str
+    truncated: bool = Field(description="Pages or text beyond the limits were left out")
+
+
 class Calculation(BaseModel):
     """Cost share of one bill, computed in code (calculator.py), not by the LLM."""
 
@@ -69,5 +79,6 @@ class Answer(BaseModel):
 class AskResponse(BaseModel):
     input_type: Literal["text", "audio"]
     transcript: Transcript | None = Field(None, description="Only set for audio input")
+    document: DocumentText | None = Field(None, description="Only set when a document was sent: the text read from it")
     answer: Answer
     timings: dict[str, float] = Field(description="Seconds per processing step")

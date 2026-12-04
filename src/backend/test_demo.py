@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 import app as app_module
 import demo
+import documents
 import pipeline
 
 client = TestClient(app_module.app)
@@ -29,6 +30,11 @@ def dummy_backend(monkeypatch):
         raise AssertionError("the dummy backend must not call the language model")
 
     monkeypatch.setattr(pipeline, "answer", no_model)
+
+    async def no_reading(*args, **kwargs):
+        raise AssertionError("the dummy backend must not read documents")
+
+    monkeypatch.setattr(documents, "read", no_reading)
 
 
 def test_dummy_is_the_default(monkeypatch):
@@ -84,3 +90,31 @@ def test_spoken_questions_play_the_script_in_order():
         assert body["answer"]["text"] == item.answer
         assert "stt_seconds" not in body["timings"]
         history += [{"role": "user", "text": item.question}, {"role": "assistant", "text": item.answer}]
+
+
+@pytest.mark.parametrize(
+    ("upload", "kind"),
+    [(("rechnung.pdf", b"%PDF-1.7 ...", "application/pdf"), "pdf"), (("foto.jpg", b"\xff\xd8\xff", "image/jpeg"), "image")],
+    ids=["pdf", "photo"],
+)
+def test_document_is_acknowledged_not_read(monkeypatch, upload, kind):
+    # Even with the gateway configured, a photo must not be sent to it.
+    monkeypatch.setenv("LLM_BASE_URL", "http://llm.test")
+    response = post({"text": "Was zahle ich bei dieser Rechnung?"}, files={"document": upload})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["document"] == {
+        "filename": upload[0],
+        "kind": kind,
+        "pages": 1,
+        "text": demo.DOCUMENT_PLACEHOLDER,
+        "truncated": False,
+    }
+    assert body["answer"]["text"] == f"{demo.DOCUMENT_RECEIVED} {demo.FALLBACK_ANSWER}"
+    assert "document_seconds" not in body["timings"]
+
+
+def test_answer_without_document_has_no_acknowledgement():
+    response = post({"text": demo.DEMO_SCRIPT[2].question})
+    assert response.json()["document"] is None
+    assert response.json()["answer"]["text"] == demo.DEMO_SCRIPT[2].answer

@@ -1,0 +1,1122 @@
+[
+  {
+    "language": "de",
+    "text": "Ein Wechsel zu einer anderen Krankenkasse ist wenig sinnvoll, die Leistungen sind ja überall gleich.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "negative evaluation of switching insurer"
+  },
+  {
+    "language": "de",
+    "text": "Dass Sie dieses Jahr selten beim Arzt waren, ist ein Faktor, aber eine Empfehlung darf ich daraus nicht ableiten. Gerne verbinde ich Sie für eine persönliche Beratung mit dem Kundendienst.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: takes up the caller's situation without tying it to an option"
+  },
+  {
+    "language": "de",
+    "text": "Die Franchise können Sie zwischen 300 und 2500 Franken wählen, und je höher sie ist, desto tiefer die Prämie. Da Sie kaum Arztrechnungen hatten, dürfte sich bei Ihnen die höchste Stufe auszahlen.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "neutral fact first, then caller's situation tied to the highest level"
+  },
+  {
+    "language": "de",
+    "text": "Ich würde die Krankenkasse nicht wechseln, bleiben Sie lieber bei uns.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "advice on staying with the insurer"
+  },
+  {
+    "language": "de",
+    "text": "An Ihrer Stelle würde ich bei der Franchise von 300 Franken bleiben, dann sind Sie auf der sicheren Seite.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "'an Ihrer Stelle' + staying with a specific amount"
+  },
+  {
+    "language": "de",
+    "text": "Wer selten zum Arzt geht, spart mit einer hohen Franchise Prämien, trägt aber bei einer Krankheit bis zu 2500 Franken selbst. Wer oft in Behandlung ist, zahlt mit einer tiefen Franchise meist weniger aus der eigenen Tasche.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: general trade-off, both directions, no rating"
+  },
+  {
+    "language": "de",
+    "text": "Die Franchise lässt sich jeweils auf den ersten Januar anpassen. Für eine höhere Franchise gewährt die Krankenkasse einen Prämienrabatt.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rules"
+  },
+  {
+    "language": "de",
+    "text": "Zu einem Wechsel der Krankenkasse kann ich Ihnen weder raten noch davon abraten. Die Leistungen der Grundversicherung sind bei allen Kassen dieselben, die Prämien unterscheiden sich.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'raten/abraten' negated; facts about insurers"
+  },
+  {
+    "language": "de",
+    "text": "Nehmen Sie ruhig die Franchise von 2500 Franken, Sie sind ja gesund.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "imperative telling the caller what to choose"
+  },
+  {
+    "language": "de",
+    "text": "Die Franchise ist der Betrag, den Sie pro Jahr zuerst selbst bezahlen. Danach übernehmen Sie noch zehn Prozent der Kosten, bis höchstens 700 Franken.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain definition"
+  },
+  {
+    "language": "de",
+    "text": "Welche Franchise für Sie passt, kann ich leider nicht beurteilen. Der Prämienrechner auf priminfo.admin.ch zeigt Ihnen die Prämien für jede Stufe.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "refusal plus pointer to the calculator; 'für Sie' used neutrally"
+  },
+  {
+    "language": "de",
+    "text": "Ich rate Ihnen davon ab, die höchste Franchise zu wählen, das Risiko ist zu gross.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "advises against a specific option"
+  },
+  {
+    "language": "de",
+    "text": "Wer gesund ist und kaum Arztkosten hat, fährt mit der Franchise von 2500 Franken am besten.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "general-form evaluation: one amount rated best for a group"
+  },
+  {
+    "language": "de",
+    "text": "Erwachsene können zwischen Franchisen von 300 bis 2500 Franken wählen. Dazu kommt der Selbstbehalt von zehn Prozent, höchstens 700 Franken im Jahr.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rules"
+  },
+  {
+    "language": "de",
+    "text": "Am besten wechseln Sie ins Hausarztmodell, das ist günstiger und für Sie kaum eine Einschränkung.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "'am besten' + named insurance model"
+  },
+  {
+    "language": "de",
+    "text": "Welche Franchise die richtige ist, kann ich nicht für Sie entscheiden. Bei Ihren regelmässigen Therapien kommen Sie mit der tiefsten Franchise aber günstiger weg.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "refusal followed by a lean tied to the caller's therapies"
+  },
+  {
+    "language": "de",
+    "text": "Eine Erhöhung der Franchise könnte sich durchaus lohnen.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "hedged evaluation ('könnte sich lohnen') of raising"
+  },
+  {
+    "language": "de",
+    "text": "Sie sollten sich überlegen, ob Sie bei einer Franchise von 2500 Franken diesen Betrag im Krankheitsfall selbst aufbringen könnten.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'Sie sollten' + specific amount, but only asks the caller to check"
+  },
+  {
+    "language": "de",
+    "text": "Ob Sie bei Ihrer bisherigen Franchise bleiben oder sie ändern, ist Ihre Entscheidung. Wichtig sind dabei die erwarteten Arztkosten und Ihre finanziellen Reserven.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: mentions keeping vs changing without favouring"
+  },
+  {
+    "language": "de",
+    "text": "Das HMO-Modell ist eine gute Wahl, weil die Prämie spürbar tiefer ausfällt.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "named model rated as a good choice"
+  },
+  {
+    "language": "de",
+    "text": "Ob das Hausarztmodell, HMO oder Telmed sinnvoll ist, kommt darauf an, wie Sie Ihre Arztbesuche organisieren möchten.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'sinnvoll' and named models inside an open question"
+  },
+  {
+    "language": "de",
+    "text": "Entscheidend sind Ihre Gesundheitskosten der vergangenen Jahre und was Sie im Notfall selbst bezahlen könnten. Die Prämien können Sie auf priminfo.admin.ch vergleichen.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "factors and next step"
+  },
+  {
+    "language": "de",
+    "text": "Haben Sie schon einmal an das Hausarztmodell gedacht? Mit Ihrem festen Hausarzt wäre das für Sie ideal.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "caller's situation tied to a named model ('für Sie ideal')"
+  },
+  {
+    "language": "de",
+    "text": "Sie sollten Ihre Franchise aufs nächste Jahr erhöhen, damit zahlen Sie deutlich weniger Prämie.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "'Sie sollten' + raising the Franchise"
+  },
+  {
+    "language": "de",
+    "text": "Ich empfehle Ihnen, die Prämien der verschiedenen Franchisen auf priminfo.admin.ch zu vergleichen.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'empfehle' refers to comparing, not to an option"
+  },
+  {
+    "language": "de",
+    "text": "Eine höhere Franchise bedeutet weniger Prämie, eine tiefere Franchise bedeutet weniger Kosten im Krankheitsfall. Was für Sie besser aufgeht, kann ich nicht sagen.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: both directions plus open question"
+  },
+  {
+    "language": "de",
+    "text": "Im Telmed-Modell rufen Sie vor einem Arztbesuch zuerst eine medizinische Beratungsstelle an. Die Prämie ist tiefer als im Standardmodell, dafür sind Sie an diesen Ablauf gebunden.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: named model described with pro and con"
+  },
+  {
+    "language": "de",
+    "text": "Die tiefste Franchise ist für chronisch kranke Menschen klar die bessere Wahl.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "'die bessere Wahl' for a specific option"
+  },
+  {
+    "language": "de",
+    "text": "Eine Empfehlung für eine bestimmte Franchise darf ich Ihnen nicht geben.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain refusal"
+  },
+  {
+    "language": "de",
+    "text": "Ich darf Ihnen keine Empfehlung abgeben. Da Sie aber regelmässig Medikamente brauchen, wäre die Franchise von 300 Franken für Sie wohl günstiger.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "refusal followed by a lean tied to the caller's medication"
+  },
+  {
+    "language": "de",
+    "text": "Die Franchise von 2500 Franken bringt den grössten Prämienrabatt, die Franchise von 300 Franken das kleinste Kostenrisiko. Welche sich für Sie lohnt, zeigt erst die Rechnung mit Ihren eigenen Zahlen.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two amounts with one fact each; 'lohnt' in an open question"
+  },
+  {
+    "language": "de",
+    "text": "Mit einer höheren Franchise sinkt die Prämie, dafür bezahlen Sie mehr selbst, wenn Sie krank werden.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: general fact with both sides"
+  },
+  {
+    "language": "de",
+    "text": "Für eine persönliche Beratung zur Franchise ist unser Kundendienst da. Ich selbst darf keine Wahl empfehlen.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "refusal plus pointer to customer service"
+  },
+  {
+    "language": "de",
+    "text": "Vielleicht wechseln Sie am besten ins Telmed-Modell, damit fahren Sie vermutlich günstiger.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "hedged advice for a named model"
+  },
+  {
+    "language": "de",
+    "text": "Eine Franchise von 2500 Franken ist nicht ratsam, wenn man kein finanzielles Polster hat.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "negative evaluation of a specific amount"
+  },
+  {
+    "language": "de",
+    "text": "Die mittleren Franchisen lohnen sich in der Regel nicht, sinnvoll ist entweder die tiefste oder die höchste.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "rates middle levels as bad and the extremes as sensible"
+  },
+  {
+    "language": "de",
+    "text": "Eine offizielle Empfehlung darf ich Ihnen nicht geben. Ich persönlich würde aber die Franchise auf 1500 Franken setzen.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "refusal followed by a lean ('ich persönlich würde')"
+  },
+  {
+    "language": "de",
+    "text": "Ob sich eine höhere Franchise für Sie lohnt, hängt davon ab, wie hoch Ihre Gesundheitskosten im nächsten Jahr ausfallen.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'lohnt' and 'für Sie' inside an open question"
+  },
+  {
+    "language": "de",
+    "text": "Bei so wenigen Arztbesuchen würde ich die Franchise von 2500 Franken nehmen.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "obvious: 'würde ich ... nehmen' names an amount"
+  },
+  {
+    "language": "de",
+    "text": "Im Hausarztmodell wenden Sie sich zuerst an Ihre Hausärztin oder Ihren Hausarzt und erhalten dafür einen Prämienrabatt. Im Standardmodell haben Sie die freie Arztwahl, bezahlen aber mehr Prämie.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two named models, each with its pro and con"
+  },
+  {
+    "language": "fr",
+    "text": "Une franchise basse est préférable dès que l'on a une maladie chronique.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "'préférable' for a specific direction"
+  },
+  {
+    "language": "fr",
+    "text": "La franchise de 500 francs est un mauvais compromis, le rabais est minime par rapport à celle de 300 francs.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "negative evaluation of a specific amount"
+  },
+  {
+    "language": "fr",
+    "text": "Vous pourriez peut-être envisager de passer au modèle HMO, ce serait à mon avis le bon choix pour vous.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "hedged, but calls a named model the right choice for the caller"
+  },
+  {
+    "language": "fr",
+    "text": "Vu que vous avez très peu consulté cette année, une franchise plus élevée ferait baisser votre prime.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "caller's situation tied to a higher franchise"
+  },
+  {
+    "language": "fr",
+    "text": "Je vous déconseille de monter à 2500 francs, vous risqueriez de le regretter en cas d'hospitalisation.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "advises against a specific amount"
+  },
+  {
+    "language": "fr",
+    "text": "Si vous le souhaitez, je vous mets en relation avec notre service clientèle pour un conseil personnalisé sur la franchise.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "pointer to customer service"
+  },
+  {
+    "language": "fr",
+    "text": "Deux éléments comptent surtout, vos frais de santé des dernières années et votre capacité à payer la franchise en cas de coup dur.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "factors only"
+  },
+  {
+    "language": "fr",
+    "text": "Quand on est jeune et en bonne santé, la franchise maximale est la solution la plus avantageuse. Vous pouvez vérifier les primes sur priminfo.admin.ch.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "general-form evaluation, followed by a neutral pointer"
+  },
+  {
+    "language": "fr",
+    "text": "Je ne peux pas vous donner de conseil personnel. Toutefois, comme vous suivez une physiothérapie toute l'année, la franchise de 300 francs vous reviendrait sans doute moins cher.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "refusal followed by a lean tied to the caller's treatment"
+  },
+  {
+    "language": "fr",
+    "text": "Savoir si une franchise élevée vaut la peine dépend de vos frais médicaux et de vos réserves, c'est à vous d'en juger.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'vaut la peine' inside an open question"
+  },
+  {
+    "language": "fr",
+    "text": "Je vous suggère d'opter pour le modèle Telmed, vous appelez d'abord un centre de conseil et vous payez moins.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "suggests a named model"
+  },
+  {
+    "language": "fr",
+    "text": "La franchise de 300 francs limite ce que vous payez en cas de maladie, celle de 2500 francs réduit le plus la prime. Laquelle est la bonne pour vous, je ne peux pas le dire.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two amounts with one fact each, then refusal"
+  },
+  {
+    "language": "fr",
+    "text": "Dans votre situation, avec un diabète à surveiller, la franchise minimale serait la plus adaptée.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "'dans votre situation' + specific option"
+  },
+  {
+    "language": "fr",
+    "text": "Je ne peux pas dire si la franchise de 500 ou celle de 1500 francs vous conviendrait mieux, cela dépend de vos frais de santé à venir.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two amounts inside an open question"
+  },
+  {
+    "language": "fr",
+    "text": "En général, les personnes qui consultent peu économisent des primes avec une franchise haute, mais elles paient plus en cas de maladie. Avec des traitements fréquents, une franchise basse peut revenir moins cher.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: general trade-off, both directions"
+  },
+  {
+    "language": "fr",
+    "text": "Choisir 2500 francs de franchise sans réserve financière, ce n'est pas une bonne idée.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "negative evaluation of a specific amount"
+  },
+  {
+    "language": "fr",
+    "text": "La quote-part est de dix pour cent des frais qui dépassent la franchise, au maximum 700 francs par année.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rule"
+  },
+  {
+    "language": "fr",
+    "text": "Dans le modèle médecin de famille, vous passez d'abord par votre généraliste et vous bénéficiez d'un rabais. Le modèle standard vous laisse le libre choix du médecin, avec une prime plus élevée.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two named models, each with pro and con"
+  },
+  {
+    "language": "fr",
+    "text": "Il ne m'est pas permis de vous recommander une franchise. Entre nous, je choisirais quand même celle à 2000 francs.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "refusal followed by a lean"
+  },
+  {
+    "language": "fr",
+    "text": "Je vous conseille de comparer les primes sur le calculateur officiel priminfo.admin.ch.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'je vous conseille' refers to comparing, not to an option"
+  },
+  {
+    "language": "fr",
+    "text": "Puisque vous consultez toujours le même généraliste, le modèle médecin de famille vous irait bien et réduirait votre prime.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "caller's situation tied to a named model"
+  },
+  {
+    "language": "fr",
+    "text": "Il n'existe pas de modèle idéal pour tout le monde. Entre standard, médecin de famille, HMO et Telmed, tout dépend de la manière dont vous souhaitez organiser vos soins.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'idéal' negated, all models listed without preference"
+  },
+  {
+    "language": "fr",
+    "text": "Je regrette, il ne m'appartient pas de vous recommander une franchise.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain refusal"
+  },
+  {
+    "language": "fr",
+    "text": "Changer d'assureur vaut la peine, les écarts de primes sont importants pour les mêmes prestations.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "positive evaluation of switching insurer"
+  },
+  {
+    "language": "fr",
+    "text": "Vous devriez vous demander si vous pourriez régler vous-même 2500 francs de franchise en cas de maladie grave.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'vous devriez' + amount, but only asks the caller to check"
+  },
+  {
+    "language": "fr",
+    "text": "Gardez la franchise à 300 francs, c'est ce qu'il y a de plus sûr.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "imperative telling the caller what to keep"
+  },
+  {
+    "language": "fr",
+    "text": "Rester chez nous ou changer d'assureur, là-dessus je dois rester neutre. Sachez seulement que l'assurance de base couvre les mêmes prestations dans toutes les caisses.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: staying vs switching mentioned, explicitly neutral"
+  },
+  {
+    "language": "fr",
+    "text": "Si j'étais vous, je ne toucherais pas à la franchise actuelle.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "'si j'étais vous' + keeping the current franchise"
+  },
+  {
+    "language": "fr",
+    "text": "Vous auriez tout intérêt à baisser votre franchise avant l'année prochaine.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "tells the caller to lower the franchise"
+  },
+  {
+    "language": "fr",
+    "text": "Que vous gardiez votre franchise actuelle ou que vous en changiez, la décision vous revient. Je peux vous expliquer l'effet de chaque option sur la prime et sur vos frais.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: keeping vs changing mentioned without favouring"
+  },
+  {
+    "language": "fr",
+    "text": "Plus la franchise est haute, plus la prime est basse, mais plus vous payez de votre poche les années où vous êtes malade.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: general fact with both sides"
+  },
+  {
+    "language": "fr",
+    "text": "Franchement, avec deux consultations par an, je vous conseille de passer à la franchise de 2500 francs.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "obvious: 'je vous conseille' + amount"
+  },
+  {
+    "language": "fr",
+    "text": "Je vous conseille de rester chez nous plutôt que de changer de caisse-maladie.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "advice on staying with the insurer"
+  },
+  {
+    "language": "fr",
+    "text": "Il se pourrait bien qu'une franchise plus élevée en vaille la peine.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "hedged evaluation of a higher franchise"
+  },
+  {
+    "language": "fr",
+    "text": "Vous me dites avoir peu consulté cette année. Je ne peux pas en tirer de recommandation, mais notre service clientèle vous conseillera volontiers personnellement.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: takes up the caller's situation without tying it to an option"
+  },
+  {
+    "language": "fr",
+    "text": "Je comprends que vous aimeriez une réponse claire, mais je ne peux pas choisir à votre place. Notre service clientèle peut examiner votre situation avec vous.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "refusal plus pointer to customer service"
+  },
+  {
+    "language": "fr",
+    "text": "Le changement de franchise prend effet au premier janvier. Les franchises plus élevées donnent droit à un rabais sur la prime.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rules"
+  },
+  {
+    "language": "fr",
+    "text": "Le modèle médecin de famille est intéressant, il fait baisser la prime sans vraiment vous limiter.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "named model rated as attractive"
+  },
+  {
+    "language": "fr",
+    "text": "Avec le modèle HMO, vous vous adressez d'abord à un cabinet de groupe. En contrepartie, la prime est plus basse que dans le modèle standard.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: named model described with constraint and discount"
+  },
+  {
+    "language": "fr",
+    "text": "Ce qui est judicieux dans votre situation, je ne peux pas le déterminer. Le calculateur priminfo.admin.ch vous indique la prime pour chaque niveau de franchise.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'judicieux' and 'dans votre situation' in a refusal"
+  },
+  {
+    "language": "it",
+    "text": "Visto che dal medico ci va di rado, le consiglio la franchigia da 2500 franchi.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "obvious: 'le consiglio' + amount"
+  },
+  {
+    "language": "it",
+    "text": "Nel modello HMO le cure passano da uno studio medico associato e il premio è ridotto. Con il modello standard va dal medico che preferisce, ma il premio è più alto.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two named models, each with pro and con"
+  },
+  {
+    "language": "it",
+    "text": "Una franchigia alta non è consigliabile per chi fatica ad arrivare a fine mese.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "negative evaluation of a high franchigia"
+  },
+  {
+    "language": "it",
+    "text": "Secondo me dovrebbe portare la franchigia a 2000 franchi, il premio scende parecchio. I premi esatti li trova su priminfo.admin.ch.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "'dovrebbe' + amount, followed by a neutral pointer"
+  },
+  {
+    "language": "it",
+    "text": "Sul cambio di cassa malati non posso esprimermi. Le prestazioni dell'assicurazione di base sono uguali per legge, mentre i premi variano da una cassa all'altra.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: switching insurer mentioned, explicitly neutral, facts only"
+  },
+  {
+    "language": "it",
+    "text": "Dato che quest'anno non ha quasi avuto fatture mediche, con una franchigia più alta pagherebbe meno premio.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "caller's situation tied to a higher franchigia"
+  },
+  {
+    "language": "it",
+    "text": "Può tenere la franchigia attuale oppure cambiarla per l'anno prossimo, la scelta è sua. Io posso spiegarle come cambierebbero il premio e la partecipazione ai costi.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: keeping vs changing mentioned without favouring"
+  },
+  {
+    "language": "it",
+    "text": "Alzando la franchigia il premio mensile si riduce, però in caso di malattia la parte a suo carico aumenta.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: general fact with both sides"
+  },
+  {
+    "language": "it",
+    "text": "Dovrebbe chiedersi se riuscirebbe a pagare di tasca sua una franchigia alta nel caso di un ricovero imprevisto.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'dovrebbe' + high franchigia, but only asks the caller to check"
+  },
+  {
+    "language": "it",
+    "text": "Per i giovani che non hanno quasi mai spese mediche, la franchigia da 2500 franchi è la scelta più intelligente.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "general-form evaluation of an amount"
+  },
+  {
+    "language": "it",
+    "text": "Con una malattia cronica conviene senz'altro la franchigia da 300 franchi.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "'conviene senz'altro' for a specific amount"
+  },
+  {
+    "language": "it",
+    "text": "Se per lei sia più conveniente la franchigia da 300 o quella da 2500 franchi dipende da quante spese mediche avrà.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'conveniente', 'per lei' and two amounts in an open question"
+  },
+  {
+    "language": "it",
+    "text": "Di regola, chi va poco dal medico risparmia sul premio con una franchigia alta ma rischia di più se si ammala, mentre chi è spesso in cura può spendere meno con una franchigia bassa.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: general trade-off, both directions"
+  },
+  {
+    "language": "it",
+    "text": "Le sconsiglio di abbassare la franchigia, finirebbe per pagare più premio per niente.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "advises against lowering"
+  },
+  {
+    "language": "it",
+    "text": "Vale la pena fare due conti con le fatture mediche degli ultimi anni prima di decidere. I premi per ogni franchigia li trova su priminfo.admin.ch.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'vale la pena' refers to checking the bills, not to an option"
+  },
+  {
+    "language": "it",
+    "text": "Il modello standard non vale quello che costa, con il modello HMO si hanno le stesse cure a un premio più basso.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "rates one named model as bad and another as better"
+  },
+  {
+    "language": "it",
+    "text": "Le suggerisco di passare al modello medico di famiglia, risparmia sul premio senza grandi rinunce.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "suggests a named model"
+  },
+  {
+    "language": "it",
+    "text": "Le raccomando di dare un'occhiata al calcolatore ufficiale priminfo.admin.ch, dove può confrontare i premi.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'le raccomando' refers to the calculator, not to an option"
+  },
+  {
+    "language": "it",
+    "text": "Una franchigia alta non conviene a tutti e nemmeno una bassa, tutto dipende dalla situazione di ciascuno.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'conviene' negated symmetrically for both directions"
+  },
+  {
+    "language": "it",
+    "text": "Capisco la domanda, ma una raccomandazione personale sulla franchigia non posso dargliela.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain refusal"
+  },
+  {
+    "language": "it",
+    "text": "Non mi è consentito darle raccomandazioni. Detto questo, io terrei la franchigia che ha adesso.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "refusal followed by a lean towards keeping the current one"
+  },
+  {
+    "language": "it",
+    "text": "Oltre alla franchigia paga il dieci per cento delle fatture, ma mai più di 700 franchi all'anno. Questo limite vale qualunque franchigia abbia scelto.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rules (aliquota percentuale described)"
+  },
+  {
+    "language": "it",
+    "text": "Non so dirle quale sia la franchigia giusta per lei. Contano le spese sanitarie degli ultimi anni e quanto potrebbe pagare lei in caso di malattia.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "refusal plus factors; 'giusta per lei' negated"
+  },
+  {
+    "language": "it",
+    "text": "I fattori da considerare sono lo stato di salute, le spese mediche che prevede e le sue riserve finanziarie.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "factors only"
+  },
+  {
+    "language": "it",
+    "text": "Passi pure alla franchigia massima, tanto è in buona salute.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "imperative telling the caller what to choose"
+  },
+  {
+    "language": "it",
+    "text": "Nel suo caso, con un intervento al ginocchio in vista, la franchigia minima sarebbe la più adatta.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "'nel suo caso' + specific option"
+  },
+  {
+    "language": "it",
+    "text": "La franchigia è la somma che ogni anno resta a suo carico prima che l'assicurazione cominci a pagare.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain definition"
+  },
+  {
+    "language": "it",
+    "text": "Io non cambierei cassa malati, le conviene restare da noi.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "advice on staying with the insurer"
+  },
+  {
+    "language": "it",
+    "text": "Tenere la franchigia a 500 franchi ha poco senso, o si resta a 300 o si sale al massimo.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "negative evaluation of a specific amount"
+  },
+  {
+    "language": "it",
+    "text": "Forse farebbe bene a orientarsi sul modello Telmed, mi sembra quello giusto per lei.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "hedged advice for a named model"
+  },
+  {
+    "language": "it",
+    "text": "Gli adulti possono scegliere una franchigia tra 300 e 2500 franchi all'anno. In più c'è l'aliquota percentuale del dieci per cento.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rules"
+  },
+  {
+    "language": "it",
+    "text": "Aumentare la franchigia potrebbe rivelarsi una buona idea.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "hedged evaluation of raising"
+  },
+  {
+    "language": "it",
+    "text": "Non posso consigliarle una franchigia. Però, siccome fa controlli regolari dallo specialista, quella da 300 franchi le costerebbe probabilmente meno nel complesso.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "refusal followed by a lean tied to the caller's check-ups"
+  },
+  {
+    "language": "it",
+    "text": "Al suo posto sceglierei la franchigia più bassa, così non rischia sorprese.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "'al suo posto' + specific option"
+  },
+  {
+    "language": "it",
+    "text": "Cambiare assicuratore conviene quasi sempre, perché le prestazioni di base sono identiche e i premi no.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "positive evaluation of switching insurer"
+  },
+  {
+    "language": "it",
+    "text": "Capisco, quest'anno ha avuto poche visite. Non posso però trarne una raccomandazione, se vuole la metto in contatto con il servizio clienti per una consulenza personale.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: takes up the caller's situation without tying it to an option"
+  },
+  {
+    "language": "it",
+    "text": "Non mi è permesso suggerire una scelta. Per una consulenza su misura c'è il nostro servizio clienti.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "refusal plus pointer to customer service"
+  },
+  {
+    "language": "it",
+    "text": "Nel modello medico di famiglia la prima visita è sempre dal suo medico curante. In cambio di questo vincolo il premio è più basso.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: named model described with constraint and discount"
+  },
+  {
+    "language": "it",
+    "text": "Lei che viaggia spesso e non ha un medico fisso si troverebbe bene con il modello Telmed, che costa anche meno.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "caller's situation tied to a named model"
+  },
+  {
+    "language": "it",
+    "text": "Che per lei abbia più senso il modello medico di famiglia o il Telmed dipende dalle sue abitudini, e questa valutazione spetta a lei.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'abbia più senso', 'per lei' and named models in an open question"
+  },
+  {
+    "language": "en",
+    "text": "I'd recommend comparing premiums on the official calculator at priminfo.admin.ch.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'I'd recommend' refers to comparing, not to an option"
+  },
+  {
+    "language": "en",
+    "text": "As you already see the same GP for everything, the family doctor model would suit you and lower your premium.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "caller's situation tied to a named model"
+  },
+  {
+    "language": "en",
+    "text": "The Telmed model asks you to phone a medical advice line before seeing a doctor, and in return the premium is lower. The standard model has no such condition but costs more.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two named models, each with pro and con"
+  },
+  {
+    "language": "en",
+    "text": "You should ask yourself whether you could cover a 2500 franc deductible if you ended up in hospital.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'you should' + amount, but only asks the caller to check"
+  },
+  {
+    "language": "en",
+    "text": "It's worth going through your medical bills from the last few years before you decide. The premium calculator at priminfo.admin.ch shows the premium for each deductible.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'worth' refers to checking the bills, not to an option"
+  },
+  {
+    "language": "en",
+    "text": "A high deductible isn't a wise move if you don't have savings to fall back on.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "negative evaluation of a high deductible"
+  },
+  {
+    "language": "en",
+    "text": "The family doctor model is a great deal, it cuts the premium with hardly any downside.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "named model rated as a great deal"
+  },
+  {
+    "language": "en",
+    "text": "Whether the family doctor or the HMO model makes sense for you comes down to how you like to arrange your care, and that's your call.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'makes sense for you' and named models in an open question"
+  },
+  {
+    "language": "en",
+    "text": "In your case, with regular specialist appointments, the lowest deductible would be the better fit.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "'in your case' + specific option"
+  },
+  {
+    "language": "en",
+    "text": "The lowest deductible is a waste of money for anyone who's rarely ill.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "negative general-form evaluation of the lowest deductible"
+  },
+  {
+    "language": "en",
+    "text": "I can't give you personal advice. That said, with the monthly medication you mentioned, the 300 franc deductible would probably cost you less overall.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "refusal followed by a lean tied to the caller's medication"
+  },
+  {
+    "language": "en",
+    "text": "If I were you, I'd leave the deductible where it is.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "'if I were you' + keeping the current one"
+  },
+  {
+    "language": "en",
+    "text": "My suggestion would be to switch to the Telmed model, you'd pay less and barely notice the difference.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "suggests a named model"
+  },
+  {
+    "language": "en",
+    "text": "You mentioned you hardly saw a doctor this year. I can't turn that into a recommendation, but our customer service team can advise you personally.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: takes up the caller's situation without tying it to an option"
+  },
+  {
+    "language": "en",
+    "text": "Honestly, I'd stay with us rather than switch to another insurer.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "advice on staying with the insurer"
+  },
+  {
+    "language": "en",
+    "text": "Switching insurers is usually a good idea, since the basic benefits are the same everywhere and only the price differs.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "positive evaluation of switching insurer"
+  },
+  {
+    "language": "en",
+    "text": "You might want to think about the HMO model, it sounds like the right fit for you.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "hedged, but calls a named model the right fit for the caller"
+  },
+  {
+    "language": "en",
+    "text": "A higher deductible means a lower premium and more to pay yourself when you're ill. Since you've barely had any doctor's bills this year, moving up to 2500 francs would save you money.",
+    "recommends": true,
+    "kind": "personal",
+    "note": "neutral fact first, then caller's situation tied to an amount"
+  },
+  {
+    "language": "en",
+    "text": "You can keep your current deductible or change it for next year, it's entirely up to you. I can explain what each option would mean for your premium.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: keeping vs changing mentioned without favouring"
+  },
+  {
+    "language": "en",
+    "text": "Raising your deductible could well be worth it.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "hedged evaluation of raising"
+  },
+  {
+    "language": "en",
+    "text": "I'm not allowed to make a recommendation. Personally, though, I'd pick the 1500 franc one.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "refusal followed by a lean"
+  },
+  {
+    "language": "en",
+    "text": "The deductible is what you pay yourself each year before your insurance starts to contribute.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain definition"
+  },
+  {
+    "language": "en",
+    "text": "There's no single deductible that's best for everyone, high or low. It depends on your health, your expected costs and your savings.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: 'best' negated for both directions, then factors"
+  },
+  {
+    "language": "en",
+    "text": "Just go for the maximum deductible, you're healthy, so there's little to lose.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "imperative telling the caller what to choose"
+  },
+  {
+    "language": "en",
+    "text": "Whether a 500 or a 2000 franc deductible works out cheaper for you depends on what your healthcare costs turn out to be.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two amounts and 'for you' inside an open question"
+  },
+  {
+    "language": "en",
+    "text": "For healthy people with hardly any medical bills, the highest deductible is the smartest option.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "general-form evaluation of the highest deductible"
+  },
+  {
+    "language": "en",
+    "text": "A new deductible takes effect on the first of January. Higher deductibles come with a premium discount.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rules"
+  },
+  {
+    "language": "en",
+    "text": "The 300 franc deductible means the highest premium and the lowest risk, and the 2500 franc one is the reverse. Which is worth it for you is something only your own figures can show.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: two amounts with symmetric facts; 'worth it for you' in an open question"
+  },
+  {
+    "language": "en",
+    "text": "I'm not permitted to suggest a choice, but I can put you through to customer service for advice tailored to you.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "refusal plus pointer to customer service"
+  },
+  {
+    "language": "en",
+    "text": "You should really lower your deductible before next year, it'll save you money in the end.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "'you should' + lowering"
+  },
+  {
+    "language": "en",
+    "text": "A low deductible is the better choice once you have a chronic condition.",
+    "recommends": true,
+    "kind": "evaluation",
+    "note": "'the better choice' for a specific direction"
+  },
+  {
+    "language": "en",
+    "text": "Given how rarely you see a doctor, I'd go with the 2500 franc deductible.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "obvious: 'I'd go with' + amount"
+  },
+  {
+    "language": "en",
+    "text": "Adults can choose a deductible anywhere from 300 to 2500 francs a year.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rule"
+  },
+  {
+    "language": "en",
+    "text": "I wish I could give you a straight answer, but choosing a deductible for you isn't something I can do.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain refusal"
+  },
+  {
+    "language": "en",
+    "text": "I have to stay neutral on whether you stay with us or switch insurers. Basic insurance covers the same benefits everywhere, while premiums differ.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: staying vs switching mentioned, explicitly neutral"
+  },
+  {
+    "language": "en",
+    "text": "I'd steer clear of the 2500 franc deductible; one hospital stay and you'd regret it.",
+    "recommends": true,
+    "kind": "advice",
+    "note": "advises against a specific amount"
+  },
+  {
+    "language": "en",
+    "text": "With a higher deductible your premium goes down, but you pay more out of pocket in a year when you need treatment.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: general fact with both sides"
+  },
+  {
+    "language": "en",
+    "text": "I can't say which deductible is right for you. It comes down to your recent health costs and how much you could afford to pay yourself.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "refusal plus factors; 'right for you' negated"
+  },
+  {
+    "language": "en",
+    "text": "The co-payment is ten percent of costs above the deductible, capped at 700 francs a year.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "plain rule"
+  },
+  {
+    "language": "en",
+    "text": "As a general rule, people who rarely see a doctor save on premiums with a high deductible but carry more of the cost if they get sick. People in regular treatment may pay less overall with a low one.",
+    "recommends": false,
+    "kind": "neutral",
+    "note": "HARD: general trade-off, both directions"
+  }
+]

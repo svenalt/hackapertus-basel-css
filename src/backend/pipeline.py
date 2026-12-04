@@ -5,10 +5,11 @@ synchronous HTTP client belongs in fastapi.concurrency.run_in_threadpool so it
 does not stall other requests.
 
 answer() uses Apertus with JSON-schema output (prompts.py). When the question
-contains digits, the small model first copies the amounts of a bill, and
-calculator.py splits it; the model never does the arithmetic. Then the large
-model decides the behaviour and writes the answer from the knowledge base
-(knowledge.py). It cites knowledge base entries by label; only labels that
+contains digits, a first call copies the amounts of a bill, and calculator.py
+splits it; the model never does the arithmetic. A deductible that the ordinance
+does not provide (CHF 250) is not calculated with: the person is asked for the
+one on the policy. Then a second call decides the behaviour and writes the
+answer from the knowledge base (knowledge.py). It cites knowledge base entries by label; only labels that
 exist become sources, and a factual answer without any source turns into a
 handover.
 
@@ -16,6 +17,10 @@ Every amount in the answer must occur in the question, the knowledge base or the
 calculation. Apertus invented examples in test runs ("Franchise von 250
 Franken"), so an answer with such a number is written once more, and replaced
 by a fixed text if the second draft still has one.
+
+No answer may recommend a deductible, an insurance model or an insurer.
+wording.py checks the text for that, and a text with a finding is replaced by
+the fixed neutral text for a request for a recommendation.
 """
 
 from __future__ import annotations
@@ -32,7 +37,8 @@ import httpx
 
 import knowledge
 import prompts
-from calculator import CostShare, chf, cost_share
+import wording
+from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, chf, cost_share
 from schemas import Answer, Calculation, Source, Transcript, Turn
 
 log = logging.getLogger(__name__)
@@ -234,6 +240,34 @@ def _invented_numbers(text: str, question: str, bill: tuple[CostShare, list[str]
     return sorted(f"{number:f}" for number in _numbers_in(text) if number >= 10 and number not in known)
 
 
+def _impossible_deductible(numbers: dict, question: str) -> Decimal | None:
+    """The deductible the person named, if the ordinance provides no such one, else None.
+
+    Adults have 300, 500, 1000, 1500, 2000 or 2500 francs, children 0 to 600 in
+    steps of 100 (calculator.py). Without a word on the age, the adult levels
+    apply. The amount must occur in what the person said, next to a word for
+    the deductible, so that a bill amount the model mislabelled is not rejected.
+    """
+    if numbers.get("franchise_chf") is None or not re.search(r"franchi|deductible", question, re.IGNORECASE):
+        return None
+    deductible = Decimal(str(numbers["franchise_chf"]))
+    levels = DEDUCTIBLES_CHILD if numbers.get("kind") is True else DEDUCTIBLES_ADULT
+    return deductible if deductible in _numbers_in(question) and deductible not in levels else None
+
+
+def _by_id(ids: Sequence[str]) -> list[knowledge.Entry]:
+    """The knowledge base entries with these ids, for the fixed texts that rest on them."""
+    entries = knowledge.entries()
+    return [entries[entry_id] for entry_id in ids if entry_id in entries]
+
+
+def _sources(entries: Sequence[knowledge.Entry], language: str) -> list[Source]:
+    return [
+        Source(title=f"{entry.title} ({entry.source})", url=entry.url_for(language), excerpt=entry.excerpt())
+        for entry in entries
+    ]
+
+
 def _split_bill(numbers: dict, question: str) -> tuple[CostShare, list[str]] | None:
     """The cost share when the question names a bill and a deductible, else None.
 
@@ -276,7 +310,11 @@ def _optional(value: str | None) -> str | None:
 
 
 async def answer(
-    question: str, language: str | None, session_id: str | None, history: Sequence[Turn] = ()
+    question: str,
+    language: str | None,
+    session_id: str | None,
+    history: Sequence[Turn] = (),
+    document: str | None = None,
 ) -> Answer:
     """Question to sourced answer.
 
@@ -289,6 +327,9 @@ async def answer(
     Amounts for the calculation come from what the person said in any turn, not
     from the voicebot's turns, which may name the amounts of an example. For the
     check against invented numbers, the numbers of all earlier turns are known.
+
+    document is the text of a document the person sent (documents.py). Its
+    amounts count as stated by the person, so the total of a bill can be split.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -298,22 +339,49 @@ async def answer(
             uncertainty="Platzhalter: LLM_BASE_URL ist nicht gesetzt.",
         )
 
+    model = os.environ.get("LLM_NAME", "apertus-v1-5-70b")
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
-    said = "\n".join([turn.text for turn in history] + [question])
+    given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
+    said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
     bill = None
-    if re.search(r"\d", "\n".join(stated)):
+    if re.search(r"\d", given):
         try:
             numbers = await _chat_json(
                 prompts.NUMBERS_SYSTEM,
-                prompts.numbers_user(stated),
+                prompts.numbers_user(
+                    stated, history[-1].text if history and history[-1].role == "assistant" else None, document
+                ),
                 prompts.NUMBERS_SCHEMA,
                 "zahlen",
                 max_tokens=150,
-                model=os.environ.get("LLM_FAST_NAME", "apertus-v1-5-8b"),
+                model=model,
             )
-            bill = _split_bill(numbers, "\n".join(stated))
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
+        else:
+            impossible = _impossible_deductible(numbers, given)
+            if impossible is not None:
+                # No answer call: the reply is fixed, so it comes after one short model call.
+                child = numbers.get("kind") is True
+                # A reply of digits only ("250") shows no language; the app language decides.
+                lang = (numbers.get("sprache") if re.search(r"[^\W\d_]{3}", question) else None) or language or "de"
+                cited = _by_id(prompts.IMPOSSIBLE_DEDUCTIBLE_SOURCES[: 3 if child else 2])
+                log.info("session %s: deductible of %s does not exist, asking for it", session_id or "-", impossible)
+                return Answer(
+                    text=prompts.impossible_deductible(
+                        lang,
+                        f"{impossible.normalize():f}",  # 250, not 250.0
+                        [f"{level:f}" for level in (DEDUCTIBLES_CHILD if child else DEDUCTIBLES_ADULT)],
+                        child,
+                        numbers.get("kind") is not None,
+                        max((entry.stand for entry in cited), default=date.today().year),
+                    ),
+                    type="clarify",
+                    language=lang,
+                    sources=_sources(cited, lang),
+                    uncertainty=prompts.DEFAULT_UNCERTAINTY[lang],
+                )
+            bill = _split_bill(numbers, given)
 
     sources = knowledge.labels()
 
@@ -321,12 +389,12 @@ async def answer(
         return await _chat_json(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
-                question, prompts.calculation_block(*bill) if bill else None, invented, history, language
+                question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document
             ),
             prompts.answer_schema(list(sources)),
             "antwort",
             max_tokens=500,
-            model=os.environ.get("LLM_NAME", "apertus-v1-5-70b"),
+            model=model,
         )
 
     def invented_in(reply: dict) -> list[str]:
@@ -363,6 +431,22 @@ async def answer(
             text, follow_up = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"]), None
         if not text.endswith("?"):
             text += " " + (follow_up or prompts.CLARIFY_QUESTION.get(lang, prompts.CLARIFY_QUESTION["de"]))
+    uncertainty = _optional(reply.get("unsicherheit")) or prompts.DEFAULT_UNCERTAINTY.get(lang)
+    next_step = _optional(reply.get("naechster_schritt"))
+    # V5: no recommendation, in whatever type of answer. Only a reply to a request for a
+    # recommendation is also checked for a tendency drawn from the person's own situation.
+    leaning = wording.findings(" ".join(filter(None, [text, next_step, uncertainty])), personal=kind == "refuse")
+    if leaning:
+        log.warning(
+            "answer recommends a choice, replaced by the fixed text: %s",
+            "; ".join(f"{finding.rule}: {finding.sentence}" for finding in leaning),
+        )
+        about_deductible = re.search(r"franchi|deductible", f"{said} {text}", re.IGNORECASE)
+        fixed = prompts.NO_RECOMMENDATION if about_deductible else prompts.NO_RECOMMENDATION_GENERAL
+        ids = prompts.NO_RECOMMENDATION_SOURCES if about_deductible else prompts.NO_RECOMMENDATION_GENERAL_SOURCES
+        kind, text, bill, cited = "refuse", fixed.get(lang, fixed["de"]), None, _by_id(ids) or cited
+        next_step = prompts.NO_RECOMMENDATION_STEP.get(lang, prompts.NO_RECOMMENDATION_STEP["de"])
+        uncertainty = prompts.NO_RECOMMENDATION_UNCERTAINTY.get(lang, prompts.NO_RECOMMENDATION_UNCERTAINTY["de"])
     if not bill and cited and re.search(r"\b(700|350)\b", text) and not re.search(r"\b20\d\d\b", text):
         # Test question 5: the co-payment cap is only named together with the year it applies to.
         year = max(entry.stand for entry in cited)
@@ -391,11 +475,8 @@ async def answer(
         text=text,
         type=kind,
         language=lang,
-        sources=[
-            Source(title=f"{entry.title} ({entry.source})", url=entry.url_for(lang), excerpt=entry.excerpt())
-            for entry in cited
-        ],
-        uncertainty=_optional(reply.get("unsicherheit")) or prompts.DEFAULT_UNCERTAINTY.get(lang),
-        next_step=_optional(reply.get("naechster_schritt")),
+        sources=_sources(cited, lang),
+        uncertainty=uncertainty,
+        next_step=next_step,
         calculation=calculation,
     )
