@@ -472,7 +472,7 @@ def test_ask_when_the_model_cannot_read(answered, monkeypatch):
 
 
 def test_bill_total_from_the_document_is_split(kb, monkeypatch):  # noqa: F811
-    calls = fake_llm(monkeypatch, reply("Sie zahlen die 83.40 Franken selbst.", ["Q1"]), numbers(83.40, 300))
+    calls = fake_llm(monkeypatch, reply("Sie zahlen die 83.40 Franken selbst.", ["franchise"]), numbers(83.40, 300))
     result = asyncio.run(
         pipeline.answer("Meine Franchise ist 300 Franken. Was zahle ich?", "de", None, (), "\n".join(BILL))
     )
@@ -491,7 +491,7 @@ STATEMENT = "\n".join(
 def test_amount_deducted_as_deductible_on_a_statement_is_not_its_level(kb, monkeypatch):  # noqa: F811
     # Both Apertus models copied the 150 francs as the level of the deductible, and the
     # reply asked about a deductible that does not exist.
-    calls = fake_llm(monkeypatch, reply("Die Abrechnung zeigt Franchise und Selbstbehalt.", ["Q1"]), numbers(500, 150))
+    calls = fake_llm(monkeypatch, reply("Die Abrechnung zeigt Franchise und Selbstbehalt.", ["franchise"]), numbers(500, 150))
     result = asyncio.run(pipeline.answer("Können Sie mir diese Abrechnung erklären?", "de", None, (), STATEMENT))
     assert (result.type, result.guardrails, result.calculation) == ("answer", [], None)
     assert [call["name"] for call in calls] == ["zahlen", "antwort"]
@@ -499,7 +499,7 @@ def test_amount_deducted_as_deductible_on_a_statement_is_not_its_level(kb, monke
 
 def test_deductible_that_only_stands_on_the_document_is_not_calculated_with(kb, monkeypatch):  # noqa: F811
     # 300 francs is a deductible that exists, but here it is the part of this bill that went to it.
-    fake_llm(monkeypatch, reply("Die Abrechnung zeigt Franchise und Selbstbehalt.", ["Q1"]), numbers(500, 300))
+    fake_llm(monkeypatch, reply("Die Abrechnung zeigt Franchise und Selbstbehalt.", ["franchise"]), numbers(500, 300))
     statement = STATEMENT.replace("-150.00", "-300.00")
     result = asyncio.run(pipeline.answer("Was zahle ich von dieser Rechnung?", "de", None, (), statement))
     assert result.calculation is None
@@ -515,7 +515,7 @@ def test_deductible_the_person_names_is_still_checked_with_a_document(kb, monkey
 
 
 def test_amounts_of_the_document_are_not_invented(kb, monkeypatch):  # noqa: F811
-    fake_llm(monkeypatch, reply("Das Labor kostete 24 Franken.", ["Q1"]), numbers(None, None))
+    fake_llm(monkeypatch, reply("Das Labor kostete 24 Franken.", ["franchise"]), numbers(None, None))
     result = asyncio.run(pipeline.answer("Was steht auf der Rechnung?", "de", None, (), "\n".join(BILL)))
     assert result.type == "answer"
     assert "24 Franken" in result.text

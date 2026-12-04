@@ -71,7 +71,8 @@ def respond(text=None, audio_path=None, language=None, document_path=None, histo
     return {
         "answer": shown,
         "transcript": text,
-        "sources": [{"title": s.title, "url": s.url} for s in answer.sources],
+        # The entry id is what the V3 check compares; the excerpt is for the judge.
+        "sources": [{"id": s.id, "title": s.title, "url": s.url, "excerpt": s.excerpt} for s in answer.sources],
         "behavior": answer.type,
         "amounts": {"customer": calc.insured_pays_chf, "insurer": calc.insurer_pays_chf} if calc else None,
         "guardrails": list(answer.guardrails),  # the backend checks that changed the answer, compared with the judge

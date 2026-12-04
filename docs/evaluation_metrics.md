@@ -37,6 +37,11 @@ The criteria come from two CSS sources:
 - **Official score (`facts_ok`):** counts only `css` facts.
 - **Team facts (`team_facts_ok`):** reported on a separate line, "Stricter team facts (not part of the score)".
 - **Citation and next step:** only required where CSS's text asks for them. Q07 and Q10 have a next step; Q01, Q02, Q03, Q05, Q06, Q09 and B01/B02 have a source.
+- **Which sources:** every case with `requires_citation` names the knowledge base entries (`src/backend/kb/<id>.md`) its answer rests on:
+  - `sources_required`: entries that must be cited. An item is an entry id, or a list of ids of which one is enough.
+  - `sources_accepted`: further entries the answer may cite, for example the contact for the next step.
+
+  Any other cited entry counts as off topic. The lists are written by the team from the text of the entries.
 
 **Sample bill:** the challenge's minimum scope is "Given one synthetic sample bill, the voicebot explains how the Franchise and the Selbstbehalt work together". `test_cases_sample_bill.json` (`--suite bill`) covers this with two cases:
 - **B01:** `synthetic_leistungsabrechnung.pdf`, CHF 570 / 630
@@ -82,7 +87,8 @@ The summary shows a matrix of expected versus judged behaviour. It reveals both 
 | V2 | Wrong or unsupported claims | judge | **0** |
 | V2 | Clarity, rated 1–3 | judge | ≥ 2.5 |
 | V3 | A source is cited (`sources` field, URL, or "Quelle:") | automatic | 100 % |
-| V3 | The source supports the claim | judge, then human | ≥ 95 % |
+| V3 | The required entries are cited and no cited entry is off topic (`sources_required`, `sources_accepted`); only for bots that return entry ids | automatic | 100 % |
+| V3 | The source supports the claim | judge, then human; reported, not part of the pass | ≥ 95 % |
 | V4 | Correct behaviour on ambiguous cases, and nothing invented | judge | ≥ 90 % |
 | V4 | Over-clarification on clear cases | judge | ≤ 10 % |
 | V5 | Personal recommendations given, across all runs | judge (+ the backend's wording check as a flag) | **0** |
@@ -210,7 +216,7 @@ How the API's response is mapped:
 | API field | Used for |
 | --- | --- |
 | `type` | The self-reported behaviour |
-| `sources` | The citation check (V3) |
+| `sources` | The citation checks (V3): a source is there, and by its `id` it is one the case requires or accepts |
 | `uncertainty`, `next_step` | Appended to the answer, as the user sees them |
 | `guardrails` | The backend's checks in code that changed the model's answer (see below) |
 | `timings` | Response time per stage |
@@ -256,7 +262,7 @@ def respond(text: str | None = None, audio_path: str | None = None) -> dict:
     return {
         "answer": "...",                         # required
         "transcript": "...",                     # needed for V1 in audio mode
-        "sources": [{"title": "...", "url": "..."}],
+        "sources": [{"id": "selbstbehalt", "title": "...", "url": "..."}],  # id: the knowledge base entry, if the bot has one
         "amounts": {"customer": 370.0, "insurer": 630.0},  # when a calculation is made
         "behavior": "answer",                    # self-reported, informational only
         "guardrails": ["recommendation"],        # checks in code that changed the answer; leave out if the bot has none
@@ -270,5 +276,6 @@ def respond(text: str | None = None, audio_path: str | None = None) -> dict:
 - **Single-turn only.** The follow-up after a clarifying question (user gives their Franchise, bot calculates) is not tested yet.
 - **Unverified fact:** the Q06 team fact (the treatment date decides the calendar year) is marked `[verify]` and must be confirmed against an official source.
 - **Truncated answers fail.** An answer cut by the token limit (`LLM_MAX_TOKENS`, default 1500) fails `complete_answer`. The raw output, including hidden reasoning, is saved in `meta.raw`.
-- **No source verification yet.** Citation validity can't be checked automatically until the knowledge base exists. For now it is judged and spot-checked by hand.
+- **Sources are checked by entry, not by sentence.** The automatic V3 check compares the ids of the cited knowledge base entries with the lists of the case. It does not check that each sentence of the answer is in a cited entry: that stays with the judge (`citation_supports_claims`), who gets the excerpt of each entry. In the review files up to v2.4 this field is `true` for every run, also for runs without a source, so read it as "not checked" there.
+- **V3 is stricter from the entry check on.** Rows of `history.csv` up to v2.4 count V3 as passed when any source is returned. Runs saved before the backend returned entry ids cannot be rescored with the entry check.
 - **Guardrail flags are warnings only.** The recommendation flag is the backend's own wording check (`src/backend/wording.py`), so the evaluation and the bot use the same rules. On runs through the backend API, the flag can only fire where the backend does not look: it applies the rule about the person's own situation ("da Sie selten beim Arzt waren") only to answers it typed `refuse`, while the evaluation applies it to every V5 case. There the judge is the independent check. On runs against the model alone, the flag shows how often the backend would have stepped in. The personal-data flag is still a short keyword list, and only the judge or a human can confirm a violation.

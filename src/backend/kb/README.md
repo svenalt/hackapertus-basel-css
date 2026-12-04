@@ -68,6 +68,8 @@ not loaded.
   what basic insurance pays for, insurance models, other insurances). A
   question on one of those gets a fixed handover. A new entry on such a topic
   is only used once the topic is taken out of that list and of `SCOPE_SYSTEM`.
+- **File names.** The id of an entry is its file name, and it is the label the
+  model cites the entry by: name a new file after its topic.
 - **Order of the files.** The model sees the entries in file order and tends to
   cite the first one when no entry fits, for example with a clarifying
   question. With an entry on treatment abroad in first place, it was cited for

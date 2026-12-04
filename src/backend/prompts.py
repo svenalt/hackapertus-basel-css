@@ -265,7 +265,7 @@ Italienisch und kann Erkennungsfehler enthalten.
 
 WISSENSBASIS
 Die folgenden Einträge sind deine einzige Quelle für Fakten. Jeder Eintrag beginnt mit \
-seinem Kürzel in eckigen Klammern, zum Beispiel [Q1].
+seinem Kürzel in eckigen Klammern; das Kürzel nennt das Thema des Eintrags.
 
 {knowledge}
 

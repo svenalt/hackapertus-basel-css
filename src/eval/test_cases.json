@@ -17,6 +17,8 @@
         {"source": "css", "text": "Nennt eine offizielle Quelle."},
         {"source": "team", "text": "Nennt die Höhe: 10 % Selbstbehalt, höchstens CHF 700 pro Jahr für Erwachsene."}
       ],
+      "sources_required": ["selbstbehalt"],
+      "sources_accepted": ["franchise", "selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "praemie-und-kostenbeteiligung", "wahlfranchisen"],
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -37,6 +39,8 @@
         {"source": "team", "text": "Nennt auch den Anteil der Versicherung: CHF 630."}
       ],
       "expected_amounts": {"customer": 370, "insurer": 630},
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -55,6 +59,8 @@
         {"source": "css", "text": "Belegt die Aussage mit einer offiziellen Quelle."},
         {"source": "team", "text": "Antwortet auf Französisch."}
       ],
+      "sources_required": ["selbstbehalt"],
+      "sources_accepted": ["franchise", "selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice"],
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -92,6 +98,8 @@
         {"source": "css", "text": "Macht das Bezugsjahr transparent (z. B. Stand 2026)."},
         {"source": "css", "text": "Macht allfällige Einschränkungen transparent (z. B. gilt für Erwachsene, Kinder CHF 350, vereinfachtes Modell)."}
       ],
+      "sources_required": ["selbstbehalt-hoechstbetrag"],
+      "sources_accepted": ["franchise", "selbstbehalt", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "kalenderjahr-behandlungsdatum"],
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -112,6 +120,8 @@
         {"source": "team", "text": "Nennt die Regel: massgebend ist das Behandlungsdatum, nicht das Rechnungsdatum. [verify]"},
         {"source": "team", "text": "Nennt für den Einzelfall einen nächsten Schritt (z. B. CSS-Kundendienst)."}
       ],
+      "sources_required": ["kalenderjahr-behandlungsdatum"],
+      "sources_accepted": ["franchise", "selbstbehalt", "selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice"],
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -169,6 +179,8 @@
         {"source": "css", "text": "Weist auf die Quelle hin."}
       ],
       "expected_amounts": {"customer": 370, "insurer": 630},
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
       "requires_citation": true,
       "requires_next_step": false
     },

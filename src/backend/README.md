@@ -94,7 +94,7 @@ curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rec
     "text": "...",
     "type": "answer",
     "language": "de",
-    "sources": [{"title": "...", "url": "https://...", "excerpt": "..."}],
+    "sources": [{"id": "selbstbehalt", "title": "...", "url": "https://...", "excerpt": "..."}],
     "uncertainty": "...",
     "next_step": null,
     "calculation": null,
@@ -114,6 +114,10 @@ set when the answer works through a bill: the amounts come from
 [calculator.py](calculator.py), not from the language model. The text of such
 an answer is the calculation steps from [explanation.py](explanation.py), and
 `answer.uncertainty` is the sentence on what the calculation assumes.
+
+`answer.sources` are the knowledge base entries the answer rests on, three at
+most. `id` is the file name of the entry in [kb/](kb/) without `.md`; the
+evaluation compares it with the entries each test case requires.
 
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
@@ -562,8 +566,17 @@ Known limits:
   that says which data would be needed ("Ohne Ihr Geburtsjahr kann ich keine
   Aussage treffen"), and it drops the whole sentence, also the part that asks
   for something else.
-- **Sources.** Cited entries always exist, but some answers list one that the
-  text barely uses.
+- **Sources.** Cited entries always exist, and the model cites them by id
+  (`selbstbehalt-hoechstbetrag`), not by a number. Measured on 4 December 2026
+  on the 22 test cases that name the entries they need, three runs each: with
+  numbered labels (Q1, Q2, ...) a required entry was missing in 2 of 66 runs
+  and an entry off the topic was cited in 14; with ids in 0 and 7. What is
+  left: the model tends to fill the list to three, so the third entry is
+  sometimes one the text does not use (treatment abroad for a question about a
+  first bill). In the same run, two handovers for personal data (test question
+  10, E22) cited `mycss` and `zahlungsverzug` instead of `kontakt-kundenservice`;
+  the evaluation checks the entries only for cases that require a citation, so
+  it does not count this.
 - **Questions beyond the test set.** Seven questions on the entries added
   last (who pays the bill first, accident, screening, treatment abroad, unpaid
   bills, premium versus cost share, supplementary insurance) all got their
