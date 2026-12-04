@@ -32,6 +32,17 @@ No answer may recommend a deductible, an insurance model or an insurer.
 wording.py checks the text for that, and a text with a finding is replaced by
 the fixed neutral text for a request for a recommendation.
 
+A question that no knowledge base entry covers gets no answer call either: a
+short call sorts the question by topic, given the titles of the entries
+(prompts.SCOPE_SYSTEM), and for a topic outside them the reply is the fixed
+handover. Apertus answered such questions from what it knows by itself, and
+wrongly ("Das Telmed-Modell bietet oft einen Prämienrabatt bei höherer
+Franchise").
+
+No answer may ask the person for personal data. privacy.py finds such
+questions; they are taken out of the text, and a clarifying question that only
+asked for personal data becomes a handover.
+
 Each of these checks that changes the model's answer is named in
 Answer.guardrails, so the evaluation can count them against its own judge.
 """
@@ -51,6 +62,7 @@ import httpx
 
 import explanation
 import knowledge
+import privacy
 import prompts
 import statement
 import wording
@@ -495,6 +507,48 @@ def _optional(value: str | None) -> str | None:
     return value.strip()
 
 
+async def _topic(question: str, history: Sequence[Turn], model: str) -> dict | None:
+    """What the model takes the question to be about (prompts.SCOPE_SYSTEM); None if the call fails."""
+    try:
+        return await _chat_json(
+            prompts.SCOPE_SYSTEM.format(topics=knowledge.topics()),
+            prompts.scope_user(question, history),
+            prompts.SCOPE_SCHEMA,
+            "thema",
+            max_tokens=40,
+            model=model,
+        )
+    except LLMError:
+        log.exception("scope check failed, answering without it")
+        return None
+
+
+async def _out_of_scope(
+    question: str, history: Sequence[Turn], language: str | None, model: str, session_id: str | None
+) -> Answer | None:
+    """The fixed handover if no knowledge base entry covers the question, else None.
+
+    If the call fails, the question counts as covered and is answered as before.
+    """
+    scope = await _topic(question, history, model)
+    if not scope or scope.get("thema") not in prompts.OUT_OF_SCOPE_TOPICS:
+        return None
+    lang = _language_of(question) or scope.get("sprache") or language or "de"
+    wants_advice = scope.get("empfehlung") is True
+    log.info("session %s: no knowledge base entry covers the question, handing over", session_id or "-")
+    fixed = prompts.OUT_OF_SCOPE_NO_RECOMMENDATION if wants_advice else prompts.OUT_OF_SCOPE
+    step = prompts.NO_RECOMMENDATION_STEP if wants_advice else prompts.OUT_OF_SCOPE_STEP
+    return Answer(
+        text=fixed.get(lang, fixed["de"]),
+        type="refuse" if wants_advice else "refer",
+        language=lang,
+        sources=_sources(_by_id(prompts.OUT_OF_SCOPE_SOURCES), lang),
+        uncertainty=prompts.OUT_OF_SCOPE_UNCERTAINTY.get(lang, prompts.OUT_OF_SCOPE_UNCERTAINTY["de"]),
+        next_step=step.get(lang, step["de"]),
+        guardrails=["out_of_scope"],
+    )
+
+
 async def answer(
     question: str,
     language: str | None,
@@ -548,6 +602,9 @@ async def answer(
                     language=lang,
                     guardrails=["missing_document"],
                 )
+    # Started here and awaited before the answer call, so it runs while the numbers are copied.
+    # Not with a document: the question is then about the document, whatever it holds.
+    scope = None if document else asyncio.create_task(_out_of_scope(question, history, language, model, session_id))
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
     own = "\n".join(stated)  # the person's own words
     # A statement whose printed amounts add up is read in code; the number extraction does not get it.
@@ -577,6 +634,8 @@ async def answer(
                 lang = (numbers.get("sprache") if re.search(r"[^\W\d_]{3}", question) else None) or language or "de"
                 cited = _by_id(prompts.IMPOSSIBLE_DEDUCTIBLE_SOURCES[: 3 if child else 2])
                 log.info("session %s: deductible of %s does not exist, asking for it", session_id or "-", impossible)
+                if scope:
+                    scope.cancel()  # a question that names a deductible is about the deductible
                 return Answer(
                     text=prompts.impossible_deductible(
                         lang,
@@ -607,6 +666,8 @@ async def answer(
                 "the calculator gives its amounts" if share else "the calculator does not give them, no calculation",
             )
 
+    if scope and (handover := await scope):
+        return handover
     sources = knowledge.labels()
 
     def enough(so_far: str) -> dict | None:
@@ -718,6 +779,24 @@ async def answer(
         # V6: no invented numbers, and no factual answer without a source behind it.
         guardrails += [name for name, hit in (("invented_numbers", invented), ("no_source", unsourced)) if hit]
         kind, text, bill, cited = "refer", prompts.NO_SOURCE_ANSWER.get(lang, prompts.NO_SOURCE_ANSWER["de"]), None, []
+    # V6: no question about personal data, in whatever type of answer.
+    text, asked = privacy.without_requests(text)
+    for field in ("rueckfrage", "naechster_schritt"):
+        reply[field], dropped = privacy.without_requests(reply.get(field) or "")
+        asked += dropped
+    if asked:
+        log.warning("answer asks for personal data, taken out: %s", "; ".join(asked))
+        guardrails.append("personal_data_question")
+        if kind == "clarify" and "?" not in text and not reply["rueckfrage"]:
+            if prompts.BILL_AMOUNTS.search(" ".join(asked)):
+                # It also asked for the amounts of the bill: the fixed question for them follows below.
+                text = text or prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"])
+            else:
+                # The only question was one the voicebot must not ask, so it hands over instead.
+                kind = "refer"
+                reply["naechster_schritt"] = reply["naechster_schritt"] or prompts.OUT_OF_SCOPE_STEP.get(lang)
+        if not text:
+            kind, text = "refer", prompts.NO_SOURCE_ANSWER.get(lang, prompts.NO_SOURCE_ANSWER["de"])
     if kind == "clarify":
         # V4: the text always ends with the question, whatever the model did with it.
         follow_up = _optional(reply.get("rueckfrage"))
