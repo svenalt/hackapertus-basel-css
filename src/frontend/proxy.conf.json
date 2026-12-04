@@ -1,6 +1,7 @@
 {
-  "/ask": {
-    "target": "http://localhost:8000",
-    "secure": false
-  }
+  "/ask": { "target": "http://localhost:8000", "secure": false },
+  "/auth": { "target": "http://localhost:8000", "secure": false },
+  "/me": { "target": "http://localhost:8000", "secure": false },
+  "/chats": { "target": "http://localhost:8000", "secure": false },
+  "/documents": { "target": "http://localhost:8000", "secure": false }
 }

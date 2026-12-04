@@ -85,6 +85,12 @@
               @case ('text') {
                 <div class="user-text bubble-now">
                   <div class="bubble user">{{ m.text }}</div>
+                  @if (m.document; as doc) {
+                    <button class="chip" (click)="download(doc)" [attr.aria-label]="'Dokument ' + doc.filename + ' herunterladen'">
+                      <mat-icon>description</mat-icon>
+                      {{ doc.filename }}
+                    </button>
+                  }
                 </div>
               }
               @case ('ai') {

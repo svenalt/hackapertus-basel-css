@@ -15,9 +15,10 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Location } from '@angular/common';
-import { CanDeactivateFn, Router } from '@angular/router';
+import { ActivatedRoute, CanDeactivateFn, Router } from '@angular/router';
+import { Auth, downloadDocument } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
-import { AssistantApi, Question, Reply } from './assistant-api';
+import { AssistantApi, Question, Reply, StoredMessage } from './assistant-api';
 import { formatDuration, Recorder, Recording, toBars } from './recorder';
 
 /**
@@ -47,6 +48,8 @@ interface TextMessage {
   kind: 'text';
   id: number;
   text: string;
+  /** Document sent with the question (stored chats only). */
+  document?: { id: number; filename: string };
 }
 
 interface AiMessage {
@@ -105,6 +108,7 @@ export class Assistant implements OnDestroy {
   private readonly snackBar = inject(MatSnackBar);
   private readonly injector = inject(Injector);
   private readonly api = inject(AssistantApi);
+  private readonly auth = inject(Auth);
   protected readonly recorder = inject(Recorder);
 
   private readonly draftInput = viewChild<ElementRef<HTMLInputElement>>('draftInput');
@@ -112,6 +116,42 @@ export class Assistant implements OnDestroy {
   constructor() {
     // The chat opens empty, so the backend must not see the turns of an earlier visit.
     this.api.newConversation();
+    // /assistent?chat=<id>: a logged-in user continues a stored chat.
+    const chatId = inject(ActivatedRoute).snapshot.queryParamMap.get('chat');
+    if (chatId && this.auth.loggedIn()) void this.openChat(chatId);
+  }
+
+  private async openChat(chatId: string): Promise<void> {
+    let stored: StoredMessage[];
+    try {
+      stored = await this.api.openChat(chatId);
+    } catch {
+      if (!this.destroyed) showToast(this.snackBar, 'Der Chat konnte nicht geladen werden');
+      return;
+    }
+    if (this.destroyed) return;
+    // Recordings are not stored: a spoken question comes back as its transcript.
+    this.messages.set(
+      stored.map((m): Message =>
+        m.role === 'user'
+          ? { kind: 'text', id: this.nextId++, text: m.text, document: m.document ?? undefined }
+          : {
+              kind: 'ai',
+              id: this.nextId++,
+              typing: false,
+              text: m.text,
+              shown: m.text.length,
+              hotline: m.answer?.type === 'refer',
+            },
+      ),
+    );
+    if (stored.length) this.inputMode.set('text');
+  }
+
+  download(document: { id: number; filename: string }): void {
+    downloadDocument(this.auth, document.id, document.filename).catch(() =>
+      showToast(this.snackBar, 'Das Dokument konnte nicht geladen werden'),
+    );
   }
 
   protected readonly messages = signal<Message[]>([]);
@@ -542,12 +582,12 @@ export class Assistant implements OnDestroy {
     return false;
   }
 
-  /** Back to the login screen: through the history if we came from there. */
+  /** Back to where the chat was opened from: through the history if possible. */
   private leave(): void {
     if (this.router.lastSuccessfulNavigation()?.previousNavigation) {
       this.location.back();
     } else {
-      void this.router.navigateByUrl('/', { replaceUrl: true });
+      void this.router.navigateByUrl(this.auth.loggedIn() ? '/konto' : '/', { replaceUrl: true });
     }
   }
 

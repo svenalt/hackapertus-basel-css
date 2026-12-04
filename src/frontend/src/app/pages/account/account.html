@@ -1,0 +1,62 @@
+<header class="page-header">
+  <span class="spacer"></span>
+  <h1>Mein Konto</h1>
+  <button mat-icon-button class="logout" aria-label="Logout" (click)="logout()">
+    <mat-icon>logout</mat-icon>
+  </button>
+</header>
+
+<main class="page">
+  @if (auth.user(); as user) {
+    <h2 class="hello">Hallo {{ user.first_name }}</h2>
+    <p class="lead">Versicherten-Nummer {{ user.insurance_number }}</p>
+  }
+
+  <a mat-flat-button class="primary" routerLink="/assistent">
+    <mat-icon>add</mat-icon>
+    Neuer Chat mit dem KI-Assistenten
+  </a>
+
+  <section class="card">
+    <a class="row nav" matRipple routerLink="/dokumente">
+      <mat-icon>description</mat-icon>
+      <span class="text">
+        <span class="title">Meine Dokumente</span>
+        <span class="sub">Dokumente, die Sie im Chat gesendet haben</span>
+      </span>
+      <mat-icon>chevron_right</mat-icon>
+    </a>
+  </section>
+
+  <h2 class="section-title">Meine Chats</h2>
+  <section class="card">
+    @if (chats(); as list) {
+      @if (list.length === 0) {
+        <p class="empty">Noch keine Chats. Ihre Fragen an den KI-Assistenten erscheinen hier.</p>
+      } @else {
+        <ul class="list chats">
+          @for (chat of list; track chat.id) {
+            <li class="row">
+              <a class="text" matRipple routerLink="/assistent" [queryParams]="{ chat: chat.id }">
+                <span class="title">{{ chat.title }}</span>
+                <span class="sub">{{ chat.updated_at | date: 'dd.MM.yyyy, HH:mm' }}</span>
+              </a>
+              <button
+                mat-icon-button
+                class="delete"
+                [attr.aria-label]="'Chat ' + chat.title + ' löschen'"
+                (click)="delete(chat)"
+              >
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    } @else if (failed()) {
+      <p class="empty">Die Chats konnten nicht geladen werden.</p>
+    } @else {
+      <p class="empty">Wird geladen …</p>
+    }
+  </section>
+</main>
