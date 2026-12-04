@@ -12,6 +12,87 @@ export interface Recording {
 
 const LIVE_BARS = 26;
 const TICK_MS = 100;
+/**
+ * How long stop() waits for the recorder to hand over the recording. When the audio
+ * system fails underneath (seen in the iOS simulator) that never happens, and the
+ * stop button would do nothing; after this, what was recorded so far is used.
+ */
+export const STOP_TIMEOUT_MS = 2000;
+
+/** Why the microphone could not be used. */
+export type MicError = 'denied' | 'nodevice' | 'busy' | 'unsupported';
+
+/** What the browser says about microphone access, before asking. */
+export type MicPermission = 'granted' | 'prompt' | 'denied' | 'unknown';
+
+/** Maps a getUserMedia or MediaRecorder failure to what the user can do about it. */
+export function micErrorOf(error: unknown): MicError {
+  const name = (error as { name?: string } | null)?.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'denied';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'nodevice';
+  if (name === 'NotReadableError' || name === 'AbortError') return 'busy';
+  return 'unsupported';
+}
+
+/** Whether recording can work in this browser at all (HTTPS or localhost, an API). */
+export function canRecord(): boolean {
+  return !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+}
+
+/**
+ * Microphone permission without triggering the browser's prompt. Browsers without
+ * the Permissions API for the microphone (older Safari) answer 'unknown'.
+ * onChange fires when the user changes it in the site settings.
+ */
+export async function micPermission(
+  onChange?: (state: MicPermission) => void,
+): Promise<MicPermission> {
+  try {
+    const status = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+    if (onChange) status.onchange = () => onChange(status.state);
+    return status.state;
+  } catch {
+    return 'unknown';
+  }
+}
+
+/** Problems a recording can have, found from its loudness. */
+export type RecordingIssue = 'short' | 'silent' | 'noisy';
+
+/** Shorter than this is a slip of the finger, not a question. */
+export const MIN_RECORDING_MS = 800;
+/** Loudness (0 to 1, see Session) that speech passes; a silent room stays below. */
+const SPEECH_LEVEL = 0.08;
+/** Background this loud even in the quietest moments drowns out the voice. */
+const NOISE_LEVEL = 0.35;
+
+/** Loudness the quietest fifth of the samples stays under: the background. */
+function floorOf(levels: number[]): number {
+  const sorted = [...levels].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length * 0.2)] ?? 0;
+}
+
+/**
+ * What is wrong with a finished recording, or null. 'short' and 'silent' are not
+ * worth sending; 'noisy' may still be understood, so it is only a warning.
+ */
+export function recordingIssue(levels: number[], durationMs: number): RecordingIssue | null {
+  if (durationMs < MIN_RECORDING_MS) return 'short';
+  if (!levels.length || Math.max(...levels) < SPEECH_LEVEL) return 'silent';
+  if (levels.length >= 10 && floorOf(levels) > NOISE_LEVEL) return 'noisy';
+  return null;
+}
+
+/**
+ * While recording: a hint once the last 2.6 seconds (the live bars) were all silent,
+ * or all loud. Nothing in the first moments, before the bars hold real samples.
+ */
+export function liveIssue(live: number[], elapsedMs: number): 'silent' | 'noisy' | null {
+  if (elapsedMs < live.length * TICK_MS + 200) return null;
+  if (Math.max(...live) < SPEECH_LEVEL) return 'silent';
+  if (floorOf(live) > NOISE_LEVEL) return 'noisy';
+  return null;
+}
 
 /** Records from the microphone and reports elapsed time and live loudness. */
 @Injectable()
@@ -22,6 +103,16 @@ export class Recorder implements OnDestroy {
 
   private session: Session | null = null;
   private readonly urls: string[] = [];
+
+  /**
+   * Asks for the microphone without recording: the browser shows its prompt once.
+   * Resolves when access is granted, rejects with the browser's error otherwise.
+   */
+  async requestAccess(): Promise<void> {
+    if (!canRecord()) throw new Error('Recording is not supported in this browser');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => track.stop());
+  }
 
   /** Starts recording. Rejects if there is no microphone or no permission. */
   start(): Promise<void> {
@@ -77,7 +168,7 @@ class Session {
   }
 
   private async open(): Promise<void> {
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    if (!canRecord()) {
       throw new Error('Recording is not supported in this browser');
     }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -119,7 +210,11 @@ class Session {
     const recorder = this.recorder;
     if (!recorder || this.cancelled) return null;
     const durationMs = performance.now() - this.startedAt;
-    const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
+    const stopped = new Promise<void>((resolve) => {
+      recorder.onstop = () => resolve();
+      recorder.onerror = () => resolve();
+      setTimeout(resolve, STOP_TIMEOUT_MS);
+    });
     recorder.stop();
     this.release();
     await stopped;
