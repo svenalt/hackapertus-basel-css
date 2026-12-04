@@ -180,6 +180,7 @@ def test_rating_is_recorded_with_the_turn_it_rates(log_dir):
         "rating": "down",
         "reason": "wrong",
         "comment": "Der Betrag stimmt nicht.",
+        "comment_removed": {},
     }
 
 
@@ -214,27 +215,6 @@ def test_rating_needs_the_api_key(log_dir, monkeypatch):
     assert not log_dir.exists()
     assert client.post("/feedback", json=rating, headers={"X-API-Key": "secret"}).status_code == 204
     assert len(records(log_dir)) == 1
-
-
-@pytest.mark.parametrize(
-    ("comment", "kept"),
-    [
-        ("Die Antwort war unklar.", "Die Antwort war unklar."),
-        ("Meine Nummer ist 100.000.001, bitte prüfen.", "Meine Nummer ist [removed], bitte prüfen."),
-        ("AHV 756.1234.5678.97", "AHV [removed]"),
-        ("Rufen Sie mich an: +41 79 123 45 67.", "Rufen Sie mich an: [removed]."),
-        ("Schreiben Sie an anna.demo@example.ch", "Schreiben Sie an [removed]"),
-        ("Geboren am 12.03.1985", "Geboren am [removed]"),
-        # Amounts and years of the insurance stay readable.
-        ("Franchise 2500, Rechnung 1'000 Franken im Jahr 2026", "Franchise 2500, Rechnung 1'000 Franken im Jahr 2026"),
-        ("Der Selbstbehalt von 700 Franken fehlt.", "Der Selbstbehalt von 700 Franken fehlt."),
-        ("0791234567", "[removed]"),
-        ("   ", None),
-        (None, None),
-    ],
-)
-def test_redact(comment, kept):
-    assert interactions.redact(comment) == kept
 
 
 def test_failed_write_does_not_cost_the_answer(tmp_path, monkeypatch):

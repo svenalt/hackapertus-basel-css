@@ -43,6 +43,7 @@ from pydantic import TypeAdapter, ValidationError
 
 load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
 
+import anonymize  # noqa: E402
 import demo  # noqa: E402
 import documents  # noqa: E402
 import interactions  # noqa: E402
@@ -63,6 +64,7 @@ from schemas import (  # noqa: E402
 log = logging.getLogger(__name__)
 
 pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
+anonymize.load()  # the same for PII_MODEL, and the first rating does not wait for the model
 
 MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
 MAX_DOCUMENT_BYTES = int(os.environ.get("MAX_DOCUMENT_MB", "30")) * 1024 * 1024  # a raw photo (DNG) has 15 to 25 MB
