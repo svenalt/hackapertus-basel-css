@@ -16,6 +16,7 @@ class FakeApi {
       offerHotline: false,
     };
   });
+  newConversation = vi.fn();
 }
 
 /** Pretends the browser answers navigator.permissions.query for the microphone with state. */
@@ -71,6 +72,11 @@ describe('Assistant', () => {
     expect(el.querySelector('.empty h2')?.textContent).toContain('Wie kann ich helfen?');
     expect(leftButton(el).getAttribute('aria-label')).toBe('Zur Texteingabe wechseln');
     expect(el.querySelector('#ka-draft')).toBeNull();
+  });
+
+  it('starts a new backend conversation each time the chat opens', async () => {
+    await open();
+    expect(api.newConversation).toHaveBeenCalledTimes(1);
   });
 
   it('follows the interface language', async () => {
