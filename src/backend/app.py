@@ -3,8 +3,11 @@
 Run from src/backend:
     uv run uvicorn app:app --reload --port 8000
 
-    curl -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask
-    curl -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
+    curl -F language=de -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask
+    curl -F language=de -F audio=@../../data/01_basel_frage01.wav http://localhost:8000/ask
+
+The API keeps no conversation: the frontend sends the earlier turns in the
+`history` field with every request. README.md describes the fields.
 """
 
 from __future__ import annotations
@@ -18,14 +21,18 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import TypeAdapter, ValidationError
 
 load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
 
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
-from schemas import AskResponse, Language  # noqa: E402
+from schemas import AskResponse, Language, Turn  # noqa: E402
 
 MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
 MAX_TEXT_CHARS = 2000
+MAX_HISTORY_TURNS = 10  # older turns are dropped: the prompt stays short, and a follow-up refers to recent ones
+MAX_HISTORY_CHARS = 100_000
+HISTORY = TypeAdapter(list[Turn])
 
 app = FastAPI(title="CSS Voicebot API")
 app.add_middleware(
@@ -50,12 +57,23 @@ def health() -> dict:
 
 @app.post("/ask", response_model=AskResponse, dependencies=[Depends(require_api_key)])
 async def ask(
+    language: Annotated[Language, Form()],
     text: Annotated[str | None, Form(max_length=MAX_TEXT_CHARS)] = None,
     audio: Annotated[UploadFile | None, File()] = None,
-    language: Annotated[Language | None, Form()] = None,
     session_id: Annotated[str | None, Form(max_length=100)] = None,
+    history: Annotated[str | None, Form(max_length=MAX_HISTORY_CHARS)] = None,
 ) -> AskResponse:
     started = time.perf_counter()
+    try:
+        turns = HISTORY.validate_json(history)[-MAX_HISTORY_TURNS:] if history else []
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in problem['loc']) or 'history'}: {problem['msg']}"
+            for problem in error.errors()
+        )
+        raise HTTPException(
+            422, f"history must be a JSON array of {{role: user|assistant, text}}: {problems}"
+        ) from error
     question = text.strip() if text else ""
     # Browsers send an empty file part when no file was chosen, so empty audio counts as absent.
     audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else b""
@@ -80,10 +98,12 @@ async def ask(
         question = transcript.text.strip()
         if not question:
             raise HTTPException(422, "no speech recognised in the audio")
-        language = language or transcript.language
 
     step = time.perf_counter()
-    result = await pipeline.answer(question, language, session_id)
+    try:
+        result = await pipeline.answer(question, language, session_id, turns)
+    except pipeline.LLMError as error:
+        raise HTTPException(502, f"language model failed: {error}") from error
     timings["answer_seconds"] = round(time.perf_counter() - step, 3)
     timings["total_seconds"] = round(time.perf_counter() - started, 3)
 

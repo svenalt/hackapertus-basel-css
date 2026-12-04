@@ -16,7 +16,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY app.py pipeline.py schemas.py ./
+COPY *.py ./
+COPY kb ./kb
 
 RUN useradd --system --no-create-home api
 USER api
