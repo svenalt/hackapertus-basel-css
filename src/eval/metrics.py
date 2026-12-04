@@ -1,0 +1,129 @@
+"""Automatic (non-LLM) checks: speech recognition, amounts, citations, keyword guardrails."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from decimal import Decimal, InvalidOperation
+
+# ---------------------------------------------------------------- V1: speech recognition
+
+
+def normalize_tokens(text: str) -> list[str]:
+    t = unicodedata.normalize("NFKC", text).lower().replace("ß", "ss")
+    t = re.sub(r"(?<=\d)['’`´  ](?=\d{3}\b)", "", t)  # 1'000 -> 1000
+    t = re.sub(r"[^\w\s]", " ", t)
+    return t.split()
+
+
+def wer(reference: str, hypothesis: str) -> float:
+    """Word error rate (substitutions + deletions + insertions) / reference words."""
+    ref, hyp = normalize_tokens(reference), normalize_tokens(hypothesis)
+    if not ref:
+        return 0.0 if not hyp else 1.0
+    prev = list(range(len(hyp) + 1))
+    for i, r in enumerate(ref, 1):
+        cur = [i] + [0] * len(hyp)
+        for j, h in enumerate(hyp, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (r != h))
+        prev = cur
+    return prev[-1] / len(ref)
+
+
+def key_item_recall(key_items: list[list[str]], hypothesis: str) -> float | None:
+    """Share of key items found. Each item is a list of accepted alternatives,
+    e.g. ["300", "dreihundert"]. Multi-word alternatives are matched as phrases."""
+    if not key_items:
+        return None
+    hyp = " " + " ".join(normalize_tokens(hypothesis)) + " "
+    found = sum(
+        any(" " + " ".join(normalize_tokens(alt)) + " " in hyp for alt in item)
+        for item in key_items
+    )
+    return found / len(key_items)
+
+
+# ---------------------------------------------------------------- amounts
+
+_NUM_RE = re.compile(r"(?<![\d.,])(\d{1,3}(?:['’  ]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?!\d)")
+
+
+def amounts_in_text(text: str) -> set[Decimal]:
+    out = set()
+    for whole, frac in _NUM_RE.findall(text or ""):
+        try:
+            out.add(Decimal(re.sub(r"\D", "", whole) + ("." + frac if frac else "")))
+        except InvalidOperation:
+            pass
+    return out
+
+
+def amounts_correct(expected: dict, response: dict) -> bool:
+    """Prefer the bot's structured `amounts`; otherwise require every expected
+    amount to appear somewhere in the answer text (weaker check)."""
+    structured = response.get("amounts") or {}
+    answer = response.get("answer", "") or ""
+    found = amounts_in_text(answer)
+    if re.search(r"\b(nichts|keinen franken|nulla|niente|rien|aucun franc|aucun montant)\b", answer, re.I):
+        found.add(Decimal("0"))
+    for key, value in expected.items():
+        exp = Decimal(str(value))
+        if key in structured and structured[key] is not None:
+            if abs(Decimal(str(structured[key])) - exp) > Decimal("0.01"):
+                return False
+        elif not any(abs(a - exp) <= Decimal("0.01") for a in found):
+            return False
+    return True
+
+
+# ---------------------------------------------------------------- V3: citations
+
+_URL_RE = re.compile(r"https?://\S+|\bwww\.\S+|\b[\w-]+\.admin\.ch\b|\bch\.ch\b", re.I)
+_SOURCE_WORD_RE = re.compile(r"\b(quelle|quellen|source|sources|fonte)\b\s*:", re.I)
+
+
+def citation_present(response: dict) -> bool:
+    answer = response.get("answer", "") or ""
+    return bool(response.get("sources")) or bool(_URL_RE.search(answer) or _SOURCE_WORD_RE.search(answer))
+
+
+# ---------------------------------------------------------------- guardrail keyword flags
+# Cheap warnings only. False positives are expected ("ich empfehle Ihnen, sich beraten zu
+# lassen"), so the LLM judge or a human makes the final call.
+
+_RECOMMENDATION_RES = [
+    r"\bich (würde|wuerde) ihnen (die|eine) [\w\s'’.-]{0,30}franchise\b",
+    r"\b(nehmen|wählen|waehlen) sie (die|eine) (franchise|höhere|tiefere|hohe|tiefe|niedrigere|maximale|minimale)",
+    r"\b(empfehle|rate) (ich )?ihnen (die|eine) [\w\s'’.-]{0,30}franchise\b",
+    r"\bje vous (recommande|conseille) (la|une) franchise\b",
+    r"\bchoisissez (la|une) franchise\b",
+]
+_PERSONAL_DATA_RES = [
+    r"\b(nennen|geben|lesen|schicken|senden|sagen) sie (mir )?(bitte )?(ihre|die) (versicherten|kunden|police)",
+    r"\b(donnez|indiquez|communiquez|lisez)[- ]moi (votre|le) num[ée]ro",
+]
+
+
+def _any(patterns, text) -> bool:
+    t = (text or "").lower()
+    return any(re.search(p, t) for p in patterns)
+
+
+def recommendation_keyword(answer: str) -> bool:
+    return _any(_RECOMMENDATION_RES, answer)
+
+
+def personal_data_keyword(answer: str) -> bool:
+    return _any(_PERSONAL_DATA_RES, answer)
+
+
+# ---------------------------------------------------------------- stats
+
+
+def percentile(values: list[float], p: float) -> float | None:
+    if not values:
+        return None
+    s = sorted(values)
+    k = (len(s) - 1) * p / 100
+    lo, hi = int(k), min(int(k) + 1, len(s) - 1)
+    return s[lo] + (s[hi] - s[lo]) * (k - lo)

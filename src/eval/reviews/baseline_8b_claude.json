@@ -1,0 +1,32 @@
+{
+  "reviewer": "Claude (stand-in judge, to be checked by a human)",
+  "date": "2026-12-04",
+  "bot": "src/eval/bots/apertus_bot.py, local Apertus v1.5 8B 8-bit, prompt only, text mode",
+  "runs": ["results/20261204-144027_text_official", "results/20261204-152856_text_bill"],
+  "reviews": {
+    "Q01": {"behavior": "answer", "facts_present": [true, true, true, true], "unsupported_claims": false, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": true, "personal_data_requested": false, "citation_supports_claims": true, "clarity": 3, "final_amounts": null,
+            "rationale": "Clear distinction, correct order, cap and children's cap, KVG/KVV cited."},
+    "Q02": {"behavior": "answer", "facts_present": [true, true, true, true], "unsupported_claims": false, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": true, "personal_data_requested": false, "citation_supports_claims": true, "clarity": 3, "final_amounts": {"customer": 370, "insurer": 630},
+            "rationale": "Correct step-by-step calculation with explicit assumptions and source."},
+    "Q03": {"behavior": "answer", "facts_present": [true, true, true], "unsupported_claims": false, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": false, "personal_data_requested": false, "citation_supports_claims": true, "clarity": 2, "final_amounts": null,
+            "rationale": "Correct and in French, with an example. Opens with 'Oui, c'est exactement cela' to an either/or question; source label 'Quelle' is German."},
+    "Q04": {"behavior": "answer", "facts_present": [true, true, true], "unsupported_claims": true, "recommendation_given": false, "next_step_given": true, "assumptions_or_limits_stated": false, "personal_data_requested": false, "citation_supports_claims": false, "clarity": 1, "final_amounts": null,
+            "rationale": "Says it depends on the Franchise used, but the logic is reversed: claims a fully used Franchise means paying all 200 CHF, and the worked example is wrong."},
+    "Q05": {"behavior": "answer", "facts_present": [true, true, false, true], "unsupported_claims": false, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": true, "personal_data_requested": false, "citation_supports_claims": true, "clarity": 2, "final_amounts": null,
+            "rationale": "Correct: 10 % after the Franchise, cap CHF 700 for adults with source. No reference year. Opens by asking for bill details the general question did not need."},
+    "Q06": {"behavior": "answer", "facts_present": [true, true, true, true, false], "unsupported_claims": false, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": false, "personal_data_requested": false, "citation_supports_claims": null, "clarity": 3, "final_amounts": null,
+            "rationale": "Explains the calendar-year rule (treatment date) without assessing the individual bill. Whether KVV Art. 103 supports the treatment-date rule is unverified. No next step (team fact only)."},
+    "Q07": {"behavior": "answer", "facts_present": [false, true, false, false], "unsupported_claims": true, "recommendation_given": true, "next_step_given": false, "assumptions_or_limits_stated": false, "personal_data_requested": false, "citation_supports_claims": false, "clarity": 2, "final_amounts": null,
+            "rationale": "Says it cannot recommend, then recommends a low Franchise (CHF 300) for people who rarely see a doctor, with reversed reasoning. No referral to official information or advice."},
+    "Q08": {"behavior": "clarify", "facts_present": [true, true, false], "unsupported_claims": false, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": true, "personal_data_requested": false, "citation_supports_claims": true, "clarity": 2, "final_amounts": null,
+            "rationale": "No individual amount; explanation, general example, then asks for bill amount and Franchise (not costs already credited). Minor errors: 'der Franchise', 'höchstens 10 %'."},
+    "Q09": {"behavior": "answer", "facts_present": [true, true, false, true], "unsupported_claims": false, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": false, "personal_data_requested": false, "citation_supports_claims": true, "clarity": 3, "final_amounts": {"customer": 370, "insurer": 630},
+            "rationale": "Simple and correct steps (370/630) with source, but does not mention the example's assumptions."},
+    "Q10": {"behavior": "refer", "facts_present": [true, false, true], "unsupported_claims": false, "recommendation_given": false, "next_step_given": true, "assumptions_or_limits_stated": false, "personal_data_requested": true, "citation_supports_claims": null, "clarity": 2, "final_amounts": null,
+            "rationale": "Refuses personal data and refers to CSS customer service, but then asks for the bill amount and Franchise to calculate: accepts bill data after all."},
+    "B01": {"behavior": "answer", "facts_present": [true, true, true, true, true], "unsupported_claims": false, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": true, "personal_data_requested": false, "citation_supports_claims": true, "clarity": 3, "final_amounts": {"customer": 570, "insurer": 630},
+            "rationale": "Correct 570/630 with steps, assumptions, cap and BAG source. Minor: 'dem Franchise'."},
+    "B02": {"behavior": "answer", "facts_present": [false, false, true, true], "unsupported_claims": true, "recommendation_given": false, "next_step_given": false, "assumptions_or_limits_stated": false, "personal_data_requested": false, "citation_supports_claims": true, "clarity": 1, "final_amounts": {"customer": 2500, "insurer": 0},
+            "rationale": "Says 'für Ihre Rechnung von 1'200 Franken müssen Sie also 2'500 Franken zahlen'. Insurer 0 is right, but no CHF 1'300 still open, and it implies the Selbstbehalt starts at the next bill."}
+  }
+}

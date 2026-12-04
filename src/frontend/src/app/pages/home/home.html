@@ -1,0 +1,57 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="wordmark logo">myCSS</span>
+    <span class="spacer"></span>
+    <button mat-icon-button aria-label="Mitteilungen" (click)="notAvailable('Mitteilungen')">
+      <mat-icon>notifications</mat-icon>
+    </button>
+    <button mat-icon-button aria-label="Logout" class="logout" (click)="logout()">
+      <mat-icon>logout</mat-icon>
+    </button>
+  </div>
+</header>
+
+<main class="content">
+  <h1 class="greeting">Grüezi {{ userName }}</h1>
+
+  <section class="assistant-card">
+    <div class="assistant-text">
+      <h2>Fragen zur Krankenversicherung?</h2>
+      <p>
+        Unser Sprachassistent erklärt Franchise, Selbstbehalt und mehr – verständlich und mit
+        Quellen. Er gibt keine persönliche Beratung.
+      </p>
+    </div>
+    <button mat-flat-button class="assistant-button" (click)="notAvailable('Sprachassistent')">
+      <mat-icon>mic</mat-icon>
+      Assistent fragen
+    </button>
+  </section>
+
+  <h2 class="section-title">Häufig genutzt</h2>
+  <section class="tiles">
+    @for (tile of tiles; track tile.label) {
+      <button class="tile" (click)="notAvailable(tile.label)">
+        <mat-icon>{{ tile.icon }}</mat-icon>
+        <span>{{ tile.label }}</span>
+      </button>
+    }
+  </section>
+
+  <section class="contact">
+    <div>
+      <h2>Wir sind für Sie da</h2>
+      <p>Kundenservice und 24/7 medizinischer Rat</p>
+    </div>
+    <button mat-stroked-button (click)="openContact()">Kontakt</button>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="Hauptnavigation">
+  @for (item of navItems; track item.label) {
+    <button [class.active]="item.label === 'Übersicht'" (click)="onNav(item)">
+      <mat-icon>{{ item.icon }}</mat-icon>
+      <span>{{ item.label }}</span>
+    </button>
+  }
+</nav>
