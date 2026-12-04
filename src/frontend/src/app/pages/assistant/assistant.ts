@@ -101,6 +101,8 @@ interface AiMessage {
   working: boolean;
   text: string;
   shown: number;
+  /** The text so far is a preview: the backend is still writing the answer. */
+  streaming?: boolean;
   hotline: boolean;
   /** The pages the answer rests on, linked below the text once it is written out. */
   sources: SourceLink[];
@@ -163,6 +165,34 @@ const TAP_MS = 350;
 /** Swiping this far to the left while holding deletes the recording. */
 const SWIPE_DELETE_PX = 110;
 const STREAM_TICK_MS = 28;
+
+/** The sentences of a text, split where the backend's checks split them: an end mark, then a space. */
+function sentencesOf(text: string): string[] {
+  return text
+    .replace(/([.!?…])\s+/g, '$1\n')
+    .split('\n')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** What text says after the words of said, or null if it does not start with them; spaces do not count. */
+function restAfter(text: string, said: string): string | null {
+  let i = 0;
+  for (const char of said) {
+    if (/\s/.test(char)) continue;
+    while (i < text.length && /\s/.test(text[i])) i++;
+    if (text[i] !== char) return null;
+    i++;
+  }
+  return text.slice(i);
+}
+
+/** How many characters two texts have in common at their start. */
+function sameStart(a: string, b: string): number {
+  let length = 0;
+  while (length < a.length && length < b.length && a[length] === b[length]) length++;
+  return length;
+}
 
 /**
  * Shown in turn while an answer is prepared: that we are working on it, nothing about
@@ -714,13 +744,32 @@ export class Assistant implements OnDestroy {
 
   protected readonly fileAccept = FILE_ACCEPT;
 
-  /**
-   * The answer bubble appears at once with a general "working on it" line that changes
-   * every few seconds (see WORKING); then the transcript and the answer type themselves.
-   */
   /** The first reply has been given, with its greeting. */
   private greeted = false;
 
+  /** The answer is written out: what belongs below it (sources, hotline, thumbs) may show. */
+  protected written(m: AiMessage): boolean {
+    return !m.working && !m.streaming && m.shown >= m.text.length;
+  }
+
+  /** What was understood of a voice message, once: it then types itself. */
+  private showTranscript(voiceId: number | undefined, transcript: string): void {
+    if (voiceId === undefined || this.destroyed) return;
+    this.updateMessage(voiceId, (m) =>
+      m.kind === 'voice' && m.transcribing
+        ? { ...m, transcribing: false, transcript, shown: 0 }
+        : m,
+    );
+    this.ensureStream();
+  }
+
+  /**
+   * The answer bubble appears at once with a general "working on it" line that changes
+   * every few seconds (see WORKING). The transcript types itself as soon as the speech is
+   * recognised, and the answer sentence by sentence while the backend writes it. The
+   * finished answer is the valid one: where it differs from what was typed (a check
+   * changed the text), it is typed again from there.
+   */
   private async answer(question: Question, voiceId?: number): Promise<void> {
     const aiId = this.nextId++;
     this.messages.update((list) => [
@@ -729,29 +778,41 @@ export class Assistant implements OnDestroy {
     ]);
     this.startWorking();
 
+    // Salus greets once, at the start of its first reply: the one whose text comes first.
+    let greeting: string | undefined;
+    const greet = () => {
+      greeting ??= this.greeted ? '' : 'Salut! ';
+      this.greeted = true;
+      return greeting;
+    };
+    let preview = '';
     let reply: Reply;
     try {
-      reply = await this.api.ask(question);
+      reply = await this.api.ask(question, {
+        transcript: (text) => this.showTranscript(voiceId, text),
+        text: (piece) => {
+          if (this.destroyed) return;
+          preview += piece;
+          const text = greet() + preview;
+          this.updateMessage(aiId, (m) =>
+            m.kind === 'ai' ? { ...m, working: false, streaming: true, text } : m,
+          );
+          this.ensureStream();
+        },
+      });
     } catch {
       reply = { transcript: '', answer: this.t('chat.error'), sources: [], offerHotline: false };
     }
     if (this.destroyed) return;
-    if (voiceId !== undefined) {
-      this.updateMessage(voiceId, (m) =>
-        m.kind === 'voice'
-          ? { ...m, transcribing: false, transcript: reply.transcript, shown: 0 }
-          : m,
-      );
-    }
-    // Salus greets once, at the start of its first reply.
-    const text = this.greeted ? reply.answer : `Salut! ${reply.answer}`;
-    this.greeted = true;
-    this.updateMessage(aiId, () => ({
+    this.showTranscript(voiceId, reply.transcript);
+    const text = greet() + reply.answer;
+    this.updateMessage(aiId, (m) => ({
       kind: 'ai',
       id: aiId,
       working: false,
       text,
-      shown: 0,
+      // What is typed of the preview stays, as far as the answer starts the same.
+      shown: m.kind === 'ai' ? Math.min(m.shown, sameStart(m.text, text)) : 0,
       hotline: reply.offerHotline,
       sources: reply.sources,
       turnId: reply.turnId,
@@ -817,16 +878,19 @@ export class Assistant implements OnDestroy {
   }
 
   /**
-   * A call turn: the transcript as soon as it is recognised, then the answer bubble grows
-   * sentence by sentence while each sentence is also read aloud (`sentence`). Resolves
-   * with the answer; null when `signal` aborted the question before the answer began
-   * (the caller kept speaking), which then disappears from the chat again.
+   * A call turn, through the same POST /ask/stream as the chat, in the short spoken format.
+   * The transcript shows as soon as it is recognised; each sentence of the preview grows
+   * the answer bubble and is read aloud (`sentence`) at once. The finished answer is the
+   * valid one: what it adds is read too, and if a check in the backend changed what was
+   * already said, Salus says so and reads the answer. Resolves with the answer; null when
+   * `signal` aborted the question before anything was said (the caller kept speaking),
+   * which then disappears from the chat again.
    */
   private async answerStreaming(
     question: Question,
     voiceId: number,
     signal: AbortSignal,
-    sentence: (text: string, language?: string) => void,
+    sentence: (text: string) => void,
   ): Promise<{ id: number; text: string } | null> {
     const aiId = this.nextId++;
     this.messages.update((list) => [
@@ -834,65 +898,72 @@ export class Assistant implements OnDestroy {
       { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false, sources: [] },
     ]);
     this.startWorking();
-    // Salus greets once, at the start of its first reply, in the chat and aloud.
+    // Salus greets once, at the start of its first reply, in the chat and aloud; a turn
+    // taken back before anything was said leaves the greeting for the next one.
     const greeting = this.greeted ? '' : 'Salut! ';
-    let written = '';
+    let said = '';
+    const say = (text: string) => {
+      for (const part of sentencesOf(text)) {
+        this.greeted = true;
+        sentence(said ? part : greeting + part);
+        said = said ? `${said} ${part}` : greeting + part;
+      }
+    };
     const show = (patch: Partial<AiMessage>) => {
       this.updateMessage(aiId, (m) => (m.kind === 'ai' ? { ...m, ...patch } : m));
       this.ensureStream();
     };
 
+    let preview = '';
     let reply: Reply;
     try {
-      reply = await this.api.askStream(
+      reply = await this.api.ask(
         question,
         {
           transcript: (text) => {
-            if (this.destroyed || signal.aborted) return;
-            this.updateMessage(voiceId, (m) =>
-              m.kind === 'voice' ? { ...m, transcribing: false, transcript: text, shown: 0 } : m,
-            );
-            this.ensureStream();
+            if (!signal.aborted) this.showTranscript(voiceId, text);
           },
-          sentence: (text, language) => {
+          text: (piece) => {
             if (this.destroyed) return;
-            const said = written ? text : greeting + text;
-            written = written ? `${written} ${text}` : said;
-            this.greeted = true;
-            show({ working: false, text: written });
-            sentence(said, language);
+            preview += piece;
+            show({ working: false, streaming: true, text: greeting + preview.trimStart() });
+            say(piece);
           },
         },
-        signal,
+        { signal, spoken: true },
       );
     } catch {
-      if (signal.aborted && !written) {
+      if (signal.aborted && !said) {
         this.takeBack(aiId, voiceId);
         return null;
       }
       reply = {
         transcript: '',
-        answer: written || this.t('chat.error'),
+        answer: preview || this.t('chat.error'),
         sources: [],
         offerHotline: false,
       };
+      if (!said) say(reply.answer);
     }
     if (this.destroyed) return null;
-    if (signal.aborted && !written) {
+    if (signal.aborted && !said) {
       this.takeBack(aiId, voiceId);
       return null;
     }
-    this.updateMessage(voiceId, (m) =>
-      m.kind === 'voice' && (m.transcribing || !m.transcript)
-        ? { ...m, transcribing: false, transcript: reply.transcript, shown: 0 }
-        : m,
-    );
-    // The whole answer, as /ask/stream settled it; the greeting was spoken with its first sentence.
+    this.showTranscript(voiceId, reply.transcript);
     const text = greeting + reply.answer;
     this.greeted = true;
+    const rest = restAfter(text, said);
+    if (rest !== null) say(rest);
+    else {
+      // What was said cannot be taken back: Salus corrects itself and reads the valid answer.
+      sentence(this.t('call.correction'));
+      for (const part of sentencesOf(reply.answer)) sentence(part);
+    }
     // Its sources and turn id come with it: links below it, and it can be rated like any other.
     show({
       working: false,
+      streaming: false,
       text,
       hotline: reply.offerHotline,
       sources: reply.sources,

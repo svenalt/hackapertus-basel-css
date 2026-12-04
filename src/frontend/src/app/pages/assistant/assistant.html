@@ -124,11 +124,7 @@
             }
             @case ('ai') {
               <div class="ai ai-in">
-                <div
-                  class="avatar"
-                  aria-hidden="true"
-                  [class.glow]="m.working || m.shown < m.text.length"
-                >
+                <div class="avatar" aria-hidden="true" [class.glow]="!written(m)">
                   <app-salus-glyph></app-salus-glyph>
                 </div>
                 @if (m.working) {
@@ -140,11 +136,11 @@
                   <div class="bubble bot">
                     <p>
                       {{ m.text.slice(0, m.shown) }}
-                      @if (m.shown < m.text.length) {
+                      @if (!written(m)) {
                         <span class="caret"></span>
                       }
                     </p>
-                    @if (m.shown >= m.text.length) {
+                    @if (written(m)) {
                       <button
                         mat-button
                         type="button"
@@ -172,7 +168,7 @@
                         }}
                       </button>
                     }
-                    @if (m.sources.length && m.shown >= m.text.length) {
+                    @if (m.sources.length && written(m)) {
                       <ul class="sources pop" [attr.aria-label]="t('chat.sources')">
                         @for (s of m.sources; track s.url) {
                           <li>
@@ -195,13 +191,13 @@
                         }
                       </ul>
                     }
-                    @if (m.hotline && m.shown >= m.text.length) {
+                    @if (m.hotline && written(m)) {
                       <a mat-stroked-button class="ka-pill hotline pop" href="tel:+41582777777">
                         <mat-icon>call</mat-icon>
                         {{ t('help.medical') }}
                       </a>
                     }
-                    @if (m.turnId && m.shown >= m.text.length) {
+                    @if (m.turnId && written(m)) {
                       <!-- A tap on a thumb keeps the keyboard up: closing it (the body's
                            pointerdown) moves the chat, and the tap would miss the thumb. -->
                       <div

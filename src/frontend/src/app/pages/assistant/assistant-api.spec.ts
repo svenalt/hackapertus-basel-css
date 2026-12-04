@@ -2,7 +2,24 @@ import { TestBed } from '@angular/core/testing';
 import { I18n } from '../../i18n/i18n';
 import { AssistantApi } from './assistant-api';
 
-/** Answers POST /ask like the backend and records the form fields sent. */
+/** A POST /ask/stream response: the text arrives in these chunks, as the network cuts it. */
+function streamOf(chunks: string[]): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } });
+}
+
+const line = (event: object) => JSON.stringify(event) + '\n';
+
+/**
+ * Answers POST /ask/stream like the backend and records the form fields sent. preview
+ * holds the pieces of the text sent ahead of an answer.
+ */
 function fakeBackend(
   answers: {
     text: string;
@@ -10,29 +27,35 @@ function fakeBackend(
     transcript?: string;
     language?: string;
     sources?: object[];
+    preview?: string[];
   }[],
 ) {
   const sent: Record<string, FormDataEntryValue>[] = [];
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
-    expect(url).toBe('/ask');
+    expect(url).toBe('/ask/stream');
     expect(init.method).toBe('POST');
     sent.push(Object.fromEntries((init.body as FormData).entries()));
     const next = answers[sent.length - 1];
-    return new Response(
-      JSON.stringify({
-        turn_id: `turn-${sent.length}`,
-        input_type: next.transcript ? 'audio' : 'text',
-        transcript: next.transcript ? { text: next.transcript, language: 'de' } : null,
-        answer: {
-          text: next.text,
-          type: next.type ?? 'answer',
-          language: next.language ?? 'de',
-          sources: next.sources ?? [],
+    const transcript = next.transcript ? { text: next.transcript, language: 'de' } : null;
+    return streamOf([
+      ...(transcript ? [line({ event: 'transcript', transcript })] : []),
+      ...(next.preview ?? []).map((text) => line({ event: 'text', text })),
+      line({
+        event: 'answer',
+        response: {
+          turn_id: `turn-${sent.length}`,
+          input_type: transcript ? 'audio' : 'text',
+          transcript,
+          answer: {
+            text: next.text,
+            type: next.type ?? 'answer',
+            language: next.language ?? 'de',
+            sources: next.sources ?? [],
+          },
+          timings: {},
         },
-        timings: {},
       }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
+    ]);
   });
   vi.stubGlobal('fetch', fetchMock);
   return sent;
@@ -108,12 +131,21 @@ describe('AssistantApi', () => {
     expect((sent[0]['audio'] as File).name).toBe('frage.wav');
   });
 
+  it('asks for the short spoken format only in a call', async () => {
+    const sent = fakeBackend([{ text: 'Kurz.' }, { text: 'Lang.' }]);
+    await api.ask({ text: 'Am Telefon' }, {}, { spoken: true });
+    await api.ask({ text: 'Im Chat' });
+    expect(sent.map((fields) => fields['spoken'])).toEqual(['true', undefined]);
+  });
+
   it('keeps an aborted question out of the history', async () => {
     const sent = fakeBackend([{ text: 'Erste' }, { text: 'Zweite' }]);
     const controller = new AbortController();
     controller.abort();
     vi.mocked(fetch).mockRejectedValueOnce(new DOMException('', 'AbortError'));
-    await expect(api.ask({ text: 'Abgebrochen' }, controller.signal)).rejects.toThrow();
+    await expect(
+      api.ask({ text: 'Abgebrochen' }, {}, { signal: controller.signal }),
+    ).rejects.toThrow();
     await api.ask({ text: 'Neu' });
     expect(JSON.parse(sent[0]['history'] as string)).toEqual([]);
   });
@@ -197,9 +229,99 @@ describe('AssistantApi', () => {
   it('fails when the backend answers with an error', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('{"detail":"language model failed"}', { status: 502 })),
+      vi.fn(async () => new Response('{"detail":"send exactly one of ..."}', { status: 422 })),
     );
-    await expect(api.ask({ text: 'Frage' })).rejects.toThrow('502');
+    await expect(api.ask({ text: 'Frage' })).rejects.toThrow('422');
+  });
+
+  it('tells the transcript and the sentences of the answer before the reply', async () => {
+    fakeBackend([
+      {
+        text: 'Die Franchise ist ein Jahresbetrag. Danach folgt der Selbstbehalt. Quelle: BAG.',
+        transcript: 'Was ist die Franchise?',
+        preview: ['Die Franchise ist ein Jahresbetrag.', ' Danach folgt der Selbstbehalt.'],
+      },
+    ]);
+    const heard: string[] = [];
+    const reply = await api.ask(
+      { audio: new Blob(['x'], { type: 'audio/webm' }) },
+      {
+        transcript: (text) => heard.push(`transcript: ${text}`),
+        text: (piece) => heard.push(`text: ${piece}`),
+      },
+    );
+    expect(heard).toEqual([
+      'transcript: Was ist die Franchise?',
+      'text: Die Franchise ist ein Jahresbetrag.',
+      'text:  Danach folgt der Selbstbehalt.',
+    ]);
+    expect(reply.answer).toMatch(/Quelle: BAG\.$/);
+  });
+
+  it('keeps the answer for the history, not the preview a check replaced', async () => {
+    const sent = fakeBackend([
+      { text: 'Dazu wenden Sie sich an den Kundenservice.', preview: ['Die Franchise beträgt'] },
+      { text: 'Gern.' },
+    ]);
+    await api.ask({ text: 'Was ist die Franchise?' });
+    await api.ask({ text: 'Danke' });
+    expect(JSON.parse(sent[1]['history'] as string)[1]).toEqual({
+      role: 'assistant',
+      text: 'Dazu wenden Sie sich an den Kundenservice.',
+    });
+  });
+
+  it('reads events that the network cuts anywhere, also inside a character', async () => {
+    const bytes = new TextEncoder().encode(
+      line({ event: 'text', text: 'Prämie für Zürich.' }) +
+        line({
+          event: 'answer',
+          response: {
+            turn_id: 'turn-1',
+            transcript: null,
+            answer: { text: 'Prämie für Zürich. Quelle: BAG.', type: 'answer', language: 'de' },
+          },
+        }),
+    );
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let at = 0; at < bytes.length; at += 5) controller.enqueue(bytes.slice(at, at + 5));
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status: 200 })),
+    );
+    const pieces: string[] = [];
+    const reply = await api.ask({ text: 'Frage' }, { text: (piece) => pieces.push(piece) });
+    expect(pieces).toEqual(['Prämie für Zürich.']);
+    expect(reply.answer).toBe('Prämie für Zürich. Quelle: BAG.');
+  });
+
+  it('fails when a step fails after the response has begun', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        streamOf([
+          line({ event: 'transcript', transcript: { text: 'Frage' } }),
+          line({ event: 'error', status: 502, detail: 'language model failed: timeout' }),
+        ]),
+      ),
+    );
+    await expect(api.ask({ text: 'Frage' })).rejects.toThrow('502: language model failed');
+  });
+
+  it('fails when the response ends without an answer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamOf([line({ event: 'text', text: 'Die Franchise' })])),
+    );
+    await expect(api.ask({ text: 'Frage' })).rejects.toThrow('without an answer');
+    // Nothing of it is kept for the next question.
+    const sent = fakeBackend([{ text: 'Antwort' }]);
+    await api.ask({ text: 'Noch einmal' });
+    expect(sent[0]['history']).toBe('[]');
   });
 
   /** Answers POST /feedback with status and records the JSON bodies sent. */
@@ -237,108 +359,5 @@ describe('AssistantApi', () => {
   it('fails when the backend does not take the rating', async () => {
     fakeFeedback(422);
     await expect(api.rate('turn-1', 'up')).rejects.toThrow('422');
-  });
-});
-
-/** A response body that arrives in the given pieces, as a stream does. */
-function streamed(pieces: string[]): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
-  return new ReadableStream({
-    start(controller) {
-      pieces.forEach((piece) => controller.enqueue(encoder.encode(piece)));
-      controller.close();
-    },
-  });
-}
-
-const FINAL = {
-  type: 'final',
-  response: {
-    turn_id: 'turn-call',
-    input_type: 'audio',
-    transcript: { text: 'Was ist die Franchise?' },
-    answer: { text: 'Erster Satz. Zweiter Satz.', type: 'answer' },
-    timings: {},
-  },
-};
-
-describe('AssistantApi.askStream', () => {
-  let api: AssistantApi;
-
-  beforeEach(() => {
-    api = TestBed.inject(AssistantApi);
-    TestBed.inject(I18n).lang.set('de');
-  });
-
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('reports the transcript and each sentence as it arrives, lines split anywhere', async () => {
-    const lines = [
-      { type: 'transcript', transcript: { text: 'Was ist die Franchise?' } },
-      { type: 'sentence', text: 'Erster Satz.' },
-      { type: 'sentence', text: 'Zweiter Satz.' },
-      FINAL,
-    ]
-      .map((line) => JSON.stringify(line) + '\n')
-      .join('');
-    const pieces = [lines.slice(0, 30), lines.slice(30, 95), lines.slice(95)];
-    const fetchMock = vi.fn(
-      async (_url: string, _init?: RequestInit) => new Response(streamed(pieces), { status: 200 }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-
-    const heard: string[] = [];
-    const reply = await api.askStream(
-      { audio: new Blob(['RIFF'], { type: 'audio/wav' }) },
-      { transcript: (text) => heard.push(`T:${text}`), sentence: (text) => heard.push(text) },
-    );
-    expect(fetchMock.mock.calls[0][0]).toBe('/ask/stream');
-    expect(heard).toEqual(['T:Was ist die Franchise?', 'Erster Satz.', 'Zweiter Satz.']);
-    expect(reply).toEqual({
-      transcript: 'Was ist die Franchise?',
-      answer: 'Erster Satz. Zweiter Satz.',
-      sources: [],
-      offerHotline: false,
-      // An answer in a call can be rated like any other.
-      turnId: 'turn-call',
-    });
-
-    // The finished turn is in the history of the next question.
-    fetchMock.mockImplementationOnce(
-      async () => new Response(streamed([JSON.stringify(FINAL)]), { status: 200 }),
-    );
-    await api.askStream({ text: 'Und?' }, { sentence: () => undefined });
-    const form = fetchMock.mock.calls[1][1]!.body as FormData;
-    expect(JSON.parse(form.get('history') as string)).toEqual([
-      { role: 'user', text: 'Was ist die Franchise?' },
-      { role: 'assistant', text: 'Erster Satz. Zweiter Satz.' },
-    ]);
-  });
-
-  it('fails on an error event', async () => {
-    const lines = [
-      JSON.stringify({ type: 'sentence', text: 'Erster Satz.' }),
-      JSON.stringify({ type: 'error', status: 502, detail: 'language model failed' }),
-    ].join('\n');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(streamed([lines]), { status: 200 })),
-    );
-    await expect(api.askStream({ text: 'Hallo' }, { sentence: () => undefined })).rejects.toThrow(
-      'language model failed',
-    );
-  });
-
-  it('falls back to /ask when the backend has no stream', async () => {
-    const fetchMock = vi.fn(async (url: string) =>
-      url === '/ask/stream'
-        ? new Response('Not Found', { status: 404 })
-        : new Response(JSON.stringify(FINAL.response), { status: 200 }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    const heard: string[] = [];
-    const reply = await api.askStream({ text: 'Hallo' }, { sentence: (text) => heard.push(text) });
-    expect(heard).toEqual(['Erster Satz. Zweiter Satz.']);
-    expect(reply.answer).toBe('Erster Satz. Zweiter Satz.');
   });
 });

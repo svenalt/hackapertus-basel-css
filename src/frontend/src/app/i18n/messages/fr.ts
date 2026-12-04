@@ -178,5 +178,7 @@ export const fr: Messages = {
   'call.filler1': 'Un instant, s’il vous plaît.',
   'call.filler2': 'Je vérifie.',
   'call.filler3': 'Je consulte mes sources.',
+  // Said when the checked answer differs from what was already read aloud
+  'call.correction': 'Je me corrige.',
   'call.cannotSpeak': 'Je ne peux pas lire la réponse pour le moment. Elle se trouve dans le chat.',
 };

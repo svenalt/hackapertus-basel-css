@@ -433,11 +433,11 @@ def answer_schema(source_labels: list[str]) -> dict:
     }
 
 
-# The phone call (voice.py, POST /ask/stream) reads the answer aloud while it is written.
-# There the fields come in this order, whatever the alphabet: the gateway follows the
-# order of the schema's properties (checked on 2026-12-04 with Apertus 70B on CSCS), so
-# the answer type and the sources are known before the first sentence, and the text
-# starts sooner. naechster_schritt and unsicherheit are left out: they are not spoken.
+# The phone call reads the answer aloud while it is written (POST /ask/stream with
+# spoken=true). There the fields come in this order: the gateway follows the order of
+# the schema's properties (checked on 2026-12-04 with Apertus 70B on CSCS), so the
+# answer type and the sources are known before the first sentence. naechster_schritt
+# and unsicherheit are left out: they are not spoken, and the text starts sooner.
 SPOKEN_FIELDS = ("anliegen", "antwortart", "sprache", "verwendete_quellen", "text", "rueckfrage")
 
 SPOKEN_NOTE = (

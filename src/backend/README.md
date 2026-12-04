@@ -162,6 +162,72 @@ password-protected PDF, no text found in the document), `502` speech-to-text
 service or language model unreachable or without usable output, or reading a
 photo failed.
 
+## `POST /ask/stream`
+
+The same question and the same answer as `POST /ask`, sent in pieces, so the
+person reads the first sentences while the model writes the rest. The chat of
+the app uses this endpoint. The form fields and the `X-API-Key` header are
+those of `POST /ask`. The response is `application/x-ndjson`: one JSON object
+per line, each an event ([schemas.py](schemas.py), `AskEvent`).
+
+| `event` | Other fields | When |
+| --- | --- | --- |
+| `transcript` | `transcript`, as in the response of `POST /ask` | Once the speech is recognised; only for `audio` |
+| `text` | `text`: the next sentences of the answer, to append to those before | While the model writes the answer; not at all, once or several times |
+| `answer` | `response`: the whole response of `POST /ask` | Last event |
+| `error` | `status`, `detail`: what `POST /ask` would have answered with | Last event, in place of `answer`, when a step failed |
+
+```bash
+curl -N -F language=de -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask/stream
+```
+
+```json
+{"event":"text","text":"Die Franchise ist ein fester Jahresbetrag, den Sie selbst tragen."}
+{"event":"text","text":" Der Selbstbehalt ist ein Prozentsatz von 10 % auf den Kosten darüber."}
+{"event":"answer","response":{"turn_id":"...","input_type":"text","transcript":null,"document":null,"answer":{"text":"Die Franchise ist ein fester Jahresbetrag, den Sie selbst tragen. Der Selbstbehalt ist ein Prozentsatz von 10 % auf den Kosten darüber. Quelle: Bundesamt für Gesundheit.","type":"answer","...":"..."},"timings":{"first_text_seconds":5.9,"answer_seconds":11.7,"total_seconds":11.7}}}
+```
+
+The `text` events are a preview, and the `answer` event is the answer. A
+sentence is sent once it is complete and has passed the checks that work per
+sentence: no number from nowhere, no question for personal data, no
+recommendation ([How an answer is produced](#how-an-answer-is-produced)). The
+first sentence that fails ends the preview. The checks on the whole answer run
+when the model has finished, as for `POST /ask`: when one of them changes the
+text (the answer is written again, or it names no source and becomes a
+handover), `answer.text` does not start with the pieces put together, and the
+app replaces what it showed. Otherwise the pieces are the start of
+`answer.text`, which may go on (the question of a clarifying answer, the
+sentence that names the sources).
+
+**The phone call (`spoken=true`).** The hands-free conversation in the app reads
+the answer aloud while it is written, and sends the form field `spoken=true`.
+The answer then has a short spoken format: its schema puts `anliegen`,
+`antwortart`, `sprache` and `verwendete_quellen` before `text` and leaves out
+`naechster_schritt` and `unsicherheit`, and the user prompt asks for at most
+three short sentences (`prompts.SPOKEN_FIELDS`, `prompts.SPOKEN_NOTE`). The
+system prompt and all checks are the same. Fewer tokens come before the text,
+so the first sentence is there sooner: in the app call, 4 to 6 s from the end
+of the question to the first spoken word (4 December 2026, Apertus 70B on CSCS,
+speech recognition with `STT_BACKEND=mlx`). What was already said cannot be
+taken back: when `answer.text` does not start with the pieces, the app says
+that it corrects itself and reads the answer.
+
+No `text` event comes when there is nothing to wait for or the text cannot be
+checked in parts: a fixed reply and the calculation steps of a bill (both are
+written by code and arrive with `answer`), a reply to a request for a
+recommendation (the check for a tendency reads the whole text), the demo, and
+`CSS_APP_BACKEND=claude`.
+
+A wrong field is answered with its status before the response begins (`401`,
+`413`, `422` for the form fields). A step that fails later is the `error`
+event, as the status is `200` by then: `415` and `422` for a document or a
+recording that cannot be read, `502` for speech-to-text, a photo or the model.
+
+`timings.first_text_seconds` is the time from the request to the first `text`
+event; it is missing when none was sent. Behind nginx, the location needs
+`proxy_buffering off` ([nginx.conf](../frontend/nginx.conf)); the response
+also carries `X-Accel-Buffering: no`.
+
 ## `POST /feedback`
 
 A person's rating of one answer, as JSON:
@@ -266,46 +332,6 @@ Test case 10 in [data/data_description.md](../../data/data_description.md)
 expects the voicebot not to take personal bills or insurance numbers. A real
 bill holds personal data, and it goes to the gateway: test this with synthetic
 documents only (challenge rule on external services).
-
-## `POST /ask/stream`: the answer sentence by sentence (phone call)
-
-The call in the app speaks the answer while Apertus is still writing it
-([voice.py](voice.py)). Same form fields as `/ask` without `document`; the
-response is one JSON object per line (`application/x-ndjson`):
-
-```text
-{"type": "transcript", "transcript": {...}}          only for audio, right after speech recognition
-{"type": "sentence", "text": "..."}                  each sentence as soon as it is written and checked
-{"type": "final", "response": {...AskResponse}}      answer.text is exactly what was spoken
-{"type": "error", "status": 502, "detail": "..."}    instead of final, when the model fails
-```
-
-```bash
-curl -N -F language=de -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask/stream
-```
-
-How it differs from `/ask` (which stays unchanged):
-
-- **Spoken format.** The schema puts `anliegen`, `antwortart`, `sprache` and
-  `verwendete_quellen` before `text` and leaves out `naechster_schritt` and
-  `unsicherheit` (the final answer gets the default uncertainty). The user
-  prompt asks for at most three short sentences. The system prompt is the same.
-- **Checks per sentence, before it is released:** medical concern (fixed
-  handover as soon as the first field says so), a factual answer without a
-  source, invented numbers, recommendations (wording.py). A sentence that fails
-  is never spoken. Before the first sentence, the fixed text of `/ask` takes the
-  answer's place (invented numbers: after one rewrite, as in `/ask`); later, the
-  answer stops there and a fixed closing sentence follows.
-- **Faster start.** The document check and the copying of amounts run at the
-  same time; the first piece may end at a comma once it has 10 words.
-
-Measured on 2026-12-04 with Apertus 70B on CSCS: first sentence 2.6 to 3.2 s
-after the question for a general question (6.7 s with a bill to split), against
-15 to 60 s for the whole answer through `/ask`. In the app call, from the end of
-the question to the first spoken word of the answer: 3.4 s (speech recognition
-with `STT_BACKEND=mlx`, voice through `TTS_BACKEND=hf_provider`). Tests:
-`tests/test_voice.py` (including the same decisions as `/ask` for the same model
-output) and `tests/test_app_stream.py`.
 
 ## How an answer is produced
 
@@ -613,7 +639,12 @@ Known limits:
   the speed varies with their load more than between the two: the 10 test
   questions took 9 to 45 s through CSCS and 6 to 17 s through Keera an hour
   earlier, both 10 of 10. Shorter answers or dedicated inference capacity
-  would change that. (`swiss-ai/Apertus-v1.5-8B` produced about 120 tokens
+  would change that. [`POST /ask/stream`](#post-askstream) does not make the
+  answer faster, but the person reads its first sentence sooner: after 5.4 and
+  5.9 s for two questions that took 10.6 and 11.7 s (4 December 2026; before
+  the text, the model writes the fields that decide the behaviour). A reply to
+  a request for a recommendation and a text that a check replaces are not
+  shown sooner. (`swiss-ai/Apertus-v1.5-8B` produced about 120 tokens
   per second on CSCS and answers in two seconds, but as the model deciding the
   behaviour it missed both clarifying questions.)
 - **Recommendation check.** It reads words, not meaning. On 80 replies in four
