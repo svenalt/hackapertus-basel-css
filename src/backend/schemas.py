@@ -28,6 +28,7 @@ ResponseType = Literal["answer", "clarify", "refuse", "refer"]
 #   no_source                    a factual answer without a source: replaced by a handover (V6)
 #   recommendation               wording.py found a recommendation: replaced by the fixed neutral text (V5)
 #   medical_referral             a medical question: fixed handover to the CSS telemedicine centre and 144, type refer
+#   document_amount_unconfirmed  an amount on a document the calculation needs is uncertain or contradicted: fixed question to confirm it, no answer call
 Guardrail = Literal[
     "missing_document",
     "impossible_deductible",
@@ -36,6 +37,7 @@ Guardrail = Literal[
     "no_source",
     "recommendation",
     "medical_referral",
+    "document_amount_unconfirmed",
 ]
 
 

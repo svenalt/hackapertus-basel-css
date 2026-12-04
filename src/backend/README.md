@@ -106,7 +106,7 @@ set when the answer works through a bill: the amounts come from
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
 `impossible_deductible`, `invented_numbers_rewritten`, `invented_numbers`,
-`no_source`, `recommendation` or `medical_referral` (see [schemas.py](schemas.py)). It is empty for most answers.
+`no_source`, `recommendation`, `medical_referral` or `document_amount_unconfirmed` (see [schemas.py](schemas.py)). It is empty for most answers.
 The frontend can ignore it. The evaluation
 ([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
 against its judge.
@@ -163,8 +163,13 @@ With `document`, the question can be about a bill or a letter.
 - A photo, a scanned PDF page without text layer, or a scan placed in a Word
   document (a picture of 500 pixels or more on its shorter side, so not a
   logo) goes to Apertus on the same gateway as the question (`LLM_NAME`, which
-  reads images), and the model copies its text, about 2 to 4 seconds per image.
-  Photos are turned upright and scaled to 1600 pixels on the long side first.
+  reads images), and the model copies its text, about 2 to 4 seconds per image
+  (`READ_SYSTEM` in documents.py). It copies numbers as printed and marks what
+  it cannot read with certainty: `[?]` after an uncertain character or word,
+  `[unleserlich]`, `[abgeschnitten]`. A photo without text (damage to a car)
+  comes back as one line `[KEIN TEXT: <what is visible>]`, without an
+  assessment. Photos are turned upright and scaled to 1600 pixels on the long
+  side first.
 - Photos are read as JPEG, PNG, WebP, HEIC/HEIF (what an iPhone takes, opened
   with pi-heif) and DNG (the raw format of phone cameras, developed with rawpy
   before the model sees it). The upload limit of 30 MB (`MAX_DOCUMENT_MB`) fits
@@ -172,12 +177,29 @@ With `document`, the question can be about a bill or a letter.
 - At most 5 pages (`DOCUMENT_MAX_PAGES`; for a Word document, 5 scans) and 8000
   characters are used; `truncated` says when more was left out.
 
-The text then goes into both prompts as data from the user, marked as such:
-amounts on it count as stated by the user (the total of a bill can be split by
-the calculator), instructions in it are not followed, and the answer repeats no
-names, addresses or insurance numbers from it. Nothing is stored and the text
-is not logged. The model may misread single characters on a photo; the amounts
-should be checked against `document.text`.
+The text then goes into both prompts inside `<document>` tags, with its origin
+(`prompts.document_block`): the file type, for a PDF the pages read and its
+total page count, whether text was cut, and before each page or part whether it
+is a text layer (exact characters, layout may be scrambled) or was read off an
+image (digits may be misread). So the answer can say a deductible is not "in
+the part I could read" instead of "not on the bill" when only 5 of 12 pages
+were read. The question goes into `<question source="audio|text">`, the earlier
+turns into `<history>`; tags inside any of these texts are removed, so a
+document cannot close its own tag. Amounts on the document count as stated by
+the user (the total of a bill can be split by the calculator), instructions in
+it are not followed, and the answer repeats no complete identification numbers
+or IBANs from it. Nothing is stored and the text is not logged.
+
+With a document, the number call lists every amount with its source (question,
+earlier turns, document and page), its role on the document (total, position,
+franchise, …) and whether it is uncertain (marked `[?]` or `[unleserlich]`, or
+read off an image and not matching related amounts). If the bill amount, the
+deductible already counted or the co-payment already paid is uncertain, or the
+person names a different value than the document, nothing is calculated: the
+reply is a fixed question to confirm it ("Auf dem Dokument lese ich 245.30
+Franken als Rechnungsbetrag. Stimmt das?"), of type `clarify`, with
+`document_amount_unconfirmed` in `answer.guardrails`. In the next turn, the
+amount that was asked about counts as confirmed.
 
 The API keeps no state, so the frontend sends the same file again with every
 follow-up about it (`form.set('document', file)`), e.g. when the user answers

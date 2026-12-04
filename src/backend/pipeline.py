@@ -13,6 +13,12 @@ answer from the knowledge base (knowledge.py). It cites knowledge base entries b
 exist become sources, and a factual answer without any source turns into a
 handover.
 
+With a document, the number call also lists each amount with its source and
+whether it is uncertain (a digit marked [?] on a photo, positions that do not
+add up). If an amount the calculation needs is uncertain, or the person says a
+different one than the document, nothing is calculated: the reply asks the
+person to confirm the amount.
+
 When the question speaks of a document that was sent ("im Anhang") and none came
 with it, a short call before all of that settles whether the person expects the
 voicebot to have it. If so, the reply is the fixed request to send it.
@@ -45,6 +51,7 @@ import httpx
 
 import knowledge
 import prompts
+from documents import Document
 import wording
 from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, chf, cost_share
 from schemas import Answer, Calculation, Guardrail, Source, Transcript, Turn
@@ -131,7 +138,10 @@ def _fields_as_text(schema: dict) -> str:
     for field, spec in schema["properties"].items():
         kinds = spec["type"] if isinstance(spec["type"], list) else [spec["type"]]
         if "enum" in spec:
-            hint = "einer von: " + ", ".join(str(value) for value in spec["enum"])
+            hint = "einer von: " + ", ".join("null" if value is None else str(value) for value in spec["enum"])
+        elif "array" in kinds and spec["items"].get("type") == "object":
+            inner = _fields_as_text(spec["items"]).partition("Feldern: ")[2].rstrip(".")
+            hint = "Liste von Objekten mit den Feldern " + inner
         elif "array" in kinds:
             hint = "Liste aus: " + ", ".join(spec["items"]["enum"])
         else:
@@ -373,7 +383,39 @@ def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[st
     return cost_share(invoice, deductible, deductible_paid, copay_paid, child=child), assumptions
 
 
-def _numbers_model(stated: Sequence[str], document: str | None) -> str:
+def _document_doubt(numbers: dict, history: Sequence[Turn], given: str) -> tuple[str, Decimal, Decimal | None] | None:
+    """An amount of the document the calculation needs but should not use yet, else None.
+
+    The result is the field, the amount on the document, and the person's different
+    amount for a contradiction (None if the amount is only uncertain). Amounts the
+    voicebot just asked about count as confirmed: the person's reply settles them.
+    Only amounts that occur in given, what the person said or showed, count.
+    """
+    stated = _numbers_in(given)
+    listed = []
+    for amount in numbers.get("betraege") or []:
+        try:
+            if isinstance(amount, dict) and Decimal(str(amount["betrag"])) in stated:
+                listed.append(amount)
+        except (KeyError, ArithmeticError, ValueError):
+            continue
+    asked = history[-1].text if history and history[-1].role == "assistant" else ""
+    for field in prompts.DOCUMENT_AMOUNT_FIELDS:
+        on_document = [(Decimal(str(a["betrag"])), a.get("unsicher") is True) for a in listed
+                       if a.get("feld") == field and a.get("quelle") == "dokument"]
+        said = {Decimal(str(a["betrag"])) for a in listed if a.get("feld") == field and a.get("quelle") != "dokument"}
+        if not on_document or any(_mentions(asked, amount) for amount, _ in on_document):
+            continue
+        read = {amount for amount, _ in on_document}
+        if said and not said & read:
+            return field, min(read), min(said)
+        value = numbers.get(field)
+        if value is not None and any(unsure and amount == Decimal(str(value)) for amount, unsure in on_document):
+            return field, Decimal(str(value)), None
+    return None
+
+
+def _numbers_model(stated: Sequence[str], document: Document | str | None) -> str:
     """The model that copies the amounts out of what the person said.
 
     LLM_NAME_SMALL for a first question without a document, if it is set; LLM_NAME
@@ -449,7 +491,8 @@ async def answer(
     language: str | None,
     session_id: str | None,
     history: Sequence[Turn] = (),
-    document: str | None = None,
+    document: Document | str | None = None,
+    source: str = "text",
 ) -> Answer:
     """Question to sourced answer.
 
@@ -463,8 +506,9 @@ async def answer(
     from the voicebot's turns, which may name the amounts of an example. For the
     check against invented numbers, the numbers of all earlier turns are known.
 
-    document is the text of a document the person sent (documents.py). Its
-    amounts count as stated by the person, so the total of a bill can be split.
+    document is a document the person sent (documents.read), or only its text.
+    Its amounts count as stated by the person, so the total of a bill can be
+    split. source is "audio" when the question is a transcript, else "text".
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -494,20 +538,21 @@ async def answer(
                     guardrails=["missing_document"],
                 )
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
+    shown = [document if isinstance(document, str) else document.text] if document else []
     own = "\n".join(stated)  # the person's own words
-    given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
-    said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
+    given = "\n".join(stated + shown)  # everything the person said or showed
+    said = "\n".join([turn.text for turn in history] + [question] + shown)
     bill = None
     if re.search(r"\d", given):
         try:
             numbers = await _chat_json(
-                prompts.NUMBERS_SYSTEM,
+                prompts.NUMBERS_DOCUMENT_SYSTEM if document else prompts.NUMBERS_SYSTEM,
                 prompts.numbers_user(
                     stated, history[-1].text if history and history[-1].role == "assistant" else None, document
                 ),
-                prompts.NUMBERS_SCHEMA,
+                prompts.NUMBERS_DOCUMENT_SCHEMA if document else prompts.NUMBERS_SCHEMA,
                 "zahlen",
-                max_tokens=150,
+                max_tokens=1500 if document else 150,  # with a document, a list of all its amounts
                 model=_numbers_model(stated, document),
             )
         except LLMError:
@@ -537,6 +582,18 @@ async def answer(
                     guardrails=["impossible_deductible"],
                 )
             bill = _split_bill(numbers, given, own)
+            doubt = _document_doubt(numbers, history, given) if bill and document else None
+            if doubt:
+                # No answer call: the reply is a fixed question, so nothing is calculated with the amount.
+                field, read, other = doubt
+                lang = numbers.get("sprache") or language or "de"
+                log.info("session %s: %s on the document is not confirmed, asking for it", session_id or "-", field)
+                return Answer(
+                    text=prompts.document_amount(lang, field, read, other),
+                    type="clarify",
+                    language=lang,
+                    guardrails=["document_amount_unconfirmed"],
+                )
 
     sources = knowledge.labels()
 
@@ -544,7 +601,13 @@ async def answer(
         return await _chat_json(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
-                question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document
+                question,
+                prompts.calculation_block(*bill) if bill else None,
+                invented,
+                history,
+                language,
+                document,
+                source,
             ),
             prompts.answer_schema(list(sources)),
             "antwort",

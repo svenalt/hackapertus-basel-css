@@ -137,7 +137,9 @@ async def ask(
         if dummy:
             result = demo.answer(question, with_document=read is not None)
         else:
-            result = await pipeline.answer(question, language, session_id, turns, read.text if read else None)
+            result = await pipeline.answer(
+                question, language, session_id, turns, read, source="audio" if transcript else "text"
+            )
     except pipeline.LLMError as error:
         raise HTTPException(502, f"language model failed: {error}") from error
     timings["answer_seconds"] = round(time.perf_counter() - step, 3)
@@ -146,7 +148,7 @@ async def ask(
     return AskResponse(
         input_type="audio" if transcript else "text",
         transcript=transcript,
-        document=read,
+        document=read.response() if isinstance(read, documents.Document) else read,
         answer=result,
         timings=timings,
     )

@@ -102,12 +102,12 @@ async def numbers_outcome(case: dict, model: str) -> tuple:
     own = "\n".join(stated)
     given = "\n".join(stated + ([document] if document else []))
     try:
-        numbers = await pipeline._chat_json(
-            prompts.NUMBERS_SYSTEM,
+        numbers = await pipeline._chat_json(  # the same prompt, schema and limit as pipeline.answer
+            prompts.NUMBERS_DOCUMENT_SYSTEM if document else prompts.NUMBERS_SYSTEM,
             prompts.numbers_user(stated, case.get("asked"), document),
-            prompts.NUMBERS_SCHEMA,
+            prompts.NUMBERS_DOCUMENT_SCHEMA if document else prompts.NUMBERS_SCHEMA,
             "zahlen",
-            max_tokens=150,
+            max_tokens=1500 if document else 150,
             model=model,
         )
     except pipeline.LLMError as error:

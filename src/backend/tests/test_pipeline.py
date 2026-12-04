@@ -119,7 +119,7 @@ def test_no_number_extraction_without_digits(kb, monkeypatch):
 def test_no_calculation_without_a_deductible(kb, monkeypatch):
     calls = fake_llm(monkeypatch, reply("Wie hoch ist Ihre Franchise?", antwortart="rueckfrage"), numbers(200, None))
     assert ask("Ich habe eine Rechnung über 200 Franken.").calculation is None
-    assert "BERECHNUNG" not in calls[1]["user"]
+    assert "<calculation>" not in calls[1]["user"]
 
 
 @pytest.mark.parametrize(
@@ -130,7 +130,7 @@ def test_no_calculation_without_a_deductible(kb, monkeypatch):
 def test_numbers_not_in_the_question_are_ignored(kb, monkeypatch, extracted):
     calls = fake_llm(monkeypatch, reply("Wie hoch ist Ihre Franchise?", antwortart="rueckfrage"), extracted)
     assert ask("Ich habe eine Rechnung über 200 Franken.").calculation is None
-    assert "BERECHNUNG" not in calls[1]["user"]
+    assert "<calculation>" not in calls[1]["user"]
 
 
 def test_deductible_already_reached(kb, monkeypatch):
@@ -163,9 +163,9 @@ def test_amounts_from_earlier_turns_complete_the_calculation(kb, monkeypatch):
     assert extraction["user"].endswith("AKTUELLE FRAGE: «Sie beträgt 300 Franken.»")
     # The voicebot's question is there to say what "sie" is; amounts still count only if the person said them.
     assert "RÜCKFRAGE DES VOICEBOTS DARAUF: «Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise?»" in extraction["user"]
-    assert "Voicebot: «Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise?»" in answer["user"]
-    assert answer["user"].index("BISHERIGES GESPRÄCH:") < answer["user"].index("FRAGE: «Sie beträgt 300 Franken.»")
-    assert "BERECHNUNG" in answer["user"]
+    assert "Assistant: Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise?" in answer["user"]
+    assert answer["user"].index("<history>") < answer["user"].index('<question source="text">Sie beträgt 300 Franken.</question>')
+    assert "<calculation>" in answer["user"]
 
 
 def test_earlier_amounts_are_used_for_a_follow_up_without_digits(kb, monkeypatch):
@@ -200,15 +200,15 @@ def test_no_history_leaves_the_prompts_as_they_were(kb, monkeypatch):
     calls = fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag."), numbers(1000, 300))
     ask(QUESTION_2)
     assert calls[0]["user"] == QUESTION_2
-    assert "BISHERIGES GESPRÄCH" not in calls[1]["user"]
-    assert "APP-SPRACHE" not in calls[1]["user"]
+    assert "<history>" not in calls[1]["user"]
+    assert "<app_language>" not in calls[1]["user"]
 
 
 def test_answer_language_is_that_of_the_question_and_the_app_language_is_a_hint(kb, monkeypatch):
     calls = fake_llm(monkeypatch, reply("La franchise est un montant annuel fixe.", sprache="fr"))
     result = ask("Qu'est-ce que la franchise ?", language="de")
     assert result.language == "fr"
-    assert "APP-SPRACHE: de" in calls[0]["user"]
+    assert "<app_language>de</app_language>" in calls[0]["user"]
 
 
 def test_sources_come_from_the_knowledge_base_in_the_question_language(kb, monkeypatch):
@@ -254,7 +254,7 @@ def test_invented_number_is_corrected_in_a_second_draft(kb, monkeypatch):
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     result = ask()
     assert result.text == "Zuerst zahlen Sie die Franchise."
-    assert "KORREKTUR" not in calls[0]["user"]
+    assert "<correction>" not in calls[0]["user"]
     assert "stehen: 150, 250." in calls[1]["user"]
     assert result.guardrails == ["invented_numbers_rewritten"]
 
@@ -375,7 +375,7 @@ def test_unusable_model_output_is_retried_with_the_fields_in_the_prompt(kb, monk
     assert bodies[0]["stop"] == ["\n\n", "\n \n"]
     assert "response_format" not in bodies[1]
     assert bodies[1]["messages"][0]["content"].endswith(
-        'mit genau diesen Feldern: "text" (Text); "art" (einer von: a, b, None).'
+        'mit genau diesen Feldern: "text" (Text); "art" (einer von: a, b, null).'
     )
 
 
