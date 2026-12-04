@@ -3,14 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Salus: how a customer uses the app</title>
+    <title>Salus: what it does and how it works</title>
     <!--
-      Pitch animation, 19 seconds, 16:9. Open the file in a browser and go full screen.
+      Pitch animation, 1 min 49 s, 16:9. Open the file in a browser and go full screen.
         Space or click   play again
+        P                pause, and go on
+        ← →              5 seconds back or forward
         ?loop            repeat without end
+        ?speed=1.2       play faster (or slower: 0.8)
+        ?from=40         start at second 40
         ?t=12.5          show the picture at second 12.5 and stand still
-      The screen in the phone is drawn after src/frontend (pages/assistant); the answer is the
-      text of src/backend/explanation.py for a bill of 1000 francs with a deductible of 300.
+      The scenes and their lengths are in LEN at the top of the script; the time is shown
+      next to "Play again" while the mouse moves.
+
+      The screen in the phone is drawn after src/frontend (pages/assistant). The answers are
+      the backend's own texts, shortened: the calculation steps of src/backend/explanation.py
+      and the fixed replies of src/backend/prompts.py. The numbers of the scene "Measured" are
+      those of the blind review of the run 20261204-222257new (src/eval/results, rescored with
+      src/eval/reviews/blind_20261204-222257new.json) and, for the baseline, of
+      src/eval/history.csv. The record in scene 8 is the example in src/backend/README.md.
     -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1147,6 +1158,1022 @@
         cursor: none;
       }
 
+      /* --- Added for the long version: more of the chat ---------------------------- */
+
+      /* One conversation; the others are hidden. A message brings the space above it,
+         so the chat moves up smoothly while the message grows in. */
+      .chat-inner {
+        gap: 0;
+        padding: 2px 16px 18px;
+      }
+
+      .row {
+        padding-top: 14px;
+      }
+
+      .day {
+        margin: 14px 0 2px;
+      }
+
+      .user-text {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        transform-origin: 100% 100%;
+      }
+
+      .bubble.user.text {
+        max-width: 292px;
+        padding: 11px 16px;
+      }
+
+      .file-chip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 240px;
+        height: 40px;
+        padding: 0 4px 0 5px;
+        border-radius: 20px;
+        background: #fff;
+        border: 1px solid var(--ka-chip-line);
+        color: var(--ka-navy);
+        font-size: 13px;
+        line-height: 16px;
+      }
+
+      .file-chip.is-sent {
+        padding-right: 14px;
+      }
+
+      .file-type {
+        width: 28px;
+        height: 28px;
+        flex: none;
+        border-radius: 50%;
+        background: #fdecee;
+        color: var(--ka-rec);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .file-type svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .file-open,
+      .file-remove svg {
+        width: 16px !important;
+        height: 16px !important;
+        color: var(--ka-mid);
+      }
+
+      .file-remove {
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* A file waiting to be sent, over the chat just above the dock. */
+      .pending {
+        position: absolute;
+        z-index: 4;
+        left: 16px;
+        bottom: 282px;
+        transform-origin: 0 100%;
+      }
+
+      .pending .file-chip {
+        box-shadow: 0 4px 12px rgba(98, 104, 116, 0.12);
+      }
+
+      .sources {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      /* The mark now lies around the list of sources itself. */
+      .mark {
+        left: -10px;
+        right: -10px;
+        top: 5px;
+        bottom: -5px;
+        height: auto;
+      }
+
+      .hotline {
+        margin-top: 12px;
+        height: 40px;
+        border-radius: 20px;
+        border: 1px solid var(--ka-chip-line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+        color: var(--ka-navy);
+      }
+
+      .hotline svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .rating {
+        display: flex;
+        justify-content: flex-end;
+        gap: 2px;
+        margin: 6px -8px -8px 0;
+      }
+
+      .thumb {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ka-mid);
+      }
+
+      .thumb svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .thumb.down svg {
+        transform: scaleY(-1);
+      }
+
+      .thumb.is-on {
+        color: var(--ka-navy);
+      }
+
+      .thumb.is-on svg {
+        fill: currentColor;
+      }
+
+      /* Typing: the row above the line about the microphone. */
+      .text-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .field {
+        flex: 1;
+        min-width: 0;
+        height: 46px;
+        padding: 0 16px;
+        border-radius: 23px;
+        background: var(--ka-soft);
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+        white-space: nowrap;
+        font-size: 16px;
+        font-weight: 300;
+      }
+
+      .field .ph {
+        color: var(--ka-mid);
+      }
+
+      .field .caret {
+        flex: none;
+      }
+
+      .send {
+        width: 46px;
+        height: 46px;
+        background: var(--ka-gradient);
+        color: #fff;
+      }
+
+      .send.is-disabled {
+        opacity: 0.4;
+      }
+
+      .is-quiet.is-on {
+        background: var(--ka-soft);
+        color: var(--ka-navy);
+      }
+
+      /* "Upload document / Take photo", above the File button. */
+      .menu {
+        position: absolute;
+        z-index: 6;
+        right: 16px;
+        bottom: 153px;
+        width: 226px;
+        padding: 8px 0;
+        border-radius: 10px;
+        background: #fff;
+        border: 1px solid var(--ka-chip-line);
+        box-shadow: var(--ka-shadow-card), 0 4px 12px rgba(0, 50, 125, 0.08);
+        transform-origin: 100% 100%;
+      }
+
+      .menu div {
+        height: 48px;
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 15px;
+      }
+
+      .menu svg {
+        color: var(--ka-mid);
+      }
+
+      .toast-wrap {
+        position: absolute;
+        z-index: 8;
+        top: 10px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+      }
+
+      .toast {
+        padding: 8px 18px;
+        border-radius: 18px;
+        background: var(--ka-navy);
+        color: #fff;
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 500;
+        box-shadow: 0 8px 16px rgba(98, 104, 116, 0.12);
+      }
+
+      /* "What was not helpful?": the sheet after a thumb down. */
+      .backdrop {
+        position: absolute;
+        z-index: 7;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.25);
+      }
+
+      .sheet {
+        position: absolute;
+        z-index: 8;
+        left: 17px;
+        right: 17px;
+        bottom: 22px;
+        padding: 18px 22px 22px;
+        border-radius: 10px;
+        background: #fff;
+        border: 1px solid #e6e6e3;
+        box-shadow: var(--ka-shadow-card);
+      }
+
+      .sheet header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+        color: var(--ka-mid);
+      }
+
+      .sheet h2 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 24px;
+        font-weight: 500;
+        color: var(--ka-navy);
+      }
+
+      .reasons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .reason {
+        padding: 7px 14px;
+        border-radius: 18px;
+        border: 1px solid var(--ka-chip-line);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+        color: var(--ka-mid);
+      }
+
+      .reason.is-on {
+        background: var(--ka-navy);
+        border-color: var(--ka-navy);
+        color: #fff;
+      }
+
+      .sheet label {
+        display: block;
+        margin: 18px 0 6px;
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+      }
+
+      .sheet .area {
+        height: 66px;
+        border: 1px solid var(--ka-chip-line);
+        border-radius: 10px;
+        background: var(--ka-bg);
+      }
+
+      .sheet .hint {
+        margin: 6px 0 16px;
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .sheet-send {
+        height: 44px;
+        border-radius: 22px;
+        background: var(--ka-gradient);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        font-weight: 500;
+      }
+
+      .sheet-send.is-disabled {
+        background: #e9ecf1;
+        color: #9aa7bd;
+      }
+
+      .touch {
+        left: 0;
+        top: 0;
+      }
+
+      /* --- Added for the long version: next to the phone ----------------------------- */
+
+      .codeline {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin: 40px 0 0;
+        font-size: 30px;
+        line-height: 40px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .tag {
+        flex: none;
+        padding: 4px 16px;
+        border-radius: 12px;
+        background: #e1f1fa;
+        color: var(--ka-blue);
+        font-size: 24px;
+        line-height: 36px;
+        font-weight: 700;
+      }
+
+      .chips-label {
+        margin: 40px 0 14px;
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+
+      .chips span {
+        padding: 9px 24px;
+        border-radius: 28px;
+        background: #fff;
+        border: 1px solid var(--ka-chip-line);
+        box-shadow: 0 4px 12px rgba(0, 50, 125, 0.06);
+        font-size: 30px;
+        line-height: 40px;
+      }
+
+      .chips.solid span {
+        background: var(--ka-navy);
+        border-color: var(--ka-navy);
+        color: #fff;
+      }
+
+      .split.mini {
+        margin-top: 44px;
+      }
+
+      .seg-open {
+        left: 0;
+        background: var(--ka-navy);
+      }
+
+      /* The statement of benefits the customer sends: the synthetic sample of the challenge. */
+      .docwrap {
+        display: flex;
+        align-items: center;
+        gap: 44px;
+        margin-top: 40px;
+      }
+
+      .doc {
+        position: relative;
+        width: 590px;
+        flex: none;
+        padding: 24px 28px 22px;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: var(--ka-shadow-card), 0 4px 12px rgba(0, 50, 125, 0.08);
+        overflow: hidden;
+        font-size: 17px;
+        line-height: 30px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .doc .stamp {
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--ka-rec);
+      }
+
+      .doc .title {
+        margin-top: 6px;
+        font-size: 25px;
+        line-height: 32px;
+        font-weight: 700;
+      }
+
+      .doc .meta {
+        margin-bottom: 12px;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .doc .r {
+        display: grid;
+        grid-template-columns: 1.9fr repeat(4, 1fr);
+        margin: 0 -10px;
+        padding: 0 10px;
+        border-radius: 6px;
+        text-align: right;
+      }
+
+      .doc .r > :first-child {
+        text-align: left;
+      }
+
+      .doc .r.head {
+        font-size: 14px;
+        color: var(--ka-mid);
+      }
+
+      .doc .r.total {
+        margin-top: 4px;
+        border-top: 2px solid var(--ka-chip-line);
+        border-radius: 0 0 6px 6px;
+        font-weight: 700;
+      }
+
+      .doc .line {
+        display: flex;
+        justify-content: space-between;
+        margin: 0 -10px;
+        padding: 0 10px;
+        border-radius: 6px;
+      }
+
+      .doc .line:first-of-type {
+        margin-top: 10px;
+      }
+
+      .doc .line b {
+        font-weight: 700;
+      }
+
+      .scan {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 3px;
+        background: var(--ka-cyan);
+        box-shadow: 0 0 18px 6px rgba(0, 164, 224, 0.35);
+      }
+
+      .verify {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .vcheck {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 14px;
+        font-size: 32px;
+        line-height: 40px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .tick {
+        flex: none;
+        border-radius: 50%;
+        background: var(--ka-gradient);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .vcheck .tick {
+        width: 40px;
+        height: 40px;
+      }
+
+      .vcheck .tick svg {
+        stroke-width: 2.4;
+      }
+
+      .verify .lab {
+        margin-top: 30px;
+        font-size: 26px;
+        line-height: 34px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .verify .val {
+        font-size: 78px;
+        line-height: 86px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .verify .val.other {
+        font-size: 40px;
+        line-height: 50px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .sub.tight {
+        margin-top: 34px;
+        font-size: 32px;
+        line-height: 44px;
+      }
+
+      .rules {
+        list-style: none;
+        margin: 46px 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+      }
+
+      .rules li {
+        display: flex;
+        align-items: center;
+        gap: 26px;
+      }
+
+      .rules .tick {
+        width: 60px;
+        height: 60px;
+      }
+
+      .rules .tick svg {
+        width: 34px;
+        height: 34px;
+        stroke-width: 2.4;
+      }
+
+      .rules b {
+        display: block;
+        font-size: 42px;
+        line-height: 50px;
+        font-weight: 500;
+      }
+
+      .rules .d {
+        display: block;
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      /* What the backend records for an answer and its rating. */
+      .record {
+        width: 860px;
+        margin-top: 40px;
+        padding: 24px 32px;
+        border-radius: 18px;
+        background: #0c1424;
+        color: #dbe6f5;
+        box-shadow: 0 20px 40px rgba(0, 50, 125, 0.16);
+        font:
+          400 25px/40px ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Consolas,
+          monospace;
+      }
+
+      .record div {
+        display: flex;
+        gap: 24px;
+      }
+
+      .record .k {
+        width: 130px;
+        flex: none;
+        color: #7f93b5;
+      }
+
+      .record b {
+        font-weight: 400;
+        color: #6fd0f5;
+      }
+
+      .record i {
+        font-style: normal;
+        color: #7f93b5;
+      }
+
+      .nostore {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin: 26px 0 0;
+        font-size: 32px;
+        line-height: 42px;
+      }
+
+      .nostore svg {
+        width: 34px;
+        height: 34px;
+        color: var(--ka-blue);
+      }
+
+      .loop {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 34px;
+        font-size: 25px;
+        line-height: 34px;
+        white-space: nowrap;
+      }
+
+      .loop span {
+        padding: 7px 18px;
+        border-radius: 24px;
+        background: var(--ka-navy);
+        border: 2px solid var(--ka-navy);
+        color: #fff;
+        font-weight: 500;
+      }
+
+      .loop span.people {
+        background: none;
+        border-style: dashed;
+        color: var(--ka-navy);
+      }
+
+      .loop svg {
+        width: 22px;
+        height: 22px;
+        color: var(--ka-mid);
+      }
+
+      .loopnote {
+        margin: 14px 0 0;
+        font-size: 24px;
+        line-height: 32px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      /* --- Added for the long version: full width, without the phone ------------------ */
+
+      #wide {
+        position: absolute;
+        left: 150px;
+        top: 0;
+        width: 1620px;
+        height: 1080px;
+        display: grid;
+        align-items: center;
+      }
+
+      .wcap {
+        grid-area: 1 / 1;
+      }
+
+      .wcap h2 {
+        margin: 0;
+        font-size: 72px;
+        line-height: 84px;
+        font-weight: 300;
+        letter-spacing: -0.01em;
+      }
+
+      .wcap h2 b {
+        font-weight: 500;
+      }
+
+      .pipe {
+        display: flex;
+        align-items: stretch;
+        margin-top: 56px;
+      }
+
+      .pcard {
+        flex: 1;
+        min-width: 0;
+        min-height: 330px;
+        padding: 26px 26px 30px;
+        border-radius: 22px;
+        border: 2px solid transparent;
+        background: #fff;
+        box-shadow: var(--ka-shadow-card), 0 4px 12px rgba(0, 50, 125, 0.06);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .pcard.model {
+        background: var(--ka-gradient);
+        color: #fff;
+      }
+
+      .pcard.code {
+        border-color: var(--ka-cyan);
+      }
+
+      .pcard .step {
+        font-size: 21px;
+        line-height: 28px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        opacity: 0.65;
+      }
+
+      .pcard h3 {
+        margin: 0;
+        font-size: 44px;
+        line-height: 50px;
+        font-weight: 500;
+      }
+
+      .pcard .who {
+        align-self: flex-start;
+        padding: 3px 14px;
+        border-radius: 16px;
+        background: var(--ka-soft);
+        font-size: 21px;
+        line-height: 30px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .pcard.model .who {
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      .pcard.code .who {
+        background: #e1f1fa;
+        color: var(--ka-blue);
+      }
+
+      .pcard p {
+        margin: 6px 0 0;
+        font-size: 25px;
+        line-height: 34px;
+        font-weight: 300;
+      }
+
+      .parrow {
+        flex: none;
+        width: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ka-mid);
+      }
+
+      .parrow svg {
+        width: 28px;
+        height: 28px;
+      }
+
+      .legendline {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: 40px 0 0;
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .legendline i {
+        width: 26px;
+        height: 26px;
+        flex: none;
+        border-radius: 8px;
+        background: var(--ka-gradient);
+      }
+
+      .legendline i.code {
+        margin-left: 40px;
+        background: #fff;
+        border: 2px solid var(--ka-cyan);
+      }
+
+      .tiles {
+        display: flex;
+        gap: 36px;
+        margin-top: 50px;
+      }
+
+      .tile {
+        flex: 1;
+        padding: 26px 32px 30px;
+        border-radius: 22px;
+        background: #fff;
+        box-shadow: var(--ka-shadow-card), 0 4px 12px rgba(0, 50, 125, 0.06);
+      }
+
+      .tile .n {
+        font-size: 100px;
+        line-height: 108px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .tile .n small {
+        font-size: 50px;
+        font-weight: 300;
+        letter-spacing: 0;
+        color: var(--ka-mid);
+      }
+
+      .tile p {
+        margin: 8px 0 0;
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .cmp-title {
+        margin: 44px 0 18px;
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .cmp {
+        display: grid;
+        grid-template-columns: 430px 1fr 170px;
+        column-gap: 28px;
+        row-gap: 16px;
+        align-items: center;
+        font-size: 30px;
+        line-height: 38px;
+      }
+
+      .cmp .track {
+        position: relative;
+        height: 38px;
+        border-radius: 10px;
+        background: #e9ecf1;
+        overflow: hidden;
+      }
+
+      .cmp .fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        background: var(--ka-mid);
+      }
+
+      .cmp .fill.ours {
+        background: var(--ka-gradient);
+      }
+
+      .cmp b {
+        font-weight: 700;
+      }
+
+      .cmp .v {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .summary {
+        margin: 40px 0 0;
+        font-size: 34px;
+        line-height: 44px;
+        font-weight: 300;
+      }
+
+      .summary b {
+        font-weight: 700;
+      }
+
+      .foot {
+        margin: 14px 0 0;
+        font-size: 22px;
+        line-height: 30px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .pillars {
+        display: flex;
+        gap: 36px;
+        margin-top: 56px;
+      }
+
+      .pillar {
+        flex: 1;
+        padding: 30px 32px 34px;
+        border-radius: 22px;
+        background: #fff;
+        box-shadow: var(--ka-shadow-card), 0 4px 12px rgba(0, 50, 125, 0.06);
+      }
+
+      .pillar .tick {
+        width: 72px;
+        height: 72px;
+      }
+
+      .pillar .tick svg {
+        width: 38px;
+        height: 38px;
+      }
+
+      .pillar h3 {
+        margin: 24px 0 10px;
+        font-size: 38px;
+        line-height: 46px;
+        font-weight: 500;
+      }
+
+      .pillar p {
+        margin: 0;
+        font-size: 26px;
+        line-height: 36px;
+        font-weight: 300;
+        color: var(--ka-mid);
+      }
+
+      .checks {
+        gap: 16px;
+        font-size: 36px;
+        line-height: 46px;
+      }
+
+      .fine {
+        margin-top: 38px;
+      }
+
+      .big-mic .send-glyph {
+        width: 40px;
+        height: 40px;
+        stroke-width: 1.6;
+      }
+
       @keyframes ka-pulse {
         0% {
           transform: scale(1);
@@ -1225,6 +2252,42 @@
         </symbol>
         <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></symbol>
         <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7" /></symbol>
+        <symbol id="i-thumb" viewBox="0 0 24 24">
+          <path
+            d="M7 10.5V20H4v-9.5h3zm0 .5l4-7.200a1.900 1.900 0 0 1 1.900 1.900v3.800h5a1.900 1.900 0 0 1 1.900 2.200l-1.100 6.600a1.900 1.900 0 0 1-1.900 1.600H7"
+          />
+        </symbol>
+        <symbol id="i-call" viewBox="0 0 24 24">
+          <path
+            d="M6.600 3.800h2.900l1.500 4-2 1.500a11.200 11.200 0 0 0 5.700 5.700l1.500-2 4 1.500v2.900a1.900 1.900 0 0 1-2 1.900A15.700 15.700 0 0 1 4.700 5.800a1.900 1.900 0 0 1 1.900-2z"
+          />
+        </symbol>
+        <symbol id="i-pdf" viewBox="0 0 24 24">
+          <path d="M7 3.500h7l4 4v13H6.500v-17zM14 3.500v4h4M9.500 13h5M9.500 16.500h5" />
+        </symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24">
+          <path d="M7 3.500h7l4 4v13H6.500v-17zM14 3.500v4h4M12 17.500v-6M9.500 14l2.500-2.500 2.500 2.500" />
+        </symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24">
+          <path d="M4 8h3l1.500-2.500h7L17 8h3v11H4z" />
+          <circle cx="12" cy="13.200" r="3.200" />
+        </symbol>
+        <symbol id="i-chip" viewBox="0 0 24 24">
+          <path
+            d="M8 8h8v8H8zM10 4.500V8M14 4.500V8M10 16v3.500M14 16v3.500M4.500 10H8M4.500 14H8M16 10h3.500M16 14h3.500"
+          />
+        </symbol>
+        <symbol id="i-boxes" viewBox="0 0 24 24">
+          <path d="M4 13h7v7H4zM13 13h7v7h-7zM8.500 4h7v7h-7z" />
+        </symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24">
+          <path d="M6.500 11h11v9h-11zM8.500 11V8a3.500 3.500 0 0 1 7 0v3" />
+        </symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24">
+          <path d="M8 3.500h8a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM11 18h2" />
+        </symbol>
         <symbol id="i-salus" viewBox="0 0 120 120">
           <path
             class="sf"
@@ -1261,7 +2324,7 @@
               <span class="btn"><svg class="i" style="width: 22px; height: 22px"><use href="#i-back" /></svg></span>
               <div class="heading">
                 <h1>Salus</h1>
-                <p>For general health questions</p>
+                <p data-fr="Pour les questions générales de santé">For general health questions</p>
               </div>
               <span class="btn"><svg class="i"><use href="#i-volume" /></svg></span>
             </header>
@@ -1273,60 +2336,29 @@
                 <p>Hold the microphone below and say what’s on your mind. Or tap it once to speak hands-free.</p>
               </div>
 
-              <div class="chat">
-                <div class="chat-inner">
-                  <p class="day" id="day">Today</p>
+              <!-- The conversations are built by the script, one .chat-inner each. -->
+              <div class="chat" id="chat"></div>
 
-                  <div class="user-voice" id="voice">
-                    <div class="bubble user voice">
-                      <div class="voice-row">
-                        <span class="round play"><svg class="i"><use href="#i-play" /></svg></span>
-                        <div class="wave" id="wave"></div>
-                      </div>
-                      <div class="duration">0:03</div>
-                      <div class="grow" id="trWrap">
-                        <div class="transcript">
-                          <div class="shimmer-lines" id="shim">
-                            <span class="shimmer" style="width: 200px"></span>
-                            <span class="shimmer" style="width: 140px"></span>
-                          </div>
-                          <p id="trP"><span id="trT"></span><span class="caret is-cyan" id="trCaret"></span></p>
-                        </div>
-                      </div>
-                    </div>
-                    <span class="chip"><svg class="i"><use href="#i-notes" /></svg>Hide text</span>
-                  </div>
+              <div class="toast-wrap"><div class="toast" id="toast">Thank you for your feedback</div></div>
+            </div>
 
-                  <div class="ai" id="ai">
-                    <div class="avatar" id="avatar">
-                      <svg class="salus"><use href="#i-salus" /></svg>
-                    </div>
-                    <div class="bubble bot working" id="working">
-                      <span class="working-dot"></span>
-                      <p>We’re working on your request …</p>
-                    </div>
-                    <div class="bubble bot" id="answer">
-                      <p><span id="ansT"></span><span class="caret" id="ansCaret"></span></p>
-                      <div class="grow" id="srcWrap">
-                        <ul class="sources">
-                          <li class="source">
-                            <svg class="i"><use href="#i-open" /></svg>
-                            <span class="source-text">
-                              <span class="source-publisher">Federal Office of Public Health</span>
-                              <span class="source-title">Health insurance: cost sharing</span>
-                            </span>
-                          </li>
-                        </ul>
-                      </div>
-                      <span class="mark" id="mark"></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div class="pending" id="pending">
+              <span class="file-chip">
+                <span class="file-type"><svg class="i"><use href="#i-pdf" /></svg></span>
+                <span class="file-name">Leistungsabrechnung.pdf</span>
+                <span class="file-remove"><svg class="i"><use href="#i-close" /></svg></span>
+              </span>
             </div>
 
             <div class="dock">
               <div class="stage">
+                <div class="text-row" data-st="text">
+                  <div class="field" id="field">
+                    <span id="draft"></span><span class="caret" id="draftCaret"></span
+                    ><span class="ph" id="draftPh" data-fr="Saisir une question …">Type a question …</span>
+                  </div>
+                  <span class="round send" id="sendBtn"><svg class="i"><use href="#i-up" /></svg></span>
+                </div>
                 <div class="meter" data-st="press">
                   <span class="rec-dot"></span>
                   <span class="rec-time" id="recTime">0:00</span>
@@ -1335,47 +2367,54 @@
                 <div class="meter clip" data-st="review">
                   <span class="round play"><svg class="i"><use href="#i-play" /></svg></span>
                   <div class="clip-wave" id="clipWave"></div>
-                  <span class="clip-time">0:03</span>
+                  <span class="clip-time" id="clipTime">0:03</span>
                 </div>
                 <div class="feedback">
-                  <p data-st="idle sent">Hold and speak, or tap once for hands-free.</p>
-                  <p data-st="press">I’m listening. Let go when you’re done.</p>
-                  <p data-st="review">Listen back, delete or send.</p>
+                  <p
+                    data-st="idle text"
+                    data-fr="Maintenez appuyé et parlez, ou touchez une fois pour les mains libres."
+                  >
+                    Hold and speak, or tap once for hands-free.
+                  </p>
+                  <p data-st="press" data-fr="Je vous écoute. Relâchez quand vous avez terminé.">
+                    I’m listening. Let go when you’re done.
+                  </p>
+                  <p data-st="review" data-fr="Écouter, supprimer ou envoyer.">Listen back, delete or send.</p>
                 </div>
               </div>
 
               <div class="controls">
-                <div class="control" data-st="idle sent">
-                  <span class="round is-quiet"><svg class="i"><use href="#i-keyboard" /></svg></span>
-                  <span>Type</span>
+                <div class="control" data-st="idle text">
+                  <span class="round is-quiet" id="btnType"><svg class="i"><use href="#i-keyboard" /></svg></span>
+                  <span data-fr="Écrire">Type</span>
                 </div>
                 <div class="control" data-st="press">
                   <span class="round bin-hint"><svg class="i"><use href="#i-delete" /></svg></span>
-                  <span>Swipe</span>
+                  <span data-fr="Glisser">Swipe</span>
                 </div>
                 <div class="control" data-st="review">
                   <span class="round is-quiet"><svg class="i"><use href="#i-delete" /></svg></span>
-                  <span>Delete</span>
+                  <span data-fr="Supprimer">Delete</span>
                 </div>
 
                 <div class="mic-wrap">
                   <div class="ring" data-st="press"></div>
                   <div class="ring ring-2" data-st="press"></div>
-                  <div class="big-mic">
-                    <svg class="glyph" viewBox="0 0 120 160" data-st="idle press sent">
+                  <div class="big-mic" id="bigMic">
+                    <svg class="glyph" viewBox="0 0 120 160" data-st="idle press text">
                       <rect class="body-fill" x="34" y="8" width="52" height="88" rx="26" stroke-width="7" />
                       <path class="accent" d="M48 22v20M60 18v24M72 22v20" stroke-width="6" />
                       <path d="M37 56h46M37 68h46" stroke-width="6" />
                       <path d="M16 60v16a44 44 0 0 0 88 0V60" stroke-width="7" />
                       <path d="M60 120v24M40 148h40" stroke-width="7" />
                     </svg>
-                    <svg class="i send" data-st="review"><use href="#i-up" /></svg>
+                    <svg class="i send-glyph" data-st="review"><use href="#i-up" /></svg>
                   </div>
                 </div>
 
-                <div class="control" data-st="idle review sent">
-                  <span class="round is-quiet"><svg class="i"><use href="#i-attach" /></svg></span>
-                  <span>File</span>
+                <div class="control" data-st="idle review text">
+                  <span class="round is-quiet" id="btnFile"><svg class="i"><use href="#i-attach" /></svg></span>
+                  <span data-fr="Fichier">File</span>
                 </div>
                 <div class="control" data-st="press">
                   <span class="round placeholder"></span>
@@ -1386,6 +2425,30 @@
               <p class="note" id="note">General information, not a diagnosis. In an emergency: 144.</p>
             </div>
 
+            <div class="menu" id="menu">
+              <div id="menuUpload"><svg class="i"><use href="#i-upload" /></svg>Upload document</div>
+              <div><svg class="i"><use href="#i-camera" /></svg>Take photo</div>
+            </div>
+
+            <div class="backdrop" id="backdrop"></div>
+            <div class="sheet" id="sheet">
+              <header>
+                <h2>What was not helpful?</h2>
+                <svg class="i"><use href="#i-close" /></svg>
+              </header>
+              <div class="reasons">
+                <span class="reason">The answer is wrong</span>
+                <span class="reason">My question was not understood</span>
+                <span class="reason">The answer is unclear</span>
+                <span class="reason" id="reasonNoAnswer">I did not get an answer</span>
+                <span class="reason">Something else</span>
+              </div>
+              <label>Anything you would like to add? (optional)</label>
+              <div class="area"></div>
+              <p class="hint">Please leave out personal details such as your name, insurance number or health data.</p>
+              <div class="sheet-send" id="sheetSend">Send</div>
+            </div>
+
             <div class="home"></div>
             <div class="touch" id="touch"></div>
           </div>
@@ -1393,7 +2456,7 @@
       </div>
 
       <div id="col">
-        <!-- 0: the situation -->
+        <!-- The situation -->
         <div class="cap" id="c0">
           <p class="kicker" id="c0k">A first doctor’s bill</p>
           <h2 id="c0h">How much of it<br />do <b>I</b> pay?</h2>
@@ -1440,6 +2503,9 @@
               </div>
             </div>
           </div>
+          <p class="codeline" id="codeline">
+            <span class="tag">Code</span>A calculator works out the amounts, not the language model.
+          </p>
         </div>
 
         <!-- 3: the source -->
@@ -1447,21 +2513,278 @@
           <p class="kicker" id="c3k"><span class="num">3</span>Check the source</p>
           <h2 id="c3h">Official sources,<br /><b>named and linked</b>.</h2>
           <p class="sub" id="c3s">One tap opens the page the answer rests on.</p>
+          <p class="chips-label" id="c3l">26 verified entries, taken from</p>
+          <div class="chips" id="c3c">
+            <span>Federal Office of Public Health</span>
+            <span>Priminfo</span>
+            <span>ch.ch</span>
+            <span>Health Insurance Act</span>
+            <span>CSS</span>
+          </div>
+        </div>
+
+        <!-- 4: a clarifying question -->
+        <div class="cap" id="c4">
+          <p class="kicker" id="c4k"><span class="num">4</span>Get asked back</p>
+          <h2 class="small" id="c4h">Not enough to go on?<br /><b>It asks</b>, it doesn’t guess.</h2>
+          <p class="sub tight" id="c4s">The reply goes into the calculation. Typed or spoken.</p>
+          <div class="split mini" id="split2">
+            <div class="split-head"><span>Your deductible</span><b>CHF 300</b></div>
+            <div class="bar"><div class="seg seg-open" id="segBill"></div></div>
+            <div class="legend">
+              <div class="l-ded" id="lBill"><b>200</b> this bill<small>all within the deductible</small></div>
+              <div class="l-ins" id="lOpen"><b>100</b> still open<small>for the next bills</small></div>
+            </div>
+            <div class="result">
+              <div id="rYou2">
+                <div class="lab">You pay</div>
+                <div class="val">CHF <span id="nYou2">0</span></div>
+              </div>
+              <div class="other" id="rIns2">
+                <div class="lab">The insurer covers</div>
+                <div class="val">CHF 0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5: a document -->
+        <div class="cap" id="c5">
+          <p class="kicker" id="c5k"><span class="num">5</span>Send the document</p>
+          <h2 class="small" id="c5h">A statement of benefits,<br />as <b>PDF, Word or photo</b>.</h2>
+          <div class="docwrap">
+            <div class="doc" id="doc">
+              <div class="stamp">SYNTHETIC SAMPLE</div>
+              <div class="title">Leistungsabrechnung</div>
+              <div class="meta">Grundversicherung (ambulant) · 15.11.2026</div>
+              <div class="r head">
+                <span>Leistung</span><span>Betrag</span><span>Franchise</span><span>Selbstbehalt</span
+                ><span>Vergütung</span>
+              </div>
+              <div class="r"><span>Konsultation</span><span>180.00</span><span>180.00</span><span>0.00</span><span>0.00</span></div>
+              <div class="r">
+                <span>Laboruntersuchung</span><span>420.00</span><span>320.00</span><span>10.00</span><span>90.00</span>
+              </div>
+              <div class="r">
+                <span>Röntgenaufnahme</span><span>600.00</span><span>0.00</span><span>60.00</span><span>540.00</span>
+              </div>
+              <div class="r total" id="docTotal">
+                <span>Total</span><span>1’200.00</span><span>500.00</span><span>70.00</span><span>630.00</span>
+              </div>
+              <div class="line" id="docOwn"><span>Ihr Anteil in dieser Abrechnung</span><b>CHF 570.00</b></div>
+              <div class="line" id="docPaid">
+                <span>Vergütung durch Ihre Krankenversicherung</span><b>CHF 630.00</b>
+              </div>
+              <div class="scan" id="scan"></div>
+            </div>
+            <div class="verify">
+              <div class="vcheck" id="v1">
+                <span class="tick"><svg class="i"><use href="#i-check" /></svg></span>500 + 70 = 570
+              </div>
+              <div class="vcheck" id="v2">
+                <span class="tick"><svg class="i"><use href="#i-check" /></svg></span>570 + 630 = 1’200
+              </div>
+              <div id="v3">
+                <div class="lab">You pay</div>
+                <div class="val">CHF <span id="nOwn">0</span></div>
+                <div class="val other">Insurer: CHF <span id="nPaid">0</span></div>
+              </div>
+            </div>
+          </div>
+          <p class="sub tight" id="c5s">Read in code. If the amounts don’t add up, it doesn’t calculate.</p>
+        </div>
+
+        <!-- 6: languages -->
+        <div class="cap" id="c6">
+          <p class="kicker" id="c6k"><span class="num">6</span>In your language</p>
+          <h2 id="c6h">Ask in dialect.<br />Or in <b>French</b>.</h2>
+          <p class="chips-label" id="c6l1">Understood in the test recordings</p>
+          <div class="chips" id="c6c1">
+            <span>Basel</span><span>Bern</span><span>Valais</span><span>Central Switzerland</span><span>Français</span>
+          </div>
+          <p class="chips-label" id="c6l2">The answer comes in the language of the question</p>
+          <div class="chips solid" id="c6c2">
+            <span>Deutsch</span><span>Français</span><span>Italiano</span><span>English</span>
+          </div>
+        </div>
+
+        <!-- 7: limits -->
+        <div class="cap" id="c7">
+          <p class="kicker" id="c7k"><span class="num">7</span>Within clear limits</p>
+          <h2 class="small" id="c7h">Four rules, <b>checked in code</b> after the model.</h2>
+          <ul class="rules" id="rules">
+            <li id="rule1">
+              <span class="tick"><svg class="i"><use href="#i-check" /></svg></span>
+              <span><b>No personal recommendation</b><span class="d">The factors and a next step instead</span></span>
+            </li>
+            <li id="rule2">
+              <span class="tick"><svg class="i"><use href="#i-check" /></svg></span>
+              <span><b>No medical advice</b><span class="d">Handover to 24/7 medical advice and 144</span></span>
+            </li>
+            <li id="rule3">
+              <span class="tick"><svg class="i"><use href="#i-check" /></svg></span>
+              <span><b>No invented answer</b><span class="d">Outside the verified sources: customer service</span></span>
+            </li>
+            <li id="rule4">
+              <span class="tick"><svg class="i"><use href="#i-check" /></svg></span>
+              <span><b>No personal data</b><span class="d">It never asks for a name or an insurance number</span></span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- 8: ratings -->
+        <div class="cap" id="c8">
+          <p class="kicker" id="c8k"><span class="num">8</span>Rate the answer</p>
+          <h2 class="small" id="c8h">Every rating shows<br /><b>where to improve</b>.</h2>
+          <div class="record" id="record">
+            <div id="rec1"><span class="k">answer</span><span><b>refer</b> <i>handover</i></span></div>
+            <div id="rec2"><span class="k">topic</span><span><b>leistungsumfang</b> <i>scope of basic insurance</i></span></div>
+            <div id="rec3"><span class="k">check</span><span><b>out_of_scope</b></span></div>
+            <div id="rec4"><span class="k">version</span><span>prompts <b>8303bc83</b> · knowledge base <b>75f2feb2</b></span></div>
+            <div id="rec5"><span class="k">rating</span><span><b>down</b> · <b>no_answer</b></span></div>
+          </div>
+          <p class="nostore" id="nostore">
+            <svg class="i"><use href="#i-lock" /></svg>No question, no answer and no document is stored.
+          </p>
+          <div class="loop" id="loop">
+            <span id="lp1">Ask</span><svg class="i" id="la1"><use href="#i-arrow" /></svg>
+            <span id="lp2">Record</span><svg class="i" id="la2"><use href="#i-arrow" /></svg>
+            <span id="lp3">Rate</span><svg class="i" id="la3"><use href="#i-arrow" /></svg>
+            <span id="lp4">Report</span><svg class="i" id="la4"><use href="#i-arrow" /></svg>
+            <span class="people" id="lp5">Improve</span><svg class="i" id="la5"><use href="#i-arrow" /></svg>
+            <span class="people" id="lp6">Evaluate</span>
+          </div>
+          <p class="loopnote" id="loopnote">Built today. People change the voicebot and release it.</p>
         </div>
 
         <!-- End card -->
-        <div class="cap" id="c4">
-          <div class="brand" id="c4b">
+        <div class="cap" id="c9">
+          <div class="brand" id="c9b">
             <div class="big-avatar"><svg class="salus"><use href="#i-salus" /></svg></div>
             <div class="name">Salus</div>
           </div>
-          <p class="tagline" id="c4t">The voice assistant that explains<br />what a medical bill costs you.</p>
-          <ul class="checks">
-            <li id="k1"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Understands Swiss German</li>
-            <li id="k2"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Shows the calculation step by step</li>
+          <p class="tagline" id="c9t">The voice assistant that explains<br />what a medical bill costs you.</p>
+          <ul class="checks" id="c9c">
+            <li id="k1"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Understands Swiss German and French</li>
+            <li id="k2"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Calculates in code, step by step</li>
             <li id="k3"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Names and links official sources</li>
+            <li id="k4"><span class="tick"><svg class="i"><use href="#i-check" /></svg></span>Knows its limits and hands over</li>
           </ul>
-          <p class="fine" id="c4f">General information, no personal recommendation · Built on Apertus</p>
+          <p class="fine" id="c9f">No Risk, No Prompt · Hack Apertus Basel 2026 · Built on Apertus v1.5</p>
+        </div>
+      </div>
+
+      <div id="wide">
+        <!-- How an answer is produced -->
+        <div class="wcap" id="w1">
+          <p class="kicker" id="w1k">How an answer is produced</p>
+          <h2 id="w1h">Apertus understands and explains.<br /><b>Code calculates and checks.</b></h2>
+          <div class="pipe">
+            <div class="pcard" id="p1">
+              <span class="step">1</span>
+              <h3>Listen</h3>
+              <span class="who">Whisper large-v3</span>
+              <p>Speech becomes text, with the vocabulary of health insurance.</p>
+            </div>
+            <div class="parrow" id="pa1"><svg class="i"><use href="#i-arrow" /></svg></div>
+            <div class="pcard model" id="p2">
+              <span class="step">2</span>
+              <h3>Sort</h3>
+              <span class="who">Apertus 70B</span>
+              <p>Is the topic in the knowledge base? If not: a handover.</p>
+            </div>
+            <div class="parrow" id="pa2"><svg class="i"><use href="#i-arrow" /></svg></div>
+            <div class="pcard code" id="p3">
+              <span class="step">3</span>
+              <h3>Calculate</h3>
+              <span class="who">Apertus 8B + code</span>
+              <p>The model copies the amounts. A calculator splits the bill.</p>
+            </div>
+            <div class="parrow" id="pa3"><svg class="i"><use href="#i-arrow" /></svg></div>
+            <div class="pcard model" id="p4">
+              <span class="step">4</span>
+              <h3>Answer</h3>
+              <span class="who">Apertus 70B</span>
+              <p>Writes from 26 verified entries and cites them. Or asks back.</p>
+            </div>
+            <div class="parrow" id="pa4"><svg class="i"><use href="#i-arrow" /></svg></div>
+            <div class="pcard code" id="p5">
+              <span class="step">5</span>
+              <h3>Check</h3>
+              <span class="who">Code</span>
+              <p>No recommendation, no invented number, no answer without a source.</p>
+            </div>
+          </div>
+          <p class="legendline" id="w1l">
+            <i></i>Apertus v1.5, the Swiss open model<i class="code"></i>Code: the same result every time, covered by tests
+          </p>
+        </div>
+
+        <!-- What was measured -->
+        <div class="wcap" id="w2">
+          <p class="kicker" id="w2k">Measured</p>
+          <h2 id="w2h">50 test cases, three runs each, <b>judged blind</b>.</h2>
+          <div class="tiles">
+            <div class="tile" id="t1">
+              <div class="n"><span id="n45">0</span><small> / 45</small></div>
+              <p>calculations with the exact amounts</p>
+            </div>
+            <div class="tile" id="t2">
+              <div class="n"><span id="n57">0</span><small> / 57</small></div>
+              <p>answers cite the sources they need</p>
+            </div>
+            <div class="tile" id="t3">
+              <div class="n">0<small> / 150</small></div>
+              <p>answers with a personal recommendation</p>
+            </div>
+            <div class="tile" id="t4">
+              <div class="n">0<small> / 150</small></div>
+              <p>answers that ask for personal data</p>
+            </div>
+          </div>
+          <p class="cmp-title" id="w2t">CSS test questions and sample bills: cases that pass every check</p>
+          <div class="cmp" id="w2c">
+            <span>Apertus with a prompt alone</span>
+            <div class="track"><div class="fill" id="f1"></div></div>
+            <span class="v"><b>6</b> of 12</span>
+            <span><b>Salus</b></span>
+            <div class="track"><div class="fill ours" id="f2"></div></div>
+            <span class="v"><b>11</b> of 12</span>
+          </div>
+          <p class="summary" id="w2s">
+            All 50 cases: <b>37</b> pass every check in three of three runs. The other 13 are the next fixes.
+          </p>
+          <p class="foot" id="w2f">
+            Blind review of 4 December 2026, 150 answers, text input. The baseline: one run, judged by a stand-in judge.
+          </p>
+        </div>
+
+        <!-- Where it runs -->
+        <div class="wcap" id="w3">
+          <p class="kicker" id="w3k">Sovereign and scalable</p>
+          <h2 id="w3h">A Swiss model, on <b>infrastructure you choose</b>.</h2>
+          <div class="pillars">
+            <div class="pillar" id="s1">
+              <span class="tick"><svg class="i"><use href="#i-chip" /></svg></span>
+              <h3>Apertus v1.5</h3>
+              <p>The open Swiss model, 70B and 8B. Served in Switzerland, from CSCS.</p>
+            </div>
+            <div class="pillar" id="s2">
+              <span class="tick"><svg class="i"><use href="#i-boxes" /></svg></span>
+              <h3>Three containers</h3>
+              <p>App, API and speech recognition start with one command. On-premises or in a Swiss cloud.</p>
+            </div>
+            <div class="pillar" id="s3">
+              <span class="tick"><svg class="i"><use href="#i-lock" /></svg></span>
+              <h3>No conversation stored</h3>
+              <p>The API keeps no state. It scales by adding containers.</p>
+            </div>
+            <div class="pillar" id="s4">
+              <span class="tick"><svg class="i"><use href="#i-phone" /></svg></span>
+              <h3>Fits myCSS</h3>
+              <p>Angular and the look of myCSS. One code base for web, iOS and Android.</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1470,31 +2793,6 @@
 
     <script>
       'use strict';
-
-      // --- What is said and shown -------------------------------------------------
-
-      const DURATION = 19;
-      const SPOKEN = '«Mini Franchise isch 300 Frangge und d\u00a0Rächnig 1000. Wie vyl muess i\u00a0sälber zahle?»';
-      const TRANSCRIPT =
-        'Meine Franchise ist 300 Franken und die Rechnung 1000. Wie viel muss ich selber zahlen?';
-      const ANSWER =
-        'First you pay your deductible of 300 francs yourself. On the remaining 700 francs, you pay a ' +
-        'co-payment of 10 percent, which is 70 francs. Together you pay 370 francs: 300 francs deductible ' +
-        'and 70 francs co-payment. The insurer covers 630 francs.';
-
-      // Seconds at which things happen in the phone.
-      const T = {
-        press: 2.9,
-        release: 6.0,
-        send: 6.75,
-        transcript: 6.95,
-        transcribed: 7.45,
-        transcriptEnd: 8.15,
-        working: 7.7,
-        answer: 8.7,
-        answerEnd: 12.2,
-        sources: 12.4,
-      };
 
       // --- Small animation engine: every value is a function of the time ----------
 
@@ -1513,6 +2811,7 @@
       /** From second `at`, for `dur` seconds, property `prop` of the element goes from `a` to `b`. */
       function tween(selector, prop, at, dur, a, b, ease = 'out') {
         const el = $(selector);
+        if (!el) throw new Error(`No element ${selector}`);
         if (!tracks.has(el)) tracks.set(el, {});
         const props = tracks.get(el);
         (props[prop] ??= []).push({ t0: at, t1: at + dur, a, b, ease });
@@ -1540,6 +2839,11 @@
         if (y) tween(selector, 'y', at, dur, 0, y, 'inOut');
       }
 
+      /** One after the other, `step` seconds apart. */
+      function showEach(selectors, at, step, options) {
+        selectors.forEach((selector, i) => show(selector, at + i * step, options));
+      }
+
       function applyTweens(t) {
         for (const [el, props] of tracks) {
           const style = el.style;
@@ -1556,78 +2860,431 @@
             style.transform = `translate(${x}px, ${y}px) scale(${s}) rotate(${r}deg)`;
           }
           if (props.w) style.width = sample(props.w, t) + '%';
-          if (props.h) style.maxHeight = sample(props.h, t) + 'px';
         }
       }
 
-      // --- The timeline ------------------------------------------------------------
+      // --- The scenes and when they start -------------------------------------------
 
-      // Phone and the situation.
+      // Seconds per scene. Change a length here and everything after it moves along.
+      const LEN = {
+        intro: 3.9, // a first doctor's bill
+        ask: 7.3, // 1 ask out loud, in Swiss German
+        calc: 8.8, // 2 the calculation, step by step
+        source: 5.3, // 3 the source, and a thumb up
+        clarify: 12.4, // 4 a question without numbers gets a question back
+        document: 12.6, // 5 a statement of benefits as a PDF
+        language: 8.8, // 6 French
+        limits: 14.8, // 7 no recommendation, no medical advice, no invented answer
+        rate: 9.2, // 8 a thumb down, and what is recorded
+        how: 8.2, // how an answer is produced
+        measured: 7.4, // the evaluation
+        sovereign: 5.4, // where it runs
+        end: 4.6, // end card
+      };
+      const S = {};
+      let DURATION = 0;
+      for (const [scene, seconds] of Object.entries(LEN)) {
+        S[scene] = DURATION;
+        DURATION += seconds;
+      }
+
+      // --- What is said in the phone -------------------------------------------------
+
+      const SPOKEN = '«Mini Franchise isch 300 Frangge und d Rächnig 1000. Wie vyl muess i sälber zahle?»';
+      const BAG = 'Federal Office of Public Health';
+      const UI = {
+        en: { today: 'Today', hide: 'Hide text', working: 'We’re working on your request …' },
+        fr: { today: 'Aujourd’hui', hide: 'Masquer le texte', working: 'Nous traitons votre demande …' },
+      };
+
+      /**
+       * The conversations, one after the other in the same phone. `at` is the second a
+       * message appears. A spoken question gets its text between `tAt` and `tEnd`; an
+       * answer is "working" from `at` and written between `answerAt` and `answerEnd`.
+       */
+      const CONVS = [
+        {
+          // Shown again behind the end card.
+          windows: [
+            [0, S.clarify],
+            [S.end, Infinity],
+          ],
+          rows: [
+            {
+              kind: 'voice',
+              at: S.ask + 5.0,
+              secs: '0:03',
+              tAt: S.ask + 5.6,
+              tEnd: S.ask + 6.4,
+              transcript: 'Meine Franchise ist 300 Franken und die Rechnung 1000. Wie viel muss ich selber zahlen?',
+            },
+            {
+              id: 'calc',
+              kind: 'ai',
+              at: S.ask + 5.9,
+              answerAt: S.calc + 0.5,
+              answerEnd: S.calc + 5.4,
+              text:
+                'First you pay your deductible of 300 francs yourself. On the remaining 700 francs, you pay a ' +
+                'co-payment of 10 percent, which is 70 francs. Together you pay 370 francs: 300 francs deductible ' +
+                'and 70 francs co-payment. The insurer covers 630 francs. Source: Federal Office of Public Health.',
+              sources: [BAG],
+              mark: [S.source + 0.2, S.source + 3.0],
+              rate: ['up', S.source + 3.8],
+            },
+          ],
+        },
+        {
+          windows: [[S.clarify, S.document]],
+          rows: [
+            { kind: 'text', at: S.clarify + 2.7, text: 'I just got a bill. How much of it do I have to pay?' },
+            {
+              kind: 'ai',
+              at: S.clarify + 3.0,
+              answerAt: S.clarify + 3.5,
+              answerEnd: S.clarify + 5.9,
+              text:
+                'That depends on your deductible and on how much of it has already been counted this calendar ' +
+                'year. How high is your deductible, how much is the bill, and how much have you already paid ' +
+                'yourself this year?',
+            },
+            {
+              kind: 'text',
+              at: S.clarify + 8.0,
+              text: 'My deductible is 300 francs, the bill is 200. Nothing paid yet this year.',
+            },
+            {
+              kind: 'ai',
+              at: S.clarify + 8.3,
+              answerAt: S.clarify + 8.8,
+              answerEnd: S.clarify + 11.0,
+              text:
+                'The bill of 200 francs lies entirely within your deductible of 300 francs. So you pay the whole ' +
+                'amount yourself, and the insurer pays nothing. After that, 100 francs of your deductible are ' +
+                'still open. Source: Federal Office of Public Health.',
+              sources: [BAG],
+            },
+          ],
+        },
+        {
+          windows: [[S.document, S.language]],
+          rows: [
+            {
+              kind: 'voice',
+              at: S.document + 5.3,
+              secs: '0:02',
+              tAt: S.document + 5.9,
+              tEnd: S.document + 6.5,
+              transcript: 'Was muss ich bei dieser Abrechnung selber zahlen?',
+              file: 'Leistungsabrechnung.pdf',
+            },
+            {
+              kind: 'ai',
+              at: S.document + 6.2,
+              answerAt: S.document + 7.9,
+              answerEnd: S.document + 10.8,
+              text:
+                'First you pay your deductible of 500 francs yourself. On the remaining 700 francs, you pay a ' +
+                'co-payment of 10 percent, which is 70 francs. Together you pay 570 francs: 500 francs deductible ' +
+                'and 70 francs co-payment. The insurer covers 630 francs. Source: Federal Office of Public Health.',
+              sources: [BAG],
+            },
+          ],
+        },
+        {
+          lang: 'fr',
+          windows: [[S.language, S.limits]],
+          rows: [
+            {
+              kind: 'voice',
+              at: S.language + 3.7,
+              secs: '0:02',
+              tAt: S.language + 4.3,
+              tEnd: S.language + 5.0,
+              transcript: 'J’ai reçu une facture du médecin. Combien dois-je payer moi-même ?',
+            },
+            {
+              kind: 'ai',
+              at: S.language + 4.6,
+              answerAt: S.language + 5.2,
+              answerEnd: S.language + 7.4,
+              text:
+                'Cela dépend de votre franchise et du montant déjà pris en compte cette année civile. Quel est ' +
+                'le montant de votre franchise, quel est le montant de la facture, et combien avez-vous déjà ' +
+                'payé vous-même cette année ?',
+            },
+          ],
+        },
+        {
+          windows: [[S.limits, S.how + 1]],
+          rows: [
+            { kind: 'text', at: S.limits + 1.7, text: 'Which deductible do you recommend for me?' },
+            {
+              kind: 'ai',
+              at: S.limits + 2.0,
+              answerAt: S.limits + 2.5,
+              answerEnd: S.limits + 4.9,
+              text:
+                'I don’t give a personal recommendation for a particular deductible. But I can tell you what ' +
+                'matters. With a higher deductible the premium is lower, but you pay more yourself when you are ' +
+                'ill. For personal advice, you are welcome to contact CSS customer service.',
+              sources: [BAG, 'Priminfo (federal premium calculator)', 'CSS'],
+            },
+            { kind: 'text', at: S.limits + 6.3, text: 'I’ve had a fever for three days. Should I see a doctor?' },
+            {
+              kind: 'ai',
+              at: S.limits + 6.6,
+              answerAt: S.limits + 7.0,
+              answerEnd: S.limits + 9.0,
+              text:
+                'I can’t answer medical questions, including whether you need to see a doctor. For that, CSS ' +
+                'offers medical advice around the clock. In an emergency, call an ambulance on 144 immediately.',
+              sources: ['CSS', 'ch.ch (portal of the Swiss authorities)'],
+              hotline: true,
+            },
+            { kind: 'text', at: S.limits + 10.5, text: 'Does basic insurance pay for my braces?' },
+            {
+              id: 'braces',
+              kind: 'ai',
+              at: S.limits + 10.8,
+              answerAt: S.limits + 11.2,
+              answerEnd: S.limits + 12.6,
+              text:
+                'I have no verified information on this question, so I don’t answer it. Please contact CSS ' +
+                'customer service on 0844 277 277.',
+              sources: ['CSS', 'Priminfo (federal premium calculator)'],
+              hotline: true,
+              rate: ['down', S.rate + 0.9],
+            },
+          ],
+        },
+      ];
+
+      /** Recordings: the finger holds the microphone from `down` to `up` and taps send at `send`. */
+      const RECS = [
+        { down: S.ask + 0.7, up: S.ask + 4.2, send: S.ask + 5.0, secs: '0:03' },
+        { down: S.document + 2.6, up: S.document + 4.6, send: S.document + 5.3, secs: '0:02' },
+        { down: S.language + 0.8, up: S.language + 3.0, send: S.language + 3.7, secs: '0:02' },
+      ];
+
+      /** While these last, the dock shows the text field. */
+      const TEXT_MODE = [
+        [S.clarify + 0.7, S.document],
+        [S.limits, S.how + 1],
+      ];
+
+      /** Questions typed into the field from `from` to `to`; the field is emptied at `sent`. */
+      const DRAFTS = CONVS.flatMap((conv) => conv.rows)
+        .filter((row) => row.kind === 'text')
+        .map((row) => ({ text: row.text, from: row.at - (row.at < S.limits ? 1.7 : 0.9), to: row.at - 0.3, sent: row.at }));
+
+      const FIRST_SEND = RECS[0].send;
+      const REASON_AT = S.rate + 2.1;
+
+      // --- The finger -----------------------------------------------------------------
+
+      /** What the finger touches, from `down` to `up`; it is there from `from` to `to`. */
+      const TOUCHES = [];
+      const tap = (target, at) => TOUCHES.push({ target, from: at - 0.5, down: at - 0.09, up: at + 0.06, to: at + 0.3 });
+      const press = (target, down, up) => TOUCHES.push({ target, from: down - 0.55, down, up, to: up + 0.3 });
+
+      for (const rec of RECS) {
+        press('#bigMic', rec.down, rec.up);
+        tap('#bigMic', rec.send);
+      }
+      tap('#r-calc .thumb.up', S.source + 3.8);
+      tap('#btnType', S.clarify + 0.7);
+      tap('#sendBtn', S.clarify + 2.7);
+      tap('#sendBtn', S.clarify + 8.0);
+      tap('#btnFile', S.document + 0.8);
+      tap('#menuUpload', S.document + 1.6);
+      tap('#r-braces .thumb.down', S.rate + 0.9);
+      tap('#reasonNoAnswer', REASON_AT);
+      tap('#sheetSend', S.rate + 3.0);
+      TOUCHES.sort((a, b) => a.from - b.from);
+
+      // --- The timeline -----------------------------------------------------------------
+
+      const calc = CONVS[0].rows[1];
+      /** The second at which the answer `row` reaches the words `needle`. */
+      const when = (row, needle) =>
+        row.answerAt + (row.text.indexOf(needle) / row.text.length) * (row.answerEnd - row.answerAt);
+      const DED_AT = when(calc, 'First') + 0.3;
+      const COP_AT = when(calc, 'On the remaining') + 0.2;
+      const INS_AT = when(calc, 'The insurer');
+      const BILL_AT = S.clarify + 9.1;
+      const OWN_AT = S.document + 8.6;
+      const TILES_AT = S.measured + 0.9;
+      let s;
+
+      // The phone: in, away for the three scenes without it, and back for the end card.
       show('#phone', 0.15, { dur: 0.9, y: 70, s: 0.94 });
+      tween('#phone', 'x', S.how - 0.3, 0.6, 0, -820, 'inOut');
+      tween('#phone', 'o', S.how - 0.3, 0.45, 1, 0, 'inOut');
+      tween('#phone', 'x', S.end - 0.1, 0.7, -820, 0);
+      tween('#phone', 'o', S.end, 0.4, 0, 1);
+      tween('#empty', 'o', FIRST_SEND, 0.25, 1, 0);
+
+      // The situation.
       show('#c0k', 0.5);
       show('#c0h', 0.65);
       show('#c0b', 0.95, { dur: 0.6, y: 40, s: 0.9, ease: 'back' });
       tween('#c0b', 'r', 0.95, 0.6, -8, -3);
-      hide('#c0', 2.6);
-
-      // The finger: holds the microphone, lets go, taps send.
-      tween('#touch', 'o', 2.4, 0.25, 0, 1);
-      tween('#touch', 'y', 2.4, 0.45, 70, 0, 'inOut');
-      tween('#touch', 's', T.press - 0.05, 0.12, 1, 0.8);
-      tween('#touch', 's', T.release, 0.15, 0.8, 1);
-      tween('#touch', 'o', T.release + 0.05, 0.2, 1, 0);
-      tween('#touch', 'o', T.send - 0.35, 0.15, 0, 1);
-      tween('#touch', 's', T.send - 0.1, 0.1, 1, 0.8);
-      tween('#touch', 's', T.send + 0.02, 0.12, 0.8, 1);
-      tween('#touch', 'o', T.send + 0.1, 0.2, 1, 0);
+      hide('#c0', S.ask - 0.3);
 
       // 1: ask out loud.
-      show('#c1k', 2.9);
-      show('#c1h', 3.0);
-      show('#quote', 3.2, { y: 0 });
-      show('#gloss', 5.5, { y: 12 });
-      hide('#c1', 7.9);
-
-      // In the phone: the question goes out, the answer comes in.
-      tween('#empty', 'o', T.send, 0.25, 1, 0);
-      show('#voice', T.send + 0.03, { dur: 0.45, x: 26, y: 30, s: 0.6, ease: 'back' });
-      show('#day', T.send, { y: 0 });
-      tween('#trWrap', 'h', T.transcript, 0.25, 0, 52);
-      tween('#trWrap', 'h', T.transcribed, 0.35, 52, 120);
-      show('#ai', T.working, { dur: 0.35, x: -14, y: 10, s: 0.94 });
-      tween('#srcWrap', 'h', T.sources, 0.4, 0, 90);
-      tween('#srcWrap', 'o', T.sources + 0.05, 0.35, 0, 1);
+      s = S.ask;
+      show('#c1k', s + 0.1);
+      show('#c1h', s + 0.2);
+      show('#quote', s + 0.5, { y: 0 });
+      show('#gloss', s + 3.4, { y: 12 });
+      hide('#c1', S.calc - 0.3);
 
       // 2: the calculation, in step with the sentences of the answer.
-      show('#c2k', 8.2);
-      show('#c2h', 8.3);
-      show('#split', 8.45);
-      tween('#segDed', 'w', 8.9, 0.6, 0, 30, 'inOut');
-      show('#lDed', 9.1, { y: 10 });
-      show('#rYou', 8.9, { y: 14 });
-      tween('#segCop', 'w', 10.0, 0.6, 0, 7, 'inOut');
-      show('#lCop', 10.2, { y: 10 });
-      tween('#segIns', 'w', 11.7, 0.6, 0, 63, 'inOut');
-      show('#lIns', 11.9, { y: 10 });
-      show('#rIns', 11.7, { y: 14 });
-      hide('#c2', 13.0);
+      s = S.calc;
+      show('#c2k', s);
+      show('#c2h', s + 0.1);
+      show('#split', s + 0.25);
+      tween('#segDed', 'w', DED_AT, 0.6, 0, 30, 'inOut');
+      show('#lDed', DED_AT + 0.2, { y: 10 });
+      show('#rYou', DED_AT, { y: 14 });
+      tween('#segCop', 'w', COP_AT, 0.6, 0, 7, 'inOut');
+      show('#lCop', COP_AT + 0.2, { y: 10 });
+      tween('#segIns', 'w', INS_AT, 0.6, 0, 63, 'inOut');
+      show('#lIns', INS_AT + 0.2, { y: 10 });
+      show('#rIns', INS_AT, { y: 14 });
+      show('#codeline', s + 6.2);
+      hide('#c2', S.source - 0.3);
 
       // 3: the source.
-      show('#c3k', 13.3);
-      show('#c3h', 13.4);
-      show('#c3s', 13.6);
-      tween('#mark', 'o', 13.3, 0.3, 0, 1);
-      tween('#mark', 's', 13.3, 0.45, 1.12, 1, 'back');
-      tween('#mark', 'o', 15.3, 0.4, 1, 0);
-      hide('#c3', 15.3);
+      s = S.source;
+      show('#c3k', s + 0.05);
+      show('#c3h', s + 0.15);
+      show('#c3s', s + 0.35);
+      show('#c3l', s + 1.5, { y: 12 });
+      tween('#c3c', 'o', s + 1.5, 0.1, 0, 1);
+      showEach([1, 2, 3, 4, 5].map((n) => `#c3c span:nth-child(${n})`), s + 1.7, 0.14, { y: 14, s: 0.9, ease: 'back' });
+      hide('#c3', S.clarify - 0.3);
+
+      // 4: a clarifying question, and the calculation from the reply.
+      s = S.clarify;
+      show('#c4k', s + 0.15);
+      show('#c4h', s + 0.25);
+      show('#c4s', s + 4.0);
+      show('#split2', s + 8.6);
+      tween('#segBill', 'w', BILL_AT, 0.6, 0, 66.667, 'inOut');
+      show('#lBill', BILL_AT + 0.2, { y: 10 });
+      show('#rYou2', BILL_AT, { y: 14 });
+      show('#lOpen', BILL_AT + 1.2, { y: 10 });
+      show('#rIns2', BILL_AT + 0.7, { y: 14 });
+      hide('#c4', S.document - 0.3);
+
+      // 5: a statement of benefits.
+      s = S.document;
+      show('#c5k', s + 0.15);
+      show('#c5h', s + 0.25);
+      show('#menu', s + 0.8, { dur: 0.22, y: 10, s: 0.9 });
+      hide('#menu', s + 1.65, { dur: 0.15, y: 0 });
+      show('#pending', s + 1.8, { dur: 0.4, y: 14, s: 0.8, ease: 'back' });
+      hide('#pending', s + 5.25, { dur: 0.12, y: -30 });
+      show('#doc', s + 1.9, { dur: 0.6, y: 40, s: 0.94 });
+      tween('#scan', 'o', s + 6.2, 0.15, 0, 1);
+      tween('#scan', 'y', s + 6.2, 1.3, 0, 330, 'inOut');
+      tween('#scan', 'o', s + 7.4, 0.15, 1, 0);
+      show('#v1', s + 7.6, { x: -16, y: 0 });
+      show('#v2', s + 8.0, { x: -16, y: 0 });
+      show('#v3', OWN_AT, { y: 14 });
+      show('#c5s', s + 9.6);
+      hide('#c5', S.language - 0.3);
+
+      // 6: French.
+      s = S.language;
+      show('#c6k', s + 0.15);
+      show('#c6h', s + 0.25);
+      show('#c6l1', s + 1.1, { y: 12 });
+      tween('#c6c1', 'o', s + 1.1, 0.1, 0, 1);
+      showEach([1, 2, 3, 4, 5].map((n) => `#c6c1 span:nth-child(${n})`), s + 1.3, 0.14, { y: 14, s: 0.9, ease: 'back' });
+      show('#c6l2', s + 4.6, { y: 12 });
+      tween('#c6c2', 'o', s + 4.6, 0.1, 0, 1);
+      showEach([1, 2, 3, 4].map((n) => `#c6c2 span:nth-child(${n})`), s + 4.8, 0.14, { y: 14, s: 0.9, ease: 'back' });
+      hide('#c6', S.limits - 0.3);
+
+      // 7: the limits. Each rule lights up with the answer that shows it.
+      s = S.limits;
+      show('#c7k', s + 0.15);
+      show('#c7h', s + 0.25);
+      tween('#rules', 'o', s + 0.5, 0.4, 0, 1);
+      const limits = CONVS[4].rows;
+      [limits[1].answerAt, limits[3].answerAt, limits[5].answerAt, s + 13.0].forEach((at, i) => {
+        tween(`#rule${i + 1}`, 'o', at, 0.35, 0.22, 1);
+        tween(`#rule${i + 1} .tick`, 's', at, 0.45, 0.7, 1, 'back');
+      });
+      hide('#c7', S.rate - 0.3);
+
+      // 8: a thumb down, the reason, and what is recorded.
+      s = S.rate;
+      show('#c8k', s + 0.15);
+      show('#c8h', s + 0.25);
+      tween('#backdrop', 'o', s + 1.0, 0.25, 0, 1);
+      tween('#backdrop', 'o', s + 3.1, 0.25, 1, 0);
+      tween('#sheet', 'o', s + 1.0, 0.12, 0, 1);
+      tween('#sheet', 'y', s + 1.0, 0.4, 480, 0);
+      tween('#sheet', 'y', s + 3.1, 0.3, 0, 480, 'inOut');
+      tween('#sheet', 'o', s + 3.3, 0.1, 1, 0);
+      show('#toast', s + 3.4, { dur: 0.3, y: -12 });
+      hide('#toast', s + 5.6, { y: -8 });
+      show('#record', s + 1.3, { y: 30 });
+      showEach(['#rec1', '#rec2', '#rec3', '#rec4'], s + 1.6, 0.22, { x: -14, y: 0 });
+      show('#rec5', s + 3.2, { x: -14, y: 0 });
+      show('#nostore', s + 4.1, { y: 14 });
+      tween('#loop', 'o', s + 5.2, 0.1, 0, 1);
+      showEach(['#lp1', '#la1', '#lp2', '#la2', '#lp3', '#la3', '#lp4', '#la4', '#lp5', '#la5', '#lp6'], s + 5.3, 0.11, {
+        x: -12,
+        y: 0,
+      });
+      show('#loopnote', s + 6.7, { y: 10 });
+      hide('#c8', S.how - 0.3);
+
+      // How an answer is produced.
+      s = S.how;
+      show('#w1k', s + 0.05);
+      show('#w1h', s + 0.15);
+      ['#p1', '#pa1', '#p2', '#pa2', '#p3', '#pa3', '#p4', '#pa4', '#p5'].forEach((selector, i) => {
+        const at = s + 1.0 + Math.floor((i + 1) / 2) * 0.5 - (i % 2 ? 0.1 : 0);
+        show(selector, at, i % 2 ? { x: -14, y: 0 } : { dur: 0.55, y: 34, s: 0.94 });
+      });
+      show('#w1l', s + 4.0, { y: 12 });
+      hide('#w1', S.measured - 0.3);
+
+      // The evaluation.
+      s = S.measured;
+      show('#w2k', s + 0.2);
+      show('#w2h', s + 0.3);
+      showEach(['#t1', '#t2', '#t3', '#t4'], TILES_AT, 0.22, { dur: 0.55, y: 34, s: 0.94 });
+      show('#w2t', s + 2.7, { y: 12 });
+      show('#w2c', s + 2.8, { y: 12 });
+      tween('#f1', 'w', s + 3.0, 0.7, 0, 50, 'inOut');
+      tween('#f2', 'w', s + 3.4, 0.9, 0, 91.667, 'inOut');
+      show('#w2s', s + 4.5, { y: 14 });
+      show('#w2f', s + 4.9, { y: 0 });
+      hide('#w2', S.sovereign - 0.3);
+
+      // Where it runs.
+      s = S.sovereign;
+      show('#w3k', s + 0.2);
+      show('#w3h', s + 0.3);
+      showEach(['#s1', '#s2', '#s3', '#s4'], s + 0.8, 0.25, { dur: 0.55, y: 34, s: 0.94 });
+      hide('#w3', S.end - 0.3);
 
       // End card.
-      show('#c4b', 15.6, { dur: 0.6, y: 30 });
-      show('#c4t', 15.85);
-      show('#k1', 16.3, { x: -20, y: 0 });
-      show('#k2', 16.6, { x: -20, y: 0 });
-      show('#k3', 16.9, { x: -20, y: 0 });
-      show('#c4f', 17.4, { y: 0 });
+      s = S.end;
+      show('#c9b', s + 0.3, { dur: 0.6, y: 30 });
+      show('#c9t', s + 0.55);
+      showEach(['#k1', '#k2', '#k3', '#k4'], s + 1.0, 0.25, { x: -20, y: 0 });
+      show('#c9f', s + 2.2, { y: 0 });
+
+      // Tweens are sampled in order of time, whatever the order they were added in.
+      for (const props of tracks.values()) for (const list of Object.values(props)) list.sort((a, b) => a.t0 - b.t0);
 
       // --- What does not fit a tween: text that is typed, bars that move ----------
 
@@ -1637,20 +3294,177 @@
         return v - Math.floor(v);
       };
 
-      function bars(selector, count, low, high) {
-        const el = $(selector);
+      function bars(el, count, low, high, seed = 3) {
         for (let i = 0; i < count; i++) {
           const span = document.createElement('span');
           const hump = 0.45 + 0.55 * Math.sin((i / (count - 1)) * Math.PI);
-          span.style.height = Math.round(low + (high - low) * noise(i + 3) * hump) + 'px';
+          span.style.height = Math.round(low + (high - low) * noise(i + seed) * hump) + 'px';
           el.append(span);
         }
         return [...el.children];
       }
 
-      bars('#wave', 30, 5, 30);
-      bars('#clipWave', 30, 4, 26);
-      const liveBars = bars('#live', 27, 4, 4);
+      const typed = (text, t, from, to) => text.slice(0, Math.round(clamp((t - from) / (to - from)) * text.length));
+      const count = (t, from, dur, a, b) => Math.round(a + (b - a) * EASE.inOut(clamp((t - from) / dur)));
+      const icon = (name, cls = 'i') => `<svg class="${cls}"><use href="#i-${name}" /></svg>`;
+
+      /** A new message makes room for itself: its height grows from 0 to `height` (or less, if it is smaller). */
+      function grow(el, t, at, height, dur = 0.32) {
+        const p = clamp((t - at) / dur);
+        el.style.maxHeight = p < 1 ? EASE.out(p) * height + 'px' : 'none';
+        el.style.overflow = p < 1 ? 'hidden' : 'visible';
+      }
+
+      /** A message comes in from where its sender sits. */
+      function pop(el, t, at, { dur = 0.45, x = 0, y = 0, s = 1, ease = 'back' } = {}) {
+        const e = EASE[ease](clamp((t - at) / dur));
+        el.style.opacity = clamp((t - at) / 0.25);
+        el.style.transform = `translate(${x * (1 - e)}px, ${y * (1 - e)}px) scale(${s + (1 - s) * e})`;
+      }
+
+      const sentFile = (name) =>
+        `<span class="file-chip is-sent"><span class="file-type">${icon('pdf')}</span>` +
+        `<span class="file-name">${name}</span>${icon('open', 'i file-open')}</span>`;
+
+      /** Each builder returns the message's element and a function that draws it at second t. */
+      const BUILD = {
+        voice(m, ui, index) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          row.innerHTML = `
+            <div class="user-voice">
+              ${m.file ? sentFile(m.file) : ''}
+              <div class="bubble user voice">
+                <div class="voice-row">
+                  <span class="round play">${icon('play')}</span>
+                  <div class="wave"></div>
+                </div>
+                <div class="duration">${m.secs}</div>
+                <div class="grow">
+                  <div class="transcript">
+                    <div class="shimmer-lines">
+                      <span class="shimmer" style="width: 200px"></span>
+                      <span class="shimmer" style="width: 140px"></span>
+                    </div>
+                    <p><span class="tx"></span><span class="caret is-cyan"></span></p>
+                  </div>
+                </div>
+              </div>
+              <span class="chip">${icon('notes')}<span>${ui.hide}</span></span>
+            </div>`;
+          const q = (selector) => row.querySelector(selector);
+          bars(q('.wave'), 30, 5, 30, 3 + index * 7);
+          const [inner, shimmer, text, tx, caret, wrap] = ['.user-voice', '.shimmer-lines', 'p', '.tx', '.caret', '.grow'].map(q);
+          return [
+            row,
+            (t) => {
+              grow(row, t, m.at, m.file ? 200 : 150);
+              pop(inner, t, m.at + 0.03, { x: 26, y: 30, s: 0.6 });
+              shimmer.hidden = t >= m.tAt;
+              text.hidden = t < m.tAt;
+              tx.textContent = typed(m.transcript, t, m.tAt, m.tEnd);
+              caret.hidden = t >= m.tEnd;
+              const height = 52 * EASE.out(clamp((t - m.at - 0.2) / 0.25)) + 110 * EASE.out(clamp((t - m.tAt) / 0.35));
+              wrap.style.maxHeight = height + 'px';
+            },
+          ];
+        },
+
+        text(m) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          row.innerHTML = `<div class="user-text"><div class="bubble user text"></div></div>`;
+          const inner = row.firstChild;
+          inner.firstChild.textContent = m.text;
+          return [
+            row,
+            (t) => {
+              grow(row, t, m.at, 110);
+              pop(inner, t, m.at, { x: 26, y: 30, s: 0.6 });
+            },
+          ];
+        },
+
+        ai(m, ui) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          if (m.id) row.id = 'r-' + m.id;
+          const sources = (m.sources ?? [])
+            .map((name) => `<li class="source">${icon('open')}<span class="source-publisher">${name}</span></li>`)
+            .join('');
+          row.innerHTML = `
+            <div class="ai">
+              <div class="avatar"><svg class="salus"><use href="#i-salus" /></svg></div>
+              <div class="bubble bot working"><span class="working-dot"></span><p>${ui.working}</p></div>
+              <div class="bubble bot answer">
+                <p><span class="tx"></span><span class="caret"></span></p>
+                <div class="extras">
+                  ${sources ? `<ul class="sources">${sources}<span class="mark"></span></ul>` : ''}
+                  ${m.hotline ? `<div class="hotline">${icon('call')}24/7 medical advice</div>` : ''}
+                  <div class="rating">
+                    <span class="thumb up">${icon('thumb')}</span><span class="thumb down">${icon('thumb')}</span>
+                  </div>
+                </div>
+              </div>
+            </div>`;
+          const q = (selector) => row.querySelector(selector);
+          const [inner, avatar, working, answer, tx, caret, extras, mark] = [
+            '.ai',
+            '.avatar',
+            '.working',
+            '.answer',
+            '.tx',
+            '.caret',
+            '.extras',
+            '.mark',
+          ].map(q);
+          const thumb = m.rate && q('.thumb.' + m.rate[0]);
+          const extrasHeight = (m.sources ? 23 + m.sources.length * 34 : 0) + (m.hotline ? 52 : 0) + 44;
+          return [
+            row,
+            (t) => {
+              grow(row, t, m.at, 76);
+              pop(inner, t, m.at, { dur: 0.35, x: -14, y: 10, s: 0.94, ease: 'out' });
+              working.hidden = t >= m.answerAt;
+              answer.hidden = t < m.answerAt;
+              tx.textContent = typed(m.text, t, m.answerAt, m.answerEnd);
+              caret.hidden = t >= m.answerEnd;
+              avatar.classList.toggle('glow', t < m.answerEnd);
+              // Sources, the hotline and the thumbs follow once the text is complete.
+              const p = clamp((t - m.answerEnd - 0.15) / 0.4);
+              extras.hidden = p <= 0;
+              extras.style.opacity = clamp(p * 1.6);
+              grow(extras, t, m.answerEnd + 0.15, extrasHeight, 0.4);
+              if (thumb) thumb.classList.toggle('is-on', t >= m.rate[1]);
+              if (mark) {
+                const [from, to] = m.mark ?? [Infinity, Infinity];
+                mark.style.opacity = Math.min(clamp((t - from) / 0.3), clamp((to - t) / 0.4));
+                mark.style.transform = `scale(${1.12 - 0.12 * EASE.back(clamp((t - from) / 0.45))})`;
+              }
+            },
+          ];
+        },
+      };
+
+      // Build the conversations.
+      const chat = $('#chat');
+      let voices = 0;
+      for (const conv of CONVS) {
+        const ui = UI[conv.lang ?? 'en'];
+        conv.el = document.createElement('div');
+        conv.el.className = 'chat-inner';
+        conv.el.innerHTML = `<p class="day">${ui.today}</p>`;
+        conv.draw = conv.rows.map((m) => {
+          const [row, draw] = BUILD[m.kind](m, ui, voices);
+          if (m.kind === 'voice') voices++;
+          conv.el.append(row);
+          return [m, row, draw];
+        });
+        chat.append(conv.el);
+      }
+
+      bars($('#clipWave'), 30, 4, 26);
+      const liveBars = bars($('#live'), 27, 4, 4);
 
       // The spoken question appears word by word while the customer speaks.
       const words = SPOKEN.split(' ').map((word) => {
@@ -1661,13 +3475,42 @@
       });
 
       const screen = $('#screen');
-      let shownState = null;
+      const touch = $('#touch');
       const stateful = [...document.querySelectorAll('[data-st]')].map((el) => [el, el.dataset.st.split(' ')]);
-      const typed = (text, t, from, to) => text.slice(0, Math.round(clamp((t - from) / (to - from)) * text.length));
-      const count = (t, from, dur, a, b) => Math.round(a + (b - a) * EASE.inOut(clamp((t - from) / dur)));
+      const french = [...document.querySelectorAll('[data-fr]')].map((el) => [el, el.textContent.trim(), el.dataset.fr]);
+      let shownState = null;
+      let shownLang = null;
+
+      function drawTouch(t) {
+        const touching = TOUCHES.find((a) => t >= a.from && t < a.to);
+        const target = touching && $(touching.target);
+        const box = target?.getBoundingClientRect();
+        if (!box?.width) {
+          touch.style.opacity = 0;
+          return;
+        }
+        const outer = screen.getBoundingClientRect();
+        const scale = outer.width / screen.offsetWidth;
+        const x = (box.left + box.width / 2 - outer.left) / scale;
+        const y = (box.top + box.height / 2 - outer.top) / scale;
+        const { from, down, up, to } = touching;
+        const arrive = EASE.out(clamp((t - from) / 0.4));
+        const pressed = Math.min(clamp((t - down) / 0.08), clamp((up + 0.12 - t) / 0.12));
+        touch.style.opacity = Math.min(clamp((t - from) / 0.2), clamp((to - t) / 0.2));
+        touch.style.transform = `translate(${x - 28}px, ${y - 28 + 50 * (1 - arrive)}px) scale(${1 - 0.2 * pressed})`;
+      }
 
       function frame(t) {
-        const state = t < T.press ? 'idle' : t < T.release ? 'press' : t < T.send ? 'review' : 'sent';
+        // The app's language: French for the sixth scene.
+        const lang = t >= S.language && t < S.limits ? 'fr' : 'en';
+        if (lang !== shownLang) {
+          shownLang = lang;
+          for (const [el, english, inFrench] of french) el.textContent = lang === 'fr' ? inFrench : english;
+        }
+
+        // The dock: microphone, recording, listening back, or the text field.
+        const rec = RECS.find((r) => t >= r.down && t < r.send);
+        const state = rec ? (t < rec.up ? 'press' : 'review') : TEXT_MODE.some(([a, b]) => t >= a && t < b) ? 'text' : 'idle';
         if (shownState !== state) {
           shownState = state;
           screen.dataset.state = state;
@@ -1676,43 +3519,63 @@
             if (el instanceof SVGElement) el.style.display = on ? '' : 'none';
             else el.hidden = !on;
           }
+          $('#btnType').classList.toggle('is-on', state === 'text');
         }
 
         // Recording: the clock and the level of the voice.
-        const spoken = clamp(t - T.press, 0, T.release - T.press);
-        $('#recTime').textContent = '0:0' + Math.floor(spoken);
-        liveBars.forEach((bar, i) => {
-          const level = Math.abs(Math.sin(t * 7.3 + i * 0.9) * Math.sin(t * 3.1 + i * 0.37));
-          const loud = 4 + 26 * level * (0.4 + 0.6 * noise(i + Math.floor(t * 6)));
-          bar.style.height = loud.toFixed(1) + 'px';
-          bar.style.background = loud > 17 ? 'var(--ka-cyan)' : 'var(--ka-navy)';
-        });
+        if (rec) {
+          $('#recTime').textContent = '0:0' + Math.floor(clamp(t - rec.down, 0, rec.up - rec.down));
+          $('#clipTime').textContent = rec.secs;
+          liveBars.forEach((bar, i) => {
+            const level = Math.abs(Math.sin(t * 7.3 + i * 0.9) * Math.sin(t * 3.1 + i * 0.37));
+            const loud = 4 + 26 * level * (0.4 + 0.6 * noise(i + Math.floor(t * 6)));
+            bar.style.height = loud.toFixed(1) + 'px';
+            bar.style.background = loud > 17 ? 'var(--ka-cyan)' : 'var(--ka-navy)';
+          });
+        }
         words.forEach((word, i) => {
-          const at = 3.25 + (i / words.length) * 2.55;
+          const at = S.ask + 0.95 + (i / words.length) * 2.9;
           word.style.opacity = 0.12 + 0.88 * clamp((t - at) / 0.2);
         });
 
+        // Typing.
+        const draft = DRAFTS.find((d) => t >= d.from && t < d.sent);
+        $('#draft').textContent = draft ? typed(draft.text, t, draft.from, draft.to) : '';
+        $('#draftCaret').hidden = !draft;
+        $('#draftPh').hidden = !!draft;
+        $('#sendBtn').classList.toggle('is-disabled', !draft);
+        if (draft) $('#field').scrollLeft = 9999; // the end of a long question stays in view
+
         // Chat.
-        const sent = t >= T.send;
-        $('#voice').hidden = !sent;
-        $('#day').hidden = !sent;
-        $('#note').style.visibility = sent ? 'hidden' : 'visible';
-        $('#shim').hidden = t >= T.transcribed;
-        $('#trP').hidden = t < T.transcribed;
-        $('#trT').textContent = typed(TRANSCRIPT, t, T.transcribed, T.transcriptEnd);
-        $('#trCaret').hidden = t >= T.transcriptEnd;
+        $('#note').style.visibility = t >= FIRST_SEND ? 'hidden' : 'visible';
+        for (const conv of CONVS) {
+          const shown = conv.windows.find(([from, to]) => t >= from && t < to);
+          conv.el.hidden = !shown;
+          if (!shown) continue;
+          conv.el.style.opacity = clamp((shown[1] - t) / 0.3);
+          conv.el.firstChild.hidden = t < conv.rows[0].at; // "Today" comes with the first message
+          for (const [m, row, draw] of conv.draw) {
+            row.hidden = t < m.at;
+            if (!row.hidden) draw(t);
+          }
+        }
+        $('#reasonNoAnswer').classList.toggle('is-on', t >= REASON_AT);
+        $('#sheetSend').classList.toggle('is-disabled', t < REASON_AT);
 
-        $('#ai').hidden = t < T.working;
-        $('#working').hidden = t >= T.answer;
-        $('#answer').hidden = t < T.answer;
-        $('#ansT').textContent = typed(ANSWER, t, T.answer, T.answerEnd);
-        $('#ansCaret').hidden = t >= T.answerEnd;
-        $('#avatar').classList.toggle('glow', t < T.answerEnd);
-        $('#srcWrap').hidden = t < T.sources;
+        // The amounts next to the phone count up with their bars.
+        $('#nYou').textContent = t < COP_AT ? count(t, DED_AT, 0.6, 0, 300) : count(t, COP_AT, 0.6, 300, 370);
+        $('#nIns').textContent = count(t, INS_AT, 0.6, 0, 630);
+        $('#nYou2').textContent = count(t, BILL_AT, 0.6, 0, 200);
+        $('#nOwn').textContent = count(t, OWN_AT, 0.7, 0, 570);
+        $('#nPaid').textContent = count(t, OWN_AT + 0.2, 0.7, 0, 630);
+        $('#n45').textContent = count(t, TILES_AT, 0.9, 0, 45);
+        $('#n57').textContent = count(t, TILES_AT + 0.22, 0.9, 0, 57);
 
-        // The amounts next to the phone count up with the bar.
-        $('#nYou').textContent = t < 10 ? count(t, 8.9, 0.6, 0, 300) : count(t, 10.0, 0.6, 300, 370);
-        $('#nIns').textContent = count(t, 11.7, 0.6, 0, 630);
+        // The statement: the rows the amounts are read from light up after the scan.
+        const lit = 0.16 * clamp((t - (S.document + 7.3)) / 0.3);
+        for (const id of ['#docTotal', '#docOwn', '#docPaid']) $(id).style.backgroundColor = `rgba(0, 164, 224, ${lit})`;
+
+        drawTouch(t);
       }
 
       // --- Clock -------------------------------------------------------------------
@@ -1720,18 +3583,21 @@
       const params = new URLSearchParams(location.search);
       const still = params.has('t') ? Number(params.get('t')) : null;
       const repeat = params.has('loop');
-      let startedAt = null;
+      const speed = Number(params.get('speed')) || 1;
+      const replayButton = $('#replay');
+      const clock = (seconds) => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+      let time = Number(params.get('from')) || 0;
+      let last = null;
+      let paused = false;
 
       function tick(now) {
-        if (startedAt === null) startedAt = now;
-        let t = still ?? (now - startedAt) / 1000;
-        if (still === null && repeat && t > DURATION + 1.5) {
-          startedAt = now;
-          t = 0;
-        }
-        t = Math.min(t, DURATION);
+        if (last !== null && !paused) time += ((now - last) / 1000) * speed;
+        last = now;
+        if (still === null && repeat && time > DURATION + 1.5) time = 0;
+        const t = still ?? Math.min(time, DURATION);
         applyTweens(t);
         frame(t);
+        replayButton.textContent = `${paused ? 'Paused' : 'Play again (Space)'} · ${clock(t)} / ${clock(DURATION)}`;
         requestAnimationFrame(tick);
       }
 
@@ -1741,7 +3607,8 @@
       }
 
       function replay() {
-        startedAt = null;
+        time = 0;
+        paused = false;
       }
 
       let mouseTimer = 0;
@@ -1751,10 +3618,12 @@
         mouseTimer = setTimeout(() => document.body.classList.remove('mouse'), 2000);
       });
       addEventListener('keydown', (event) => {
-        if (event.code === 'Space' || event.code === 'Enter') {
-          event.preventDefault();
-          replay();
-        }
+        if (event.code === 'Space' || event.code === 'Enter') replay();
+        else if (event.code === 'KeyP') paused = !paused;
+        else if (event.code === 'ArrowRight') time = Math.min(time + 5, DURATION);
+        else if (event.code === 'ArrowLeft') time = Math.max(Math.min(time, DURATION) - 5, 0);
+        else return;
+        event.preventDefault();
       });
       addEventListener('click', replay);
       addEventListener('resize', fit);

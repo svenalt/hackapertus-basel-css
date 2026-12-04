@@ -188,3 +188,109 @@ def test_rejects_invalid_history(monkeypatch, history):
     assert response.status_code == 422
     assert response.json()["detail"].startswith("history must be a JSON array")
     assert calls == []
+
+
+# --- POST /ask/stream --------------------------------------------------------
+
+
+def stream(data: dict | None = None, **kwargs) -> list[dict]:
+    """The events of POST /ask/stream in a German app."""
+    response = client.post("/ask/stream", data={"language": "de", **(data or {})}, **kwargs)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    assert response.headers["x-accel-buffering"] == "no"
+    return [json.loads(line) for line in response.text.splitlines()]
+
+
+def test_stream_ends_with_the_response_of_ask():
+    events = stream({"text": "Was ist die Franchise?"})
+    assert [event["event"] for event in events] == ["answer"]
+    whole = post({"text": "Was ist die Franchise?"}).json()
+    assert events[0]["response"]["answer"] == whole["answer"]
+    assert events[0]["response"].keys() == whole.keys()
+
+
+def test_stream_sends_the_transcript_before_the_answer(monkeypatch):
+    heard = []
+
+    async def answer(question, language, session_id, history, document=None, preview=None):
+        heard.append(question)
+        return Answer(text="ok", type="answer", language="de")
+
+    monkeypatch.setattr(app_module.pipeline, "answer", answer)
+    events = stream(files={"audio": ("frage.wav", b"RIFF....", "audio/wav")})
+    assert [event["event"] for event in events] == ["transcript", "answer"]
+    assert events[0]["transcript"]["text"] == heard[0] == events[1]["response"]["transcript"]["text"]
+
+
+def test_stream_sends_the_text_while_it_is_written(monkeypatch):
+    async def answer(question, language, session_id, history, document=None, preview=None):
+        preview("Die Franchise ist ein fester Jahresbetrag.")
+        preview(" Danach folgt der Selbstbehalt.")
+        return Answer(text="Die Franchise ist ein fester Jahresbetrag. Danach folgt der Selbstbehalt.", type="answer", language="de")
+
+    monkeypatch.setattr(app_module.pipeline, "answer", answer)
+    events = stream({"text": "Was ist die Franchise?"})
+    assert [event["event"] for event in events] == ["text", "text", "answer"]
+    assert "".join(event["text"] for event in events[:2]) == events[2]["response"]["answer"]["text"]
+    timings = events[2]["response"]["timings"]
+    assert 0 <= timings["first_text_seconds"] <= timings["total_seconds"]
+
+
+
+def test_stream_asks_for_the_spoken_format_for_the_phone_call(monkeypatch):
+    asked = []
+
+    async def answer(question, language, session_id, history, document=None, preview=None, spoken=False):
+        asked.append(spoken)
+        return Answer(text="ok", type="answer", language="de")
+
+    monkeypatch.setattr(app_module.pipeline, "answer", answer)
+    stream({"text": "Was ist die Franchise?", "spoken": "true"})
+    stream({"text": "Was ist die Franchise?"})
+    assert asked == [True, False]
+
+def test_ask_asks_for_no_preview(monkeypatch):
+    calls = _record_answer_calls(monkeypatch)  # its answer step takes no preview
+    assert "first_text_seconds" not in post({"text": "Frage"}).json()["timings"]
+    assert len(calls) == 1
+
+
+def test_stream_reports_a_failing_model_as_an_event(monkeypatch):
+    async def answer(*args, **kwargs):
+        raise app_module.pipeline.LLMError("antwort: timeout")
+
+    monkeypatch.setattr(app_module.pipeline, "answer", answer)
+    events = stream({"text": "Frage"})
+    assert events == [{"event": "error", "status": 502, "detail": "language model failed: antwort: timeout"}]
+
+
+def test_stream_reports_a_failing_stt_service_as_an_event(monkeypatch):
+    monkeypatch.setenv("STT_URL", "http://127.0.0.1:9")
+    events = stream(files={"audio": ("frage.wav", b"RIFF....", "audio/wav")})
+    assert [(event["event"], event["status"]) for event in events] == [("error", 502)]
+
+
+def test_stream_reports_an_unexpected_failure_without_its_details(monkeypatch):
+    async def answer(*args, **kwargs):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(app_module.pipeline, "answer", answer)
+    assert stream({"text": "Frage"}) == [{"event": "error", "status": 500, "detail": "Internal Server Error"}]
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "status"),
+    [
+        ({"data": {"language": "de"}}, 422),  # neither text nor audio
+        ({"data": {"language": "xx", "text": "Frage"}}, 422),
+        ({"data": {"language": "de", "text": "Frage", "history": "[1]"}}, 422),
+    ],
+)
+def test_stream_rejects_a_wrong_field_with_its_status(kwargs, status):
+    assert client.post("/ask/stream", **kwargs).status_code == status
+
+
+def test_stream_requires_the_api_key(monkeypatch):
+    monkeypatch.setenv("API_KEY", "geheim")
+    assert client.post("/ask/stream", data={"language": "de", "text": "Frage"}).status_code == 401

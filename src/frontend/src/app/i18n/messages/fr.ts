@@ -24,13 +24,13 @@ export const fr: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Pour les questions générales de santé',
+  'assistant.tagline': 'Pour vos questions sur votre assurance-maladie',
   'assistant.back': 'Retour',
   'assistant.emptyText':
     'Maintenez le micro ci-dessous appuyé et dites ce qui vous préoccupe. Ou touchez-le une fois pour parler en mains libres.',
   'assistant.preferWriting': 'Plutôt écrire',
   'assistant.file': 'Fichier',
-  'assistant.disclaimer': 'Informations générales, pas de diagnostic. En cas d’urgence : 144.',
+  'assistant.disclaimer': 'Informations générales, pas de conseil personnalisé.',
   'assistant.type': 'Écrire',
   'assistant.soundOn': 'Activer les sons d’enregistrement',
   'assistant.soundOff': 'Désactiver les sons d’enregistrement',
@@ -146,4 +146,39 @@ export const fr: Messages = {
   'progress.working': 'Nous traitons votre demande …',
   'progress.checking': 'Nous vérifions les informations de santé utiles …',
   'progress.almost': 'Un instant, votre réponse arrive …',
+
+  // Reading an answer aloud (src/tts)
+  'read.aloud': 'Lire à voix haute',
+  'read.stop': 'Arrêter la lecture',
+  'read.loading': 'Chargement …',
+  'read.unavailable': 'La lecture à voix haute n’est pas possible pour le moment.',
+  'read.unreachable': 'La lecture à voix haute est injoignable pour le moment.',
+  'read.warming': 'La voix démarre. Veuillez réessayer dans une minute.',
+
+  // Hands-free conversation (call)
+  'call.title': 'Conversation',
+  'call.intro':
+    'Parlez simplement. Je réponds dès que vous faites une courte pause, et vous pouvez m’interrompre à tout moment. Idéalement avec des écouteurs.',
+  'call.start': 'Démarrer une conversation',
+  'call.hangUp': 'Terminer la conversation',
+  'call.done': 'Terminé',
+  'call.noMic': 'Pas d’accès au microphone',
+  'call.failed': 'La conversation n’a pas pu démarrer.',
+  'call.starting': 'Connexion …',
+  'call.starting.sub': 'Le microphone s’allume.',
+  'call.listening': 'Je vous écoute',
+  'call.listening.sub': 'Parlez simplement.',
+  'call.userSpeaking': 'Je vous écoute …',
+  'call.userSpeaking.sub': 'Faites une courte pause quand vous avez terminé.',
+  'call.thinking': 'Un instant',
+  'call.thinking.sub': 'Je cherche la réponse.',
+  'call.botSpeaking': 'Je réponds',
+  'call.botSpeaking.sub': 'Vous pouvez m’interrompre à tout moment.',
+  // Said while the answer is still being written, and when it cannot be read aloud
+  'call.filler1': 'Un instant, s’il vous plaît.',
+  'call.filler2': 'Je vérifie.',
+  'call.filler3': 'Je consulte mes sources.',
+  // Said when the checked answer differs from what was already read aloud
+  'call.correction': 'Je me corrige.',
+  'call.cannotSpeak': 'Je ne peux pas lire la réponse pour le moment. Elle se trouve dans le chat.',
 };

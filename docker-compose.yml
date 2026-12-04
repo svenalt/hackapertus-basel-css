@@ -16,6 +16,7 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:8443:443"
     depends_on:
       - api
+      - tts
 
   api:
     build:
@@ -47,6 +48,18 @@ services:
     volumes:
       # Whisper models for STT_BACKEND=local, downloaded on first use and kept here.
       - whisper-models:/models
+
+  tts:
+    build: src/tts
+    env_file:
+      - path: .env
+        required: false
+    # Voice clone: QWEN_TTS_REF_AUDIO must be a path inside the container. Mount the
+    # folder with the reference voice read-only and point the variable at it, e.g.
+    #   volumes:
+    #     - /path/to/voices:/voices:ro
+    #   environment:
+    #     QWEN_TTS_REF_AUDIO: /voices/stimme.ref.wav
 
 volumes:
   whisper-models:

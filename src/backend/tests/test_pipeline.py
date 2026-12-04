@@ -12,6 +12,7 @@ import pytest
 import explanation
 import knowledge
 import pipeline
+import prompts
 from schemas import Turn
 
 ENTRY = """---
@@ -72,7 +73,7 @@ def fake_llm(monkeypatch, reply: dict, numbers: dict | None = None, scope: dict 
     """
     calls = []
 
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
         if name == "thema" and scope is None:
             return COVERED
         calls.append({"system": system, "user": user, "schema": schema, "name": name, "model": model})
@@ -81,7 +82,7 @@ def fake_llm(monkeypatch, reply: dict, numbers: dict | None = None, scope: dict 
         if name == "zahlen":
             assert numbers is not None, "number extraction called unexpectedly"
             return numbers
-        return reply
+        return parse(reply) if parse and reply is not None else reply
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     return calls
@@ -110,9 +111,9 @@ def reply(text, quellen=("franchise",), antwortart="erklaeren", sprache="de", ru
     }
 
 
-def ask(question="Was ist die Franchise?", history=(), language=None, document=None):
+def ask(question="Was ist die Franchise?", history=(), language=None, document=None, preview=None):
     turns = [Turn(role=role, text=text) for role, text in history]
-    return asyncio.run(pipeline.answer(question, language, None, turns, document))
+    return asyncio.run(pipeline.answer(question, language, None, turns, document, preview))
 
 
 QUESTION_2 = "Meine Franchise beträgt 300 Franken und ich bekomme eine Arztrechnung über 1’000 Franken."
@@ -234,8 +235,8 @@ def test_second_draft_after_an_invented_number_gets_the_steps_too(kb, monkeypatc
         ]
     )
 
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
-        return numbers(1000, 300) if name == "zahlen" else next(drafts)
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        return numbers(1000, 300) if name == "zahlen" else parse(next(drafts))
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     result = ask(QUESTION_2)
@@ -459,7 +460,7 @@ def test_invented_number_is_corrected_in_a_second_draft(kb, monkeypatch):
 
     async def chat_json(*args, **kwargs):
         await real(*args, **kwargs)
-        return next(drafts)
+        return kwargs["parse"](next(drafts))
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     result = ask()
@@ -596,6 +597,68 @@ def test_unusable_model_output_is_retried_with_the_fields_in_the_prompt(kb, monk
     assert bodies[1]["messages"][0]["content"].endswith(
         'mit genau diesen Feldern: "text" (Text); "art" (einer von: a, b, None).'
     )
+
+
+def test_answer_reply_takes_a_clarifying_question_without_text():
+    found = prompts.AnswerReply.model_validate(
+        reply(None, antwortart="rueckfrage", rueckfrage="Wie hoch ist Ihre Franchise?"), context={"labels": {"franchise"}}
+    )
+    assert (found.text, found.rueckfrage, found.kind) == ("", "Wie hoch ist Ihre Franchise?", "clarify")
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        reply(None),  # an explanation needs its text
+        reply(None, antwortart="rueckfrage"),  # and a clarifying question its question
+        reply(None, antwortart="rueckfrage", rueckfrage=" "),
+        reply(42),  # strict: a number is not taken for a text
+        reply("ok", antwortart="medizinisch"),
+        {**reply("ok"), "extra": "field"},
+    ],
+    ids=["no text", "no text, no question", "blank question", "number", "unknown type", "extra field"],
+)
+def test_answer_reply_rejects_output_that_does_not_fit(fields):
+    with pytest.raises(ValueError):
+        prompts.AnswerReply.model_validate(fields, context={"labels": {"franchise"}})
+
+
+def test_clarifying_question_with_its_text_null_is_answered(kb, monkeypatch):
+    """Test case E12: the gateway's JSON was cut at a blank line, and the retry left "text" null."""
+    import httpx
+
+    label = next(iter(knowledge.entries()))
+    contents = iter(
+        [
+            '{ "anliegen": "versicherung", "antwortart": "rueckfrage", "naechster_schritt": null, '
+            '"rueckfrage": "Quel est le montant ?", "sprache": "fr", "text": "Cela dépend.", "unsicherheit": null, ',
+            json.dumps(
+                {
+                    "anliegen": "versicherung",
+                    "antwortart": "rueckfrage",
+                    "naechster_schritt": None,
+                    "rueckfrage": "Quel est le montant de la facture ?",
+                    "sprache": "fr",
+                    "text": None,
+                    "unsicherheit": None,
+                    "verwendete_quellen": [label],
+                }
+            ),
+        ]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        event = {"choices": [{"delta": {"content": next(contents)}, "finish_reason": "stop"}]}
+        return httpx.Response(200, content=f"data: {json.dumps(event)}\n\ndata: [DONE]\n\n".encode())
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs)
+    )
+    result = ask("Combien l'assurance va-t-elle me rembourser ?", language="fr")
+    assert result.type == "clarify"
+    assert result.text.endswith("Quel est le montant de la facture ?")
+    assert result.text != "Quel est le montant de la facture ?"  # the fixed explanation comes first
 
 
 @pytest.mark.parametrize(
@@ -882,7 +945,7 @@ def test_large_model_checks_for_a_missing_document(kb, monkeypatch):
     monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
     models = []
 
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
         models.append((name, model))
         return {"dokument_erwartet": True, "sprache": "de"}
 
@@ -1104,8 +1167,8 @@ def test_gateway_error_on_a_streamed_call_is_an_error(kb, monkeypatch):
 @pytest.mark.parametrize(
     ("text", "found"),
     [
-        ('{ "anliegen": "medizinischer_rat"', {"anliegen": "medizinischer_rat"}),
-        ('{\n  "anliegen" : "arztbesuch_und_kosten",', {"anliegen": "arztbesuch_und_kosten"}),
+        ('{ "anliegen": "medizinischer_rat"', prompts.MedicalConcern(anliegen="medizinischer_rat")),
+        ('{\n  "anliegen" : "arztbesuch_und_kosten",', prompts.MedicalConcern(anliegen="arztbesuch_und_kosten")),
         ('{ "anliegen": "medizinischer', None),
         ('{ "anliegen": "versicherung", "text": "Zu \\"medizinischer_rat\\" sage ich nichts."}', None),
     ],
@@ -1169,10 +1232,10 @@ def test_handover_in_the_language_of_the_question(kb, scope_step, monkeypatch):
 
 
 def test_failed_scope_step_answers_as_before(kb, scope_step, monkeypatch):
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
         if name == "thema":
             raise pipeline.LLMError("gateway down")
-        return reply("Die Franchise ist ein fester Jahresbetrag.")
+        return parse(reply("Die Franchise ist ein fester Jahresbetrag."))
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     result = ask()
@@ -1414,3 +1477,202 @@ def test_what_was_paid_before_does_not_come_from_a_document(kb, monkeypatch):
     assert result.calculation.invoice_chf == 400
     assert result.calculation.deductible_paid_before_chf == 0
     assert "nothing_paid_before" in result.calculation.assumptions
+
+
+# --- The text handed on while the model writes it (POST /ask/stream) ---------
+
+
+def in_pieces(whole: str, size: int = 7) -> list[str]:
+    return [whole[start : start + size] for start in range(0, len(whole), size)]
+
+
+def streamed(text: str, antwortart="erklaeren", quellen='["franchise"]') -> list[str]:
+    """An answer of the model with this text, as the gateway streams it: a few characters at a time."""
+    return in_pieces(
+        f'{{"anliegen": "versicherung", "antwortart": "{antwortart}", "naechster_schritt": null, "rueckfrage": null, '
+        f'"sprache": "de", "text": {json.dumps(text)}, "unsicherheit": null, "verwendete_quellen": {quellen}}}'
+    )
+
+
+TWO_SENTENCES = "Die Franchise ist ein fester Jahresbetrag. Danach folgt der Selbstbehalt."
+
+
+def test_preview_hands_on_each_sentence_once_it_is_complete(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
+    shown = []
+    result = ask(preview=shown.append)
+    assert shown == ["Die Franchise ist ein fester Jahresbetrag.", " Danach folgt der Selbstbehalt."]
+    assert result.text == TWO_SENTENCES + SOURCE  # what was handed on is the start of the answer
+    assert result.guardrails == []
+
+
+
+# The phone call asks for the short spoken format (spoken=True): the answer type and the
+# sources before the text, without naechster_schritt and unsicherheit.
+
+
+def spoken_streamed(text: str, quellen='["franchise"]') -> list[str]:
+    return in_pieces(
+        f'{{"anliegen": "versicherung", "antwortart": "erklaeren", "sprache": "de", '
+        f'"verwendete_quellen": {quellen}, "text": {json.dumps(text)}, "rueckfrage": null}}'
+    )
+
+
+def ask_spoken(preview=None):
+    return asyncio.run(pipeline.answer("Was ist die Franchise?", None, None, (), None, preview, spoken=True))
+
+
+def test_spoken_answer_asks_for_the_short_format(kb, monkeypatch):
+    import prompts
+
+    bodies, _ = streaming_gateway(monkeypatch, spoken_streamed(TWO_SENTENCES))
+    ask_spoken()
+    answer_call = bodies[-1]
+    schema = answer_call["response_format"]["json_schema"]["schema"]
+    assert list(schema["properties"]) == list(prompts.SPOKEN_FIELDS)
+    assert answer_call["messages"][1]["content"].endswith(prompts.SPOKEN_NOTE)
+    # The system prompt is that of every answer, so a gateway that caches it keeps doing so.
+    assert answer_call["messages"][0]["content"] == prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render())
+
+
+def test_spoken_answer_is_previewed_and_checked_like_any_other(kb, monkeypatch):
+    streaming_gateway(monkeypatch, spoken_streamed(TWO_SENTENCES))
+    shown = []
+    result = ask_spoken(shown.append)
+    assert shown == ["Die Franchise ist ein fester Jahresbetrag.", " Danach folgt der Selbstbehalt."]
+    assert result.text == TWO_SENTENCES + SOURCE
+    assert [source.id for source in result.sources] == ["franchise"]
+
+
+def test_spoken_answer_without_a_source_is_handed_over(kb, monkeypatch):
+    import prompts
+
+    streaming_gateway(monkeypatch, spoken_streamed(TWO_SENTENCES, quellen="[]"))
+    result = ask_spoken()
+    assert result.text == prompts.NO_SOURCE_ANSWER["de"]
+    assert result.guardrails == ["no_source"]
+
+def test_answer_is_the_same_with_and_without_a_preview(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
+    assert ask(preview=lambda piece: None) == ask()
+
+
+def test_preview_comes_before_the_answer_call_has_ended(kb, monkeypatch):
+    pieces = streamed(TWO_SENTENCES)
+    _, read = streaming_gateway(monkeypatch, pieces)
+    read_at = []
+    ask(preview=lambda piece: read_at.append(len(read)))
+    assert read_at[0] < read_at[1] < len(pieces)
+
+
+@pytest.mark.parametrize(("dash", "size"), [("–", 1), ("\\u2013", 3), ("\\u2013", 4)])
+def test_preview_decodes_what_the_model_escaped(kb, monkeypatch, dash, size):
+    text = 'Die Franchise heisst auch "Jahresfranchise".\nSie gilt pro Kalenderjahr – für alle.'
+    streaming_gateway(monkeypatch, in_pieces("".join(streamed(text)).replace("–", dash), size))
+    shown = []
+    result = ask(preview=shown.append)
+    assert "".join(shown) == text
+    assert result.text.startswith(text)
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        "Sie beträgt mindestens 4321 Franken.",  # a number from nowhere
+        "Wie lautet Ihre Versichertennummer?",  # asks for personal data
+        "Ich empfehle Ihnen die Franchise von 2500 Franken.",  # recommends
+    ],
+)
+def test_preview_ends_at_the_first_sentence_that_fails_a_check(kb, monkeypatch, second):
+    first = "Die Franchise ist ein fester Jahresbetrag."
+    streaming_gateway(monkeypatch, streamed(f"{first} {second} Der Selbstbehalt folgt danach."))
+    shown = []
+    result = ask("Was ist die Franchise? Es gibt eine von 2500 Franken.", preview=shown.append)
+    assert shown == [first]
+    assert result.guardrails  # the check stepped in on the finished answer as before
+    assert second not in result.text
+
+
+def test_no_preview_of_a_reply_to_a_request_for_a_recommendation(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed("Das hängt von Ihren Gesundheitskosten ab. Mehr dazu weiss der Kundenservice.", "keine_empfehlung"))
+    shown = []
+    assert ask(QUESTION_7, preview=shown.append).type == "refuse"
+    assert shown == []
+
+
+def test_no_preview_with_a_bill(kb, monkeypatch):
+    text = "Wie viel Franchise ist dieses Jahr schon angerechnet?"
+    numbers_then_stream(monkeypatch, numbers(1000, 300), answer_pieces(f"Dazu fehlt mir eine Angabe. {text}", "rueckfrage"))
+    shown = []
+    assert ask(QUESTION_2, preview=shown.append).type == "clarify"
+    assert shown == []
+
+
+def test_no_preview_of_the_word_that_stands_for_the_calculation_steps(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed(explanation.MARKER))
+    shown = []
+    ask(preview=shown.append)
+    assert shown == []
+
+
+def test_preview_does_not_go_on_with_a_second_draft(kb, monkeypatch):
+    drafts = iter([TWO_SENTENCES + " Sie beträgt 4321 Franken.", "Die Franchise zahlen Sie selbst. Danach folgt der Selbstbehalt."])
+
+    async def stream(url, body, headers, early):
+        text = ""
+        for piece in streamed(next(drafts)):
+            text += piece
+            assert early(text) is None
+        return None, {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(pipeline, "_stream", stream)
+    shown = []
+    result = ask(preview=shown.append)
+    assert result.guardrails == ["invented_numbers_rewritten"]
+    assert "".join(shown) == TWO_SENTENCES  # of the first draft; the answer is the second and replaces it
+    assert result.text == "Die Franchise zahlen Sie selbst. Danach folgt der Selbstbehalt." + SOURCE
+
+
+def test_answer_without_a_source_replaces_what_was_handed_on(kb, monkeypatch):
+    streaming_gateway(monkeypatch, streamed(TWO_SENTENCES, quellen="[]"))
+    shown = []
+    result = ask(preview=shown.append)
+    assert result.guardrails == ["no_source"]
+    assert shown and not result.text.startswith("".join(shown))
+
+
+@pytest.mark.parametrize(
+    ("so_far", "value"),
+    [
+        ('{"antwortart": "erklaeren", "text": "Vous pay', ("Vous pay", False)),
+        ('{"antwortart": "erklaeren", "text": "Vous payez.", "unsicher', ("Vous payez.", True)),
+        ('{"antwortart": "erklaeren", "text": "Zeile\\', ("Zeile", False)),  # half an escape sequence
+        ('{"antwortart": "erklaeren", "text": "f\\u00', ("f", False)),
+        ('{"antwortart": "erklaeren", "text": "f\\u00fcr \\"alle\\"', ('für "alle"', False)),
+        ('{"antwortart": "erklaeren", "text": null, "unsicher', None),
+        ('{"antwortart": "erklaeren", "text":', None),
+        ('{"antwortart": "erklaeren", "te', None),
+    ],
+)
+def test_text_of_a_streamed_answer_so_far(so_far, value):
+    assert pipeline._text_so_far(so_far) == value
+
+
+def test_answer_reply_drops_an_unknown_source():
+    found = prompts.AnswerReply.model_validate(reply("ok", ["franchise", "erfunden"]), context={"labels": {"franchise"}})
+    assert found.verwendete_quellen == ["franchise"]
+
+
+def test_answer_reply_with_more_than_three_sources_is_kept():
+    labels = {"franchise", "selbstbehalt", "unfall", "mycss"}
+    found = prompts.AnswerReply.model_validate(reply("ok", sorted(labels)), context={"labels": labels})
+    assert len(found.verwendete_quellen) == 4  # the pipeline keeps the first 3
+
+
+def test_answer_reply_of_the_phone_call_has_only_the_spoken_fields():
+    """The phone call's schema leaves out naechster_schritt and unsicherheit (prompts.SPOKEN_FIELDS)."""
+    full = reply("Die Franchise ist ein fester Jahresbetrag.", ["franchise"])
+    spoken = {name: full[name] for name in prompts.SPOKEN_FIELDS}
+    found = prompts.AnswerReply.model_validate(spoken, context={"labels": {"franchise"}})
+    assert (found.naechster_schritt, found.unsicherheit) == (None, None)
+    assert found.text == "Die Franchise ist ein fester Jahresbetrag."

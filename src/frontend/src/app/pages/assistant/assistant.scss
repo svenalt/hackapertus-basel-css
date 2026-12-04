@@ -66,6 +66,16 @@ mat-icon {
   }
 }
 
+// Starts the hands-free conversation (call-bar.ts).
+.call-start {
+  color: var(--ka-navy);
+}
+
+// Two buttons on the right: the same room on the left keeps the title centred.
+.header.has-call .back {
+  margin-right: 48px;
+}
+
 // --- Body and chat ------------------------------------------------------------
 
 .body {
@@ -106,6 +116,10 @@ mat-icon {
     line-height: 22px;
     font-weight: 300;
     color: var(--ka-mid);
+  }
+
+  .call-pill {
+    margin-top: 16px;
   }
 }
 
