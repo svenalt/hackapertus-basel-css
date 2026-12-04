@@ -6,6 +6,7 @@ import { AssistantApi, Question, Reply } from './assistant-api';
 import { formatDuration, toBars } from './recorder';
 
 class FakeApi {
+  newConversation = vi.fn();
   ask = vi.fn(async (question: Question): Promise<Reply> => ({
     transcript: 'text' in question ? question.text : 'gesprochen',
     answer: 'Eine Antwort.',
@@ -27,6 +28,11 @@ describe('Assistant', () => {
     const harness = await RouterTestingHarness.create('/assistent');
     return { harness, el: harness.routeNativeElement as HTMLElement };
   }
+
+  it('starts a new backend conversation each time the chat opens', async () => {
+    await open();
+    expect(api.newConversation).toHaveBeenCalledTimes(1);
+  });
 
   it('starts voice first: big microphone, question, and a way to type instead', async () => {
     const { el } = await open();

@@ -109,6 +109,11 @@ export class Assistant implements OnDestroy {
 
   private readonly draftInput = viewChild<ElementRef<HTMLInputElement>>('draftInput');
 
+  constructor() {
+    // The chat opens empty, so the backend must not see the turns of an earlier visit.
+    this.api.newConversation();
+  }
+
   protected readonly messages = signal<Message[]>([]);
   protected readonly rec = signal<RecState>('idle');
   protected readonly anim = signal<Anim>('');

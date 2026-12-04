@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable, InjectionToken } from '@angular/core';
 
 /** A question, typed or spoken. */
 export type Question = { text: string } | { audio: Blob };
@@ -13,55 +13,66 @@ export interface Reply {
 }
 
 /**
- * Demo answers from the design prototype, until the frontend calls the backend's
- * POST /ask (src/backend/README.md). Spoken questions get the script in order.
+ * Base URL of the voicebot API (src/backend). Empty: the same origin as the app; in
+ * development `ng serve` forwards /ask to the backend (proxy.conf.json).
+ */
+export const ASSISTANT_API_URL = new InjectionToken<string>('ASSISTANT_API_URL', {
+  factory: () => '',
+});
+
+/** One earlier turn, as the backend expects it in the `history` field. */
+interface Turn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+/** The fields of the POST /ask response used here (src/backend/schemas.py). */
+interface AskResponse {
+  transcript: { text: string } | null;
+  answer: { text: string; type: 'answer' | 'clarify' | 'refuse' | 'refer' };
+}
+
+/**
+ * Client for the backend's POST /ask (src/backend/README.md). The backend keeps no
+ * conversation, so this service sends the earlier turns with every question. Which
+ * answers come back (demo script, Apertus or Claude) is set in the backend with
+ * CSS_APP_BACKEND.
  */
 @Injectable({ providedIn: 'root' })
 export class AssistantApi {
-  private next = 0;
+  private readonly apiUrl = inject(ASSISTANT_API_URL);
+  private readonly language = 'de';
+  private sessionId = crypto.randomUUID();
+  private history: Turn[] = [];
+
+  /** Forgets the earlier turns: the next question starts a new conversation. */
+  newConversation(): void {
+    this.sessionId = crypto.randomUUID();
+    this.history = [];
+  }
 
   async ask(question: Question): Promise<Reply> {
-    await new Promise((resolve) => setTimeout(resolve, 'audio' in question ? 1300 : 1400));
-    if ('text' in question) {
-      const match = DEMO_SCRIPT.find(
-        (item) => item.q.toLowerCase() === question.text.toLowerCase(),
-      );
-      return match
-        ? { transcript: question.text, answer: match.a, offerHotline: !!match.hotline }
-        : { transcript: question.text, answer: FALLBACK_ANSWER, offerHotline: false };
+    const form = new FormData();
+    form.set('language', this.language);
+    form.set('session_id', this.sessionId);
+    form.set('history', JSON.stringify(this.history));
+    // Safari records mp4, other browsers webm.
+    if ('audio' in question)
+      form.set('audio', question.audio, question.audio.type.includes('mp4') ? 'frage.mp4' : 'frage.webm');
+    else form.set('text', question.text);
+
+    const response = await fetch(`${this.apiUrl}/ask`, { method: 'POST', body: form });
+    if (!response.ok) {
+      throw new Error(`POST /ask failed with ${response.status}: ${await response.text()}`);
     }
-    const item = DEMO_SCRIPT[this.next++ % DEMO_SCRIPT.length];
-    return { transcript: item.q, answer: item.a, offerHotline: !!item.hotline };
+    const { transcript, answer } = (await response.json()) as AskResponse;
+    const asked = transcript?.text ?? ('text' in question ? question.text : '');
+    this.history.push({ role: 'user', text: asked }, { role: 'assistant', text: answer.text });
+    return {
+      transcript: asked,
+      answer: answer.text,
+      // A handover (type "refer"), such as the demo's medical question, offers the hotline.
+      offerHotline: answer.type === 'refer',
+    };
   }
 }
-
-const DEMO_SCRIPT: { q: string; a: string; hotline?: boolean }[] = [
-  {
-    q: 'Ich habe seit gestern Halsschmerzen und leichtes Fieber. Was kann ich selbst tun?',
-    a:
-      'Das klingt nach einem typischen Infekt der oberen Atemwege. Was oft hilft:\n' +
-      '• viel trinken, zum Beispiel warmen Tee\n' +
-      '• Ruhe und genügend Schlaf\n' +
-      '• Lutschtabletten gegen das Kratzen im Hals\n\n' +
-      'Lassen Sie sich ärztlich beraten, wenn das Fieber länger als drei Tage dauert, über 39 °C ' +
-      'steigt oder Sie Mühe beim Atmen oder Schlucken haben.',
-    hotline: true,
-  },
-  {
-    q: 'Darf ich dazu Ibuprofen nehmen?',
-    a:
-      'Für viele Erwachsene ist Ibuprofen bei Fieber und Schmerzen geeignet. Halten Sie sich an ' +
-      'die Dosierung in der Packungsbeilage. Bei Magenproblemen, Asthma, in der Schwangerschaft ' +
-      'oder wenn Sie weitere Medikamente nehmen, fragen Sie vorher in der Apotheke nach.',
-  },
-  {
-    q: 'Wie lange bin ich ansteckend?',
-    a:
-      'Bei einer gewöhnlichen Erkältung sind Sie in den ersten Tagen am ansteckendsten. ' +
-      'Häufiges Händewaschen und Abstand zu Risikopersonen helfen, andere zu schützen.',
-  },
-];
-
-const FALLBACK_ANSWER =
-  'Danke für Ihre Frage. In diesem Prototyp steht hier eine Beispielantwort. Im fertigen ' +
-  'Assistenten erscheint an dieser Stelle die Antwort auf Ihre Frage.';

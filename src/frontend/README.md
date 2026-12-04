@@ -28,6 +28,19 @@ or, without a global Angular CLI:
 npm start
 ```
 
+The KI-Assistent page sends questions to the voicebot API (`src/backend`, see its
+README). The development server forwards `/ask` to `http://localhost:8000`
+(`proxy.conf.json`), so start the API there first. Its `CSS_APP_BACKEND` variable decides
+what answers: the demo script (default), Apertus or Claude.
+
+To run the frontend together with the API and speech-to-text in containers, run this
+from the repo root and open http://localhost:8080. In the container, nginx serves the
+built app and forwards `/ask` to the API (`nginx.conf`):
+
+```bash
+docker compose up --build
+```
+
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
 ### Opening the app from a phone on the same network
