@@ -13,6 +13,7 @@ class FakeApi {
     return {
       transcript: 'text' in question ? question.text : 'gesprochen',
       answer: 'Eine Antwort.',
+      sources: [],
       offerHotline: false,
     };
   });
@@ -150,6 +151,39 @@ describe('Assistant', () => {
       expect(replies.length).toBe(2);
       expect(replies[1].textContent?.trim()).toMatch(/^Eine Antwort\./);
     });
+  });
+
+  it('links the sources below an answer once its text is written out', async () => {
+    const url =
+      'https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/kostenbeteiligung.html';
+    api.ask.mockResolvedValueOnce({
+      transcript: 'Was zahle ich?',
+      answer: 'Zuerst die Franchise. Quelle: CSS.',
+      sources: [
+        { url, publisher: 'CSS', topic: 'Kostenbeteiligung bei der CSS mit Rechenbeispiel' },
+      ],
+      offerHotline: false,
+    });
+    const { harness, el } = await open();
+    leftButton(el).click();
+    await harness.fixture.whenStable();
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Was zahle ich?';
+    input.dispatchEvent(new Event('input'));
+    harness.fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      const link = el.querySelector<HTMLAnchorElement>('.ai .bubble.bot .sources a.source');
+      expect(link?.href).toBe(url);
+      expect(link?.target).toBe('_blank');
+      expect(link?.rel).toContain('noopener');
+      expect(link?.textContent).toContain('CSS');
+      expect(link?.textContent).toContain('Kostenbeteiligung bei der CSS mit Rechenbeispiel');
+    });
+    expect(el.querySelector('.sources')?.getAttribute('aria-label')).toBe('Quellen');
+    // An answer without sources has no list.
+    expect(el.querySelectorAll('.sources').length).toBe(1);
   });
 
   it('shows a general working line while it prepares the answer, nothing understood', async () => {

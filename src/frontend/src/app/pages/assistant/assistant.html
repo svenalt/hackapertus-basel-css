@@ -123,6 +123,29 @@
                         <span class="caret"></span>
                       }
                     </p>
+                    @if (m.sources.length && m.shown >= m.text.length) {
+                      <ul class="sources pop" [attr.aria-label]="t('chat.sources')">
+                        @for (s of m.sources; track s.url) {
+                          <li>
+                            <a
+                              class="source"
+                              matRipple
+                              [href]="s.url"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <mat-icon aria-hidden="true">open_in_new</mat-icon>
+                              <span class="source-text">
+                                <span class="source-publisher">{{ s.publisher }}</span>
+                                @if (s.topic) {
+                                  <span class="source-topic">{{ s.topic }}</span>
+                                }
+                              </span>
+                            </a>
+                          </li>
+                        }
+                      </ul>
+                    }
                     @if (m.hotline && m.shown >= m.text.length) {
                       <a mat-stroked-button class="ka-pill hotline pop" href="tel:+41582777777">
                         <mat-icon>call</mat-icon>

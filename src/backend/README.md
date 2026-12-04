@@ -94,7 +94,8 @@ curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rec
     "text": "...",
     "type": "answer",
     "language": "de",
-    "sources": [{"id": "selbstbehalt", "title": "...", "url": "https://...", "excerpt": "..."}],
+    "sources": [{"id": "selbstbehalt", "title": "...", "topic": "...", "publisher": "Bundesamt für Gesundheit",
+                 "url": "https://...", "excerpt": "..."}],
     "uncertainty": "...",
     "next_step": null,
     "calculation": null,
@@ -117,7 +118,13 @@ an answer is the calculation steps from [explanation.py](explanation.py), and
 
 `answer.sources` are the knowledge base entries the answer rests on, three at
 most. `id` is the file name of the entry in [kb/](kb/) without `.md`; the
-evaluation compares it with the entries each test case requires.
+evaluation compares it with the entries each test case requires. `url` is the
+page in the language of the answer, `publisher` who publishes that page, named
+in that language ("Bundesamt für Gesundheit", "CSS"), and `topic` the title of
+the entry in German. The app links each page below the answer, with the
+publisher as the text of the link. An answer of type `answer` also names its
+publishers in its last sentence, written by code: "Quellen: Bundesamt für
+Gesundheit und CSS."
 
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
@@ -292,7 +299,12 @@ documents only (challenge rule on external services).
      field the backend closes the connection instead of waiting for a text it
      drops, so the handover comes after about 2 s.
    - Sources are knowledge base entries the model cited; an answer of type
-     `answer` without one becomes a handover (`refer`).
+     `answer` without one becomes a handover (`refer`). An answer ends with a
+     sentence that names who publishes the pages of its sources
+     (`knowledge.PUBLISHERS`), unless the model's text names a source itself.
+     A handover the model wrote cites the contact entry first and, of the
+     entries the model cited, only other channels (`prompts.HANDOVER_SOURCES`):
+     the model named the contact in the text but cited other entries for it.
    - Every number of 10 or more in the text must occur in what the user said,
      the knowledge base or the calculation. Otherwise the answer is written once
      more, and replaced by a fixed text if it still names such a number.
@@ -573,10 +585,9 @@ Known limits:
   and an entry off the topic was cited in 14; with ids in 0 and 7. What is
   left: the model tends to fill the list to three, so the third entry is
   sometimes one the text does not use (treatment abroad for a question about a
-  first bill). In the same run, two handovers for personal data (test question
-  10, E22) cited `mycss` and `zahlungsverzug` instead of `kontakt-kundenservice`;
-  the evaluation checks the entries only for cases that require a citation, so
-  it does not count this.
+  first bill). The sentence that names the sources and the links in the app
+  name the publisher of a page, not the page: several entries link to the same
+  page of the Bundesamt für Gesundheit, which covers more than the entry does.
 - **Questions beyond the test set.** Seven questions on the entries added
   last (who pays the bill first, accident, screening, treatment abroad, unpaid
   bills, premium versus cost share, supplementary insurance) all got their

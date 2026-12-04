@@ -42,6 +42,7 @@ export const fr: Messages = {
   'chat.transcribing': 'Transcription en cours',
   'chat.showText': 'Afficher le texte',
   'chat.hideText': 'Masquer le texte',
+  'chat.sources': 'Sources',
   'chat.error': 'Désolé, cela n’a pas fonctionné. Veuillez réessayer.',
 
   // Assistant: microphone status (title, text)

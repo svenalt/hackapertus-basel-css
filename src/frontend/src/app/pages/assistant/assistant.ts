@@ -24,7 +24,7 @@ import { Cues } from '../../shared/cues';
 import { MicGlyph } from '../../shared/mic-glyph';
 import { SalusGlyph } from '../../shared/salus-glyph';
 import { showToast } from '../../shared/toast';
-import { AssistantApi, Question, Reply } from './assistant-api';
+import { AssistantApi, Question, Reply, SourceLink } from './assistant-api';
 import {
   canRecord,
   formatDuration,
@@ -95,6 +95,8 @@ interface AiMessage {
   text: string;
   shown: number;
   hotline: boolean;
+  /** The pages the answer rests on, linked below the text once it is written out. */
+  sources: SourceLink[];
 }
 
 export type Message = VoiceMessage | TextMessage | AiMessage;
@@ -700,7 +702,7 @@ export class Assistant implements OnDestroy {
     const aiId = this.nextId++;
     this.messages.update((list) => [
       ...list,
-      { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false },
+      { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false, sources: [] },
     ]);
     this.startWorking();
 
@@ -708,7 +710,7 @@ export class Assistant implements OnDestroy {
     try {
       reply = await this.api.ask(question);
     } catch {
-      reply = { transcript: '', answer: this.t('chat.error'), offerHotline: false };
+      reply = { transcript: '', answer: this.t('chat.error'), sources: [], offerHotline: false };
     }
     if (this.destroyed) return;
     if (voiceId !== undefined) {
@@ -728,6 +730,7 @@ export class Assistant implements OnDestroy {
       text,
       shown: 0,
       hotline: reply.offerHotline,
+      sources: reply.sources,
     }));
     this.ensureStream();
   }
