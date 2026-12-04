@@ -8,11 +8,30 @@ import {
 } from '@angular/router';
 import { routes } from './app.routes';
 import { I18nTitleStrategy } from './i18n/title-strategy';
+import { assistantEntry } from './shared/help-sheet/help-sheet';
 
-/** Marks the direction of a route change, so styles.scss can pick the matching animation. */
-function markTransitionDirection({ transition, to }: ViewTransitionInfo): void {
+export type TransitionKind = 'ka-vt-open' | 'ka-vt-close' | 'ka-vt-fade';
+
+/**
+ * The animation of a route change (styles.scss). The assistant opens as a circle from
+ * the help sheet's row and closes back into it, but only on that way: from and to the
+ * welcome screen with the sheet. Every other change, such as the account pages or a
+ * new chat from the account, fades.
+ */
+export function transitionKind(from: string | undefined, to: string | undefined, fromSheet: boolean): TransitionKind {
+  if (fromSheet && to === 'assistent') return 'ka-vt-open';
+  if (fromSheet && from === 'assistent' && to === '') return 'ka-vt-close';
+  return 'ka-vt-fade';
+}
+
+/** Marks the kind of a route change, so styles.scss can pick the matching animation. */
+function markTransition({ transition, from, to }: ViewTransitionInfo): void {
+  const fromPath = from.firstChild?.routeConfig?.path;
+  const toPath = to.firstChild?.routeConfig?.path;
+  const className = transitionKind(fromPath, toPath, assistantEntry.fromSheet);
+  // Past the welcome screen and the assistant, the help sheet's row is no longer where the circle starts.
+  if (toPath !== '' && toPath !== 'assistent') assistantEntry.fromSheet = false;
   const root = document.documentElement;
-  const className = to.firstChild?.routeConfig?.path === 'assistent' ? 'ka-vt-open' : 'ka-vt-close';
   root.classList.add(className);
   void transition.finished.finally(() => root.classList.remove(className));
 }
@@ -27,7 +46,7 @@ export const appConfig: ApplicationConfig = {
       withRouterConfig({ canceledNavigationResolution: 'computed' }),
       withViewTransitions({
         skipInitialTransition: true,
-        onViewTransitionCreated: markTransitionDirection,
+        onViewTransitionCreated: markTransition,
       }),
     ),
     { provide: TitleStrategy, useClass: I18nTitleStrategy },

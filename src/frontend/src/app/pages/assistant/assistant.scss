@@ -1137,18 +1137,6 @@ mat-icon {
     opacity: 1;
   }
 }
-@keyframes dot {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-    transform: translateY(0);
-  }
-  40% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
 @keyframes blink {
   50% {
     opacity: 0.2;
@@ -1160,15 +1148,6 @@ mat-icon {
   }
   to {
     background-position: 240px 0;
-  }
-}
-@keyframes nudge {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(-6px);
   }
 }
 @keyframes starting {

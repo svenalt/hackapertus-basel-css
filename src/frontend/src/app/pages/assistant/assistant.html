@@ -73,10 +73,12 @@
                           <span class="shimmer" style="width: 140px"></span>
                         </div>
                       } @else {
+                        <!-- Screen readers get the whole transcript once, not each typed character. -->
                         <p>
-                          {{ m.transcript.slice(0, m.shown) }}
+                          <span class="ka-sr-only">{{ m.transcript }}</span>
+                          <span aria-hidden="true">{{ m.transcript.slice(0, m.shown) }}</span>
                           @if (m.shown < m.transcript.length) {
-                            <span class="caret is-cyan"></span>
+                            <span class="caret is-cyan" aria-hidden="true"></span>
                           }
                         </p>
                       }
@@ -90,7 +92,7 @@
               </div>
             }
             @case ('text') {
-              <div class="user-text bubble-now">
+              <div class="user-text" [class.bubble-now]="!m.restored">
                 @if (m.attachments.length) {
                   <ng-container
                     *ngTemplateOutlet="sentFiles; context: { $implicit: m.attachments }"
@@ -115,7 +117,7 @@
               </div>
             }
             @case ('ai') {
-              <div class="ai ai-in">
+              <div class="ai" [class.ai-in]="!m.restored">
                 <div
                   class="avatar"
                   aria-hidden="true"
@@ -130,10 +132,12 @@
                   </div>
                 } @else {
                   <div class="bubble bot">
+                    <!-- Screen readers get the whole answer once, not each typed character. -->
                     <p>
-                      {{ m.text.slice(0, m.shown) }}
+                      <span class="ka-sr-only">{{ m.text }}</span>
+                      <span aria-hidden="true">{{ m.text.slice(0, m.shown) }}</span>
                       @if (m.shown < m.text.length) {
-                        <span class="caret"></span>
+                        <span class="caret" aria-hidden="true"></span>
                       }
                     </p>
                     @if (m.hotline && m.shown >= m.text.length) {

@@ -88,6 +88,8 @@ interface TextMessage {
   attachments: Attachment[];
   /** Document sent with the question, in a stored chat reopened later (downloaded from the backend). */
   document?: { id: number; filename: string };
+  /** From a stored chat: already there when the chat opens, without an entrance animation. */
+  restored?: boolean;
 }
 
 interface AiMessage {
@@ -98,6 +100,8 @@ interface AiMessage {
   text: string;
   shown: number;
   hotline: boolean;
+  /** From a stored chat: already there when the chat opens, without an entrance animation. */
+  restored?: boolean;
 }
 
 export type Message = VoiceMessage | TextMessage | AiMessage;
@@ -385,6 +389,7 @@ export class Assistant implements OnDestroy {
               text: m.text,
               attachments: [],
               document: m.document ?? undefined,
+              restored: true,
             }
           : {
               kind: 'ai',
@@ -393,6 +398,7 @@ export class Assistant implements OnDestroy {
               text: m.text,
               shown: m.text.length,
               hotline: m.answer?.type === 'refer',
+              restored: true,
             },
       ),
     );

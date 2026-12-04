@@ -426,6 +426,9 @@ describe('Assistant, stored chat', () => {
     expect(el.querySelector('.bubble.user')?.textContent).toContain('Was muss ich zahlen?');
     expect(el.querySelector('.bubble.bot')?.textContent).toContain('Sie zahlen 200 Franken.');
     expect(el.querySelector('.user-text .file-chip')?.textContent).toContain('rechnung.pdf');
+    // Already there when the chat opens: no entrance animation.
+    expect(el.querySelector('.user-text')?.classList).not.toContain('bubble-now');
+    expect(el.querySelector('.ai')?.classList).not.toContain('ai-in');
   });
 
   it('opens no stored chat when logged out', async () => {
