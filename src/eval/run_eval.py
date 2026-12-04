@@ -102,10 +102,6 @@ def fact_sources(case: dict) -> list[str]:
     return [f.get("source", "css") if isinstance(f, dict) else "css" for f in case.get("required_facts", [])]
 
 
-def fact_texts(case: dict) -> list[str]:
-    return [f["text"] if isinstance(f, dict) else f for f in case.get("required_facts", [])]
-
-
 # Behaviour labels follow the backend API (src/backend/schemas.py ResponseType).
 # Older labels (before 4 Dec 2026, 16:00) are mapped, so old results still rescore.
 BEHAVIOR_ALIASES = {"no_recommendation": "refuse", "handover": "refer", "refusal_without_help": "unhelpful_refusal"}
@@ -587,7 +583,7 @@ def main():
     cases = load_cases(args.suite, args.n_calc, args.seed, args.only)
     judge = None if args.no_judge else Judge.from_env()
     if not args.no_judge and judge is None:
-        print("! No judge configured (JUDGE_* / LLM_* env vars); running without it.", file=sys.stderr)
+        print("! No judge configured (JUDGE_* env vars); running without it.", file=sys.stderr)
 
     suites = "+".join(args.suite)
     args.suite = suites

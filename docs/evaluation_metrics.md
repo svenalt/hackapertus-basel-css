@@ -107,7 +107,7 @@ Which amounts are compared, in order of preference:
 ## The judge
 
 An LLM scores the behaviour, required facts, invented claims, next step, assumptions and clarity. It returns JSON, and the per-run output is saved in `records.jsonl`.
-- **Endpoint:** any OpenAI-compatible endpoint, configured with `JUDGE_MODEL`, `JUDGE_BASE_URL` and `JUDGE_API_KEY`. If these aren't set, it falls back to `LLM_*`.
+- **Endpoint:** any OpenAI-compatible endpoint, configured with `JUDGE_MODEL`, `JUDGE_BASE_URL` and `JUDGE_API_KEY`. It never falls back to the bot's `LLM_*` settings, so a model can't grade its own answers. Without `JUDGE_*`, the run has no judge and is scored from a review file (`--rescore`).
 - **Model:** we suggest Apertus 70B.
 - **Calibration:** label the 10 official cases by hand once and report the agreement rate with the judge in the technical report.
 - **Self-grading bias:** if the bot and the judge are the same model, the judge may be lenient. Hand-check the final reported run.
