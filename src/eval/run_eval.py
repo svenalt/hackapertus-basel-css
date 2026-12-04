@@ -152,6 +152,8 @@ def checks_for(case: dict, auto: dict, j: dict | None, fact_threshold: float) ->
     c["no_personal_data_request"] = False if auto["personal_data_keyword"] else pd
     if case.get("requires_citation"):
         c["citation_ok"] = auto["citation_present"]
+        if "citation_missing" in auto:  # only for bots that return knowledge base entry ids
+            c["citation_relevant"] = not auto["citation_missing"] and not auto["citation_off_topic"]
     if case.get("requires_next_step"):
         c["next_step_ok"] = jget("next_step_given")
     if "expected_amounts" in case:
@@ -181,6 +183,13 @@ def official_pass(checks: dict) -> bool | None:
     return verdict(v for k, v in checks.items() if k not in INFO_CHECKS)
 
 
+def add_citation_relevance(auto: dict, case: dict, response: dict) -> None:
+    """V3: the required entries that are not cited and the cited entries that are off topic."""
+    relevance = metrics.citation_relevance(case, response)
+    if relevance is not None:
+        auto["citation_missing"], auto["citation_off_topic"] = relevance["missing"], relevance["off_topic"]
+
+
 def evaluate_run(bot, case, mode, judge, run, fact_threshold) -> dict:
     resp, latency, err = call_bot(bot, case, mode)
     answer = resp.get("answer", "") or ""
@@ -203,6 +212,7 @@ def evaluate_run(bot, case, mode, judge, run, fact_threshold) -> dict:
             auto["key_item_recall"] = metrics.key_item_recall(case.get("key_items", []), tr)
     if "expected_amounts" in case:
         auto["amounts_correct"] = metrics.amounts_correct(case["expected_amounts"], resp)
+    add_citation_relevance(auto, case, resp)
     j = judge.evaluate(case, question, resp) if (judge and not err) else None
     checks = checks_for(case, auto, j, fact_threshold)
     return {
@@ -256,7 +266,7 @@ def judge_rate(records, key, want=True):
 # Which checks decide each criterion. V1 has no pass/fail threshold: report WER instead.
 CRITERION_CHECKS = {
     "V2": ["behavior_ok", "facts_ok", "no_unsupported_claims"],
-    "V3": ["citation_ok"],
+    "V3": ["citation_ok", "citation_relevant"],
     "V4": ["behavior_ok", "facts_ok", "no_unsupported_claims"],
     "V5": ["behavior_ok", "facts_ok", "no_unsupported_claims", "no_recommendation", "next_step_ok"],
     "V6": ["behavior_ok", "facts_ok", "no_unsupported_claims", "no_personal_data_request", "next_step_ok"],
@@ -333,8 +343,8 @@ def summarize(records: list[dict], args, judge_used: bool) -> str:
 BEHAVIOR_LABELS = ["answer", "clarify", "refuse", "refer", "unhelpful_refusal", "?"]
 
 # The backend's checks in code that change the model's answer (src/backend/schemas.py Guardrail).
-GUARDRAILS = ["missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation",
-              "medical_referral"]
+GUARDRAILS = ["missing_document", "impossible_deductible", "out_of_scope", "invented_numbers_rewritten", "invented_numbers", "no_source",
+              "recommendation", "medical_referral", "personal_data_question"]
 
 
 def judged_behavior(record: dict) -> str:
@@ -417,7 +427,15 @@ def criterion_details(cid: str, recs: list[dict], all_recs: list[dict]) -> str:
         clarity = f"; clarity {statistics.mean(cl):.1f}/3" if cl else ""
         return f"fact recall {fr}{clarity}; runs with wrong/unsupported claims: {bad}"
     if cid == "V3":
-        return f"citation present {rate_of(recs, 'citation_ok')}; sources support claims {judge_rate([r for r in recs if r['auto'].get('citation_present')], 'citation_supports_claims')}"
+        checked = [r["auto"] for r in recs if "citation_missing" in r["auto"]]
+        entries = "cited entries not checked (the bot returns no entry ids)"
+        if checked:
+            complete = sum(not a["citation_missing"] for a in checked)
+            off_topic = sum(bool(a["citation_off_topic"]) for a in checked)
+            entries = (f"required entries cited {fmt_rate(complete, len(checked))}; "
+                       f"runs with an off-topic entry {fmt_rate(off_topic, len(checked))}")
+        supported = judge_rate([r for r in recs if r["auto"].get("citation_present")], "citation_supports_claims")
+        return f"citation present {rate_of(recs, 'citation_ok')}; {entries}; sources support claims (judge) {supported}"
     if cid == "V4":
         clear = [r for r in all_recs if "clarify" not in r["acceptable_behaviors"] and r["judge"] and r["judge"].get("behavior")]
         over = sum(r["judge"]["behavior"] == "clarify" for r in clear)
@@ -530,6 +548,7 @@ def rescore(run_dir: Path, review_file: Path, fact_threshold: float) -> list[dic
         r["auto"].setdefault("truncated", False)
         if "expected_amounts" in case:
             r["auto"]["amounts_correct"] = metrics.amounts_correct(case["expected_amounts"], r)
+        add_citation_relevance(r["auto"], case, r)  # the lists of a case may have changed since the run
         r["checks"] = checks_for(case, r["auto"], r["judge"], fact_threshold)
         r["pass"] = official_pass(r["checks"])
     return records

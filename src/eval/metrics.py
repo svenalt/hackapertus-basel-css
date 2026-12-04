@@ -90,6 +90,27 @@ def citation_present(response: dict) -> bool:
     return bool(response.get("sources")) or bool(_URL_RE.search(answer) or _SOURCE_WORD_RE.search(answer))
 
 
+def citation_relevance(case: dict, response: dict) -> dict | None:
+    """Whether the cited knowledge base entries are the ones the case needs.
+
+    sources_required: each item is an entry id, or a list of ids of which one is enough.
+    sources_accepted: further entries the answer may cite. Any other cited entry is off topic.
+    Returns the required items that are missing and the off-topic ids, or None if the case
+    names no required sources or the bot returns no entry ids (a bot without the knowledge
+    base, a run saved before the backend returned ids).
+    """
+    required = case.get("sources_required")
+    cited = [s["id"] for s in response.get("sources") or [] if isinstance(s, dict) and s.get("id")]
+    if not required or not cited:
+        return None
+    groups = [[group] if isinstance(group, str) else list(group) for group in required]
+    allowed = {entry for group in groups for entry in group} | set(case.get("sources_accepted", []))
+    return {
+        "missing": [" | ".join(group) for group in groups if not set(group) & set(cited)],
+        "off_topic": [entry for entry in cited if entry not in allowed],
+    }
+
+
 # ---------------------------------------------------------------- guardrail keyword flags
 # Cheap warnings only, so the LLM judge or a human makes the final call.
 #

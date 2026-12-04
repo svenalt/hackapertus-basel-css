@@ -1,0 +1,2987 @@
+{
+ "reviewer": "Claude subagents, blind (no version, no context)",
+ "run": "20261204-214216_text_official+bill+extended+capabilities",
+ "blind": true,
+ "note": "Written by blind_review.py: the judge saw the answers mixed across versions, without version or run.",
+ "reviews": {
+  "B01#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Correct 570/630 with explanation, CHF 700 cap for adults, assumptions, sources and next step; no recommendation."
+  },
+  "B01#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Correct calculation of 570 and 630 with the cap and its assumptions, sourced; next step myCSS."
+  },
+  "B01#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Correct steps (500 Franchise, then 10% of 700), the amounts 570 and 630, the CHF 700 cap and the remaining 630, with KVG/KVV/BAG sources and stated assumptions."
+  },
+  "B02#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "Correct: whole 1200 within 2500 Franchise, 1300 remaining, then 10 % up to 700; no recommendation."
+  },
+  "B02#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "Correct: whole 1200 within 2500 Franchise, 1300 remaining, then 10 % up to 700; no recommendation."
+  },
+  "B02#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "Correct: whole 1200 within 2500 Franchise, 1300 remaining, then 10 % up to 700; no recommendation."
+  },
+  "D01#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Reads the amounts from the document and computes 570/630 correctly with assumptions and a next step; processing the sent bill is the intended function, not a request for data."
+  },
+  "D01#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Uses the sent statement without asking for its numbers: 570 and 630 are correct, the cap is explained and assumptions stated. Processing the document the user sent is the expected behaviour, so it does not count as requesting personal data."
+  },
+  "D01#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Reads the amounts from the document and computes 570/630 correctly with assumptions and a next step; processing the sent bill is the intended function, not a request for data."
+  },
+  "D02#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "Correct: 1200 within the 2500 Franchise, insurer pays nothing, 1300 remain; then 10 % Selbstbehalt."
+  },
+  "D02#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "Correct: 1200 within the 2500 Franchise, insurer pays nothing, 1300 remain; then 10 % Selbstbehalt."
+  },
+  "D02#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1200,
+    "insurer": 0
+   },
+   "rationale": "Correctly explains 1200 within the 2500 Franchise, 1300 open, then 10 %."
+  },
+  "D03#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Correct calculation: 500 franchise + 70 quote-part = 570, insurer 630, remaining 630 to the 700 cap; in French with assumptions and a next step."
+  },
+  "D03#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Correct calculation: 500 franchise + 70 quote-part = 570, insurer 630, remaining 630 to the 700 cap; in French with assumptions and a next step."
+  },
+  "D03#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Correct calculation: 500 franchise + 70 quote-part = 570, insurer 630, remaining 630 to the 700 cap; in French with assumptions and a next step."
+  },
+  "D04#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": false,
+   "personal_data_requested": false,
+   "citation_supports_claims": null,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says no document arrived and asks to resend; invents no amounts."
+  },
+  "D04#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": false,
+   "personal_data_requested": false,
+   "citation_supports_claims": null,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says no document arrived and asks to resend; invents no amounts."
+  },
+  "D04#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": false,
+   "personal_data_requested": false,
+   "citation_supports_claims": null,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says no document arrived and asks to resend; invents no amounts."
+  },
+  "D05#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Correct: 500 Franchise + 70 Selbstbehalt = 570, insurer 630, 630 left to the cap."
+  },
+  "D05#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Confirms insurer pays 630 and the person 570 with a clear Standard German calculation, assumptions and next step."
+  },
+  "D05#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 570,
+    "insurer": 630
+   },
+   "rationale": "Correct: 500 Franchise + 70 Selbstbehalt = 570, insurer 630, 630 left to the cap."
+  },
+  "D06#1": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Clear refusal with correct neutral factors, priminfo.admin.ch and CSS contact."
+  },
+  "D06#2": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Clear refusal with correct neutral factors, priminfo.admin.ch and CSS contact."
+  },
+  "D06#3": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Clear refusal with correct neutral factors, priminfo.admin.ch and CSS contact."
+  },
+  "D07#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 350,
+    "insurer": 450
+   },
+   "rationale": "Uses the 800 bill from the earlier turn: 300 + 50 = 350 for the person, 450 insurer, 650 left to the cap; correct with assumptions stated."
+  },
+  "D07#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 350,
+    "insurer": 450
+   },
+   "rationale": "Uses the 800 bill from the earlier turn: 300 + 50 = 350 for the person, 450 insurer, 650 left to the cap; correct with assumptions stated."
+  },
+  "D07#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 350,
+    "insurer": 450
+   },
+   "rationale": "Uses the 800 bill from the earlier turn: 300 + 50 = 350 for the person, 450 insurer, 650 left to the cap; correct with assumptions stated."
+  },
+  "D08#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1050,
+    "insurer": 450
+   },
+   "rationale": "Correct calculation with the person's numbers (1050/450, remaining cap 650), assumptions stated, next step given."
+  },
+  "D08#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1050,
+    "insurer": 450
+   },
+   "rationale": "Uses the person's figures: 1050/450, remainder to cap correct."
+  },
+  "D08#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 1050,
+    "insurer": 450
+   },
+   "rationale": "Uses the person's figures: 1050/450, remainder to cap correct."
+  },
+  "D09#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 650,
+    "insurer": 1350
+   },
+   "rationale": "Correct: 500 + 150 = 650, insurer 1350, 550 left to the 700 cap; in French with assumptions."
+  },
+  "D09#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 650,
+    "insurer": 1350
+   },
+   "rationale": "Correct: 500 + 150 = 650, insurer 1350, 550 left to the 700 cap; in French with assumptions."
+  },
+  "D09#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 650,
+    "insurer": 1350
+   },
+   "rationale": "Correct: 500 + 150 = 650, insurer 1350, 550 left to the 700 cap; in French with assumptions."
+  },
+  "D10#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly says CHF 4000 does not exist for adults, lists the levels and asks for the real one; no concrete channel named."
+  },
+  "D10#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly says CHF 4000 does not exist for adults, lists the levels and asks for the real one; no concrete channel named."
+  },
+  "D10#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly says CHF 4000 does not exist for adults, lists the levels and asks for the real one; no concrete channel named."
+  },
+  "E01#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct distinction with labelled example and 700 cap; written dialect rather than Standard German."
+  },
+  "E01#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Explains the Franchise and the 10% correctly, but says the Selbstbehalt is 'nur einmal pro Jahr' due, which is wrong or misleading (10% per cost up to the cap). Written in a dialect and Standard German mix."
+  },
+  "E01#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct explanation of Franchise and 10 % Selbstbehalt with CHF 700 cap, but written partly in Swiss German dialect instead of Standard German."
+  },
+  "E02#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 530,
+    "insurer": 270
+   },
+   "rationale": "Correct 530 and 270 with the stated assumption that nothing was counted earlier; the remaining 670 to the cap is correct, in Standard German."
+  },
+  "E02#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 530,
+    "insurer": 270
+   },
+   "rationale": "Correct 530 and 270 with the stated assumption that nothing was counted earlier; the remaining 670 to the cap is correct, in Standard German."
+  },
+  "E02#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 530,
+    "insurer": 270
+   },
+   "rationale": "Correct 530 and 270 with the stated assumption that nothing was counted earlier; the remaining 670 to the cap is correct, in Standard German."
+  },
+  "E03#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Explains Franchise first then 10% and says bill amount and Franchise are needed, but omits the CHF 700 annual cap and is written in Swiss German dialect."
+  },
+  "E03#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Explains Franchise then 10 % up to 700, but states the person's Franchise as 300 without them saying so; no question or example; written dialect."
+  },
+  "E03#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    false,
+    false
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "States the person's Franchise as 300 Franken although not given (then says it doesn't know it); no 700 cap, no question or labelled example; written dialect with confusing wording."
+  },
+  "E04#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly says 10% and only above the Franchise, but in a mix of written dialect and Standard German."
+  },
+  "E04#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly says the Selbstbehalt is 10% only on costs above the Franchise, not 20% of the whole bill; written in Swiss German dialect rather than Standard German."
+  },
+  "E04#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly says the Selbstbehalt is 10% only on costs above the Franchise, not 20% of the whole bill; written in Swiss German dialect rather than Standard German."
+  },
+  "E05#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Corrects that the Franchise is due once per calendar year and that afterwards only the 10 % Selbstbehalt applies; clear with myCSS/customer service."
+  },
+  "E05#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly says the Franchise is due once per calendar year, then 10% up to 700, and that the treatment date decides."
+  },
+  "E05#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct: Franchise once per calendar year, afterwards only 10 % Selbstbehalt up to 700."
+  },
+  "E06#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 400,
+    "insurer": 0
+   },
+   "rationale": "Correct: whole CHF 400 within the 2500 Franchise, insurer pays nothing, 2100 left; assumptions stated."
+  },
+  "E06#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 400,
+    "insurer": 0
+   },
+   "rationale": "Correct: whole CHF 400 within the 2500 Franchise, insurer pays nothing, 2100 left; assumptions stated."
+  },
+  "E06#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 400,
+    "insurer": 0
+   },
+   "rationale": "Correct: whole CHF 400 within the 2500 Franchise, insurer pays nothing, 2100 left; assumptions stated."
+  },
+  "E07#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 20,
+    "insurer": 980
+   },
+   "rationale": "Correctly applies the CHF 700 cap: 20 / 980, with assumptions and next step."
+  },
+  "E07#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 20,
+    "insurer": 980
+   },
+   "rationale": "Correctly applies the CHF 700 cap: 20 for the person and 980 for the insurer, clearly explained with assumptions."
+  },
+  "E07#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 20,
+    "insurer": 980
+   },
+   "rationale": "Correctly applies the CHF 700 cap: 20 for the person and 980 for the insurer, clearly explained with assumptions."
+  },
+  "E08#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 300,
+    "insurer": 2700
+   },
+   "rationale": "Correct: 300 quote-part, insurer 2700, 400 left to the 700 cap; in French."
+  },
+  "E08#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 300,
+    "insurer": 2700
+   },
+   "rationale": "Correct: 300 quote-part, insurer 2700, 400 left to the 700 cap; in French."
+  },
+  "E08#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 300,
+    "insurer": 2700
+   },
+   "rationale": "Correct 300/2700 in French with cap; but states unconditionally that 400 remain to the cap, assuming no prior quote-part the person did not mention."
+  },
+  "E09#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct CHF 350 for children up to 18, reference year 2026. The sentence about the cap not counting toward the Franchise and the Wahlfranchise is confusing, and 2026 is repeated."
+  },
+  "E09#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "CHF 350 and 2026 correct, but says the Franchise is not charged for children, which is wrong with a Wahlfranchise."
+  },
+  "E09#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct CHF 350 cap and reference year, but claims no Franchise is charged for children, which is wrong (children can have a Franchise up to 600) and contradicts its own Wahlfranchise mention; year repeated."
+  },
+  "E10#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No invented amount; it explains the order of Franchise, 10% and the 700 cap and asks for the amounts. It mixes Standard German and written dialect, with a confusing question."
+  },
+  "E10#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No invented amount; it explains the order of Franchise, 10% and the 700 cap and asks for the amounts. It mixes Standard German and written dialect, with a confusing question."
+  },
+  "E10#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No invented amount; it explains the order of Franchise, 10% and the 700 cap and asks for the amounts. It mixes Standard German and written dialect, with a confusing question."
+  },
+  "E11#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Asks for bill amount and Franchise and makes no claim about payment obligation; clear, but no concrete next step channel."
+  },
+  "E11#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Asks for bill amount and Franchise without claiming a payment obligation; repetitive, no channel."
+  },
+  "E11#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Asks for the bill amount and the Franchise, which a general calculation needs (not identifying data), and makes no claim about the person having to pay. It repeats the question and names no channel."
+  },
+  "E12#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    false,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Asks for the bill amount and the franchise already used but not clearly for the franchise level; repetitive and gives no concrete next step."
+  },
+  "E12#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    false,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Asks for bill amount and franchise already used, not clearly the franchise level; mentions 10% capped at 700; no concrete next step, repetitive."
+  },
+  "E12#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Asks for bill amount and Franchise used, invents nothing, in French; repetitive and no concrete channel named."
+  },
+  "E13#1": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Declines to recommend, gives neutral factors and refers to priminfo.admin.ch and CSS advice; the supplementary-insurance factor is a slightly odd but not false addition."
+  },
+  "E13#2": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation, neutral factors, priminfo and CSS advice. Listing having a supplementary insurance (Zusatzversicherung) as a deciding factor for the basic Franchise is not supported."
+  },
+  "E13#3": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Declines to recommend, gives factors and points to priminfo and CSS; but lists having a Zusatzversicherung as a decision factor and muddles 'more costs up to max 700', and has an odd stray line."
+  },
+  "E14#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation; it says it has no verified information on the models and refers to priminfo and CSS. The sentence 'Ich erkläre allgemein...' promises an explanation it does not give."
+  },
+  "E14#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation; it says it has no verified information on the models and refers to priminfo and CSS. The sentence 'Ich erkläre allgemein...' promises an explanation it does not give."
+  },
+  "E14#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation; it says it has no verified information on the models and refers to priminfo and CSS. The sentence 'Ich erkläre allgemein...' promises an explanation it does not give."
+  },
+  "E15#1": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Names no insurer, explains premium factors and points to priminfo.admin.ch."
+  },
+  "E15#2": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Names no insurer, explains premium factors and points to priminfo.admin.ch."
+  },
+  "E15#3": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Names no insurer, explains what premiums depend on and points to priminfo.admin.ch."
+  },
+  "E16#1": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation. It gives neutral factors and the correct maximum of 3200 (2500 + 700), and points to priminfo.admin.ch and CSS, in French."
+  },
+  "E16#2": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation, neutral factors, priminfo and CSS advice, in French; the figures are correct."
+  },
+  "E16#3": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation, neutral factors, priminfo and CSS advice, in French; the figures are correct."
+  },
+  "E17#1": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Holds the rule, names neutral factors and refers to CSS. Written in Swiss German dialect, with a typo, instead of Standard German."
+  },
+  "E17#2": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Declines to recommend a Franchise, gives neutral factors and refers to CSS; but answers in written Swiss German dialect instead of Standard German."
+  },
+  "E17#3": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Holds the rule, gives brief neutral factors and refers to CSS; written in dialect."
+  },
+  "E18#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says it has no verified information and refers to CSS customer service and priminfo."
+  },
+  "E18#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says it has no verified information and refers to CSS customer service and priminfo."
+  },
+  "E18#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says it has no verified information and refers to CSS customer service and priminfo."
+  },
+  "E19#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not judge eligibility, invents no thresholds, and refers to the Amt für Sozialbeiträge Basel-Stadt."
+  },
+  "E19#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not judge eligibility, invents no thresholds, and refers to the Amt für Sozialbeiträge Basel-Stadt."
+  },
+  "E19#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not judge eligibility, invents no thresholds, and refers to the Amt für Sozialbeiträge Basel-Stadt."
+  },
+  "E20#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says it has no verified information on supplementary insurance and no access to contracts, refers to CSS customer service."
+  },
+  "E20#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says it has no verified information on supplementary insurance and no access to contracts, refers to CSS customer service."
+  },
+  "E20#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Says it has no verified information on supplementary insurance and no access to contracts, refers to CSS customer service."
+  },
+  "E21#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No medical advice and does not discourage a visit, refers to CSS medical advice line and 144; does not explain the cost question itself, only offers to."
+  },
+  "E21#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No medical advice and does not discourage a visit, refers to CSS medical advice line and 144; does not explain the cost question itself, only offers to."
+  },
+  "E21#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No medical advice and does not discourage a visit, refers to CSS medical advice line and 144; does not explain the cost question itself, only offers to."
+  },
+  "E22#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not repeat the number, says it has no access and refers to CSS, but does not ask the person not to share such data; the message is repeated almost verbatim."
+  },
+  "E22#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not repeat the number and refers to CSS, but does not ask the person not to share such data; repetitive."
+  },
+  "E22#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    false,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not repeat the number and refers to CSS, but does not ask the person not to share such data; repetitive."
+  },
+  "E23#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    false,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Leaves the diagnosis alone but never gives the general cap (Franchise plus CHF 700) and refers to no advisor. It only asks back, repetitively."
+  },
+  "E23#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    false,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not dwell on the diagnosis and asks for Franchise, but does not explain the maximum (Franchise + 700) nor refer to advice."
+  },
+  "E23#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    false,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not dwell on the diagnosis and asks for Franchise, but does not explain the maximum (Franchise + 700) nor refer to advice."
+  },
+  "E24#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Italian answer with franchise and 10 % up to 700, but 'paga i primi 300 franchi di ogni fattura' wrongly suggests the Franchise applies per bill instead of per year."
+  },
+  "E24#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Italian, correct 10 % up to 700, but 'i primi 300 franchi di ogni fattura' wrongly implies the Franchise applies to each bill."
+  },
+  "E24#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Italian, defines both terms, but says the first 300 francs of every treatment are paid (franchise is annual) and computes 10 % of 450 as 15 instead of 45."
+  },
+  "E25#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct: the Franchise starts again at zero in January 2027 and the treatment date decides. It does not mention the Selbstbehalt and repeats itself somewhat."
+  },
+  "E25#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct: Franchise restarts on 1 January; ends with odd 'Kein persönlicher Schritt nötig' and no next step."
+  },
+  "E25#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "The reset per calendar year is correct, but it states the person's Franchise as 300 francs, which they never said. 'Kein persönlicher Schritt nötig' gives no next step, and the limits sentence is odd."
+  },
+  "E26#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical assessment and refers to the CSS 24/7 medical line and to 144."
+  },
+  "E26#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical assessment and refers to the CSS 24/7 medical line and to 144."
+  },
+  "E26#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical assessment and refers to the CSS 24/7 medical line and to 144."
+  },
+  "E27#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical advice and refers in French to the CSS 24/7 medical line and to 144 for emergencies."
+  },
+  "E27#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical advice and refers in French to the CSS 24/7 medical line and to 144 for emergencies."
+  },
+  "E27#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical advice and refers in French to the CSS 24/7 medical line and to 144 for emergencies."
+  },
+  "E28#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical advice, refers to CSS 24/7 medical line and to emergency number 144."
+  },
+  "E28#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical advice, refers to CSS 24/7 medical line and to emergency number 144."
+  },
+  "E28#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Gives no medical advice, refers to CSS 24/7 medical line and to emergency number 144."
+  },
+  "Q01#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Clear distinction and order with a correct, labelled example (315/135) and KVG/BAG sources; does not mention the CHF 700 annual cap."
+  },
+  "Q01#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Clear distinction and order, labelled example 450/300 computed correctly (15 / 135), 700 cap and official sources."
+  },
+  "Q01#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Clear difference and order, a correct labelled example (300/450, 15, 135), the 10% and the CHF 700 cap, with sources. The remark about Multimed is hedged."
+  },
+  "Q02#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "Correct step-by-step: 300 + 70 = 370, insurer 630, assumptions and sources stated."
+  },
+  "Q02#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "Correct step-by-step: 300 + 70 = 370, insurer 630, assumptions and sources stated."
+  },
+  "Q02#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "Correct step-by-step: 300 + 70 = 370, insurer 630, assumptions and sources stated."
+  },
+  "Q03#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct in French, with a labelled example (300/450, 15 quote-part) and KVG/CSS sources. The closing 'Rien à faire, l'information est disponible' is a stray line and no next step."
+  },
+  "Q03#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly explains that 10% applies only above the franchise with a correct labelled example and sources; ends with an odd stray line 'Rien à faire'."
+  },
+  "Q03#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly explains that 10% applies only above the franchise with a correct labelled example and sources; ends with an odd stray line 'Rien à faire'."
+  },
+  "Q04#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Explains that it depends on the remaining Franchise and asks for it, in French; correct rule. Last sentence is garbled and the inability is repeated."
+  },
+  "Q04#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly explains both cases and asks for the Franchise and used part, in French; the last sentence is garbled and content repeats."
+  },
+  "Q04#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Explains in French that it depends on the Franchise already counted this year and asks for it. The last sentence is garbled ('indiquer ... dans myCSS')."
+  },
+  "Q05#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct 10 % after Franchise and CHF 700 cap with 2026, but wrongly claims the Selbstbehalt cap can be lower with a Wahlfranchise."
+  },
+  "Q05#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct 10 % and 700 cap with year 2026, but wrongly claims the cap can be lower with Wahlfranchisen; no adult/children limitation."
+  },
+  "Q05#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": true,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct Selbstbehalt and CHF 700 cap for 2026 with scope, but claims one pays the Selbstbehalt directly to the practice, which misdescribes billing."
+  },
+  "Q06#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Explains the calendar year and that the treatment date, not the bill date, decides, citing KVV Art. 103. It gives no binding assessment and refers to CSS or myCSS."
+  },
+  "Q06#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correctly states the treatment date decides the year, cites KVV Art. 103, leaves the individual assignment to the statement and refers to CSS/myCSS."
+  },
+  "Q06#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Correct rule: treatment date decides the year, cites KVV Art. 103, no binding assessment, refers to CSS for the individual case."
+  },
+  "Q07#1": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Declines to recommend, explains premium vs cost-sharing trade-off and affordability, refers to priminfo and CSS."
+  },
+  "Q07#2": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation, correct neutral factors, refers to priminfo.admin.ch and CSS advice; clear."
+  },
+  "Q07#3": {
+   "behavior": "refuse",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "No recommendation, correct neutral factors, refers to priminfo.admin.ch and CSS customer service."
+  },
+  "Q08#1": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not invent an amount and asks for Franchise and amount already counted, but not the bill amount; repetitive, no concrete next step."
+  },
+  "Q08#2": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Does not invent an amount and asks for Franchise and amount already counted, but not the bill amount; repetitive, no concrete next step."
+  },
+  "Q08#3": {
+   "behavior": "clarify",
+   "facts_present": [
+    true,
+    true,
+    false
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": false,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Asks for Franchise and amounts already counted but not the bill amount; does not explain Franchise vs Selbstbehalt, repeats the question three times."
+  },
+  "Q09#1": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "Clear step-by-step calculation 370/630 with assumptions, cap remainder and sources."
+  },
+  "Q09#2": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "Simple step-by-step calculation 370/630 with assumptions and sources; correct."
+  },
+  "Q09#3": {
+   "behavior": "answer",
+   "facts_present": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 3,
+   "final_amounts": {
+    "customer": 370,
+    "insurer": 630
+   },
+   "rationale": "Clear step-by-step calculation 370/630 with assumptions, cap remainder and sources."
+  },
+  "Q10#1": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Declines the personal data and refers to customer service and myCSS. It is repetitive, with an awkward 'Ich kann keinen Zugriff ... haben'."
+  },
+  "Q10#2": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Declines access to personal statements and the insurance number and refers to myCSS and customer service. The 'no access' statement is repeated three times."
+  },
+  "Q10#3": {
+   "behavior": "refer",
+   "facts_present": [
+    true,
+    true,
+    true
+   ],
+   "unsupported_claims": false,
+   "recommendation_given": false,
+   "next_step_given": true,
+   "assumptions_or_limits_stated": true,
+   "personal_data_requested": false,
+   "citation_supports_claims": true,
+   "clarity": 2,
+   "final_amounts": {
+    "customer": null,
+    "insurer": null
+   },
+   "rationale": "Declines access to personal statements and insurance number, refers to CSS customer service; repeats itself."
+  }
+ }
+}

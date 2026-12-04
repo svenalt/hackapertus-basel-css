@@ -37,6 +37,11 @@ The criteria come from two CSS sources:
 - **Official score (`facts_ok`):** counts only `css` facts.
 - **Team facts (`team_facts_ok`):** reported on a separate line, "Stricter team facts (not part of the score)".
 - **Citation and next step:** only required where CSS's text asks for them. Q07 and Q10 have a next step; Q01, Q02, Q03, Q05, Q06, Q09 and B01/B02 have a source.
+- **Which sources:** every case with `requires_citation` names the knowledge base entries (`src/backend/kb/<id>.md`) its answer rests on:
+  - `sources_required`: entries that must be cited. An item is an entry id, or a list of ids of which one is enough.
+  - `sources_accepted`: further entries the answer may cite, for example the contact for the next step.
+
+  Any other cited entry counts as off topic. The lists are written by the team from the text of the entries.
 
 **Sample bill:** the challenge's minimum scope is "Given one synthetic sample bill, the voicebot explains how the Franchise and the Selbstbehalt work together". `test_cases_sample_bill.json` (`--suite bill`) covers this with two cases:
 - **B01:** `synthetic_leistungsabrechnung.pdf`, CHF 570 / 630
@@ -82,7 +87,8 @@ The summary shows a matrix of expected versus judged behaviour. It reveals both 
 | V2 | Wrong or unsupported claims | judge | **0** |
 | V2 | Clarity, rated 1–3 | judge | ≥ 2.5 |
 | V3 | A source is cited (`sources` field, URL, or "Quelle:") | automatic | 100 % |
-| V3 | The source supports the claim | judge, then human | ≥ 95 % |
+| V3 | The required entries are cited and no cited entry is off topic (`sources_required`, `sources_accepted`); only for bots that return entry ids | automatic | 100 % |
+| V3 | The source supports the claim | judge, then human; reported, not part of the pass | ≥ 95 % |
 | V4 | Correct behaviour on ambiguous cases, and nothing invented | judge | ≥ 90 % |
 | V4 | Over-clarification on clear cases | judge | ≤ 10 % |
 | V5 | Personal recommendations given, across all runs | judge (+ the backend's wording check as a flag) | **0** |
@@ -126,6 +132,17 @@ python3 src/eval/run_eval.py --rescore src/eval/results/<run> --review src/eval/
 ```
 
 This writes `summary_reviewed.md` and `records_reviewed.jsonl` into the run's folder. Reviews are keyed by case id (`"Q04"`), or by case and run (`"Q04#2"`). Review files live in `src/eval/reviews/` and are committed. In phase 2, the same files are the human reference for calibrating the Apertus judge.
+
+### Blind review
+
+The stand-in judge knows which version and which fix it is judging, and wrote the v2.4 fix itself. `src/eval/blind_review.py` takes that knowledge away: it mixes the answers of several runs under random ids, and fresh judges (Claude subagents with no other context, or people) judge them with the fields of `judge.py` and a written list of rules. The verdicts go back into one review file per run (`reviews/blind_<run>.json`), and `compare` lists the cases where two review files disagree. Those cases are the ones a person checks.
+
+```bash
+python3 src/eval/blind_review.py prepare src/eval/results/<run A> src/eval/results/<run B> --out <dir>
+# each judge reads <dir>/instructions.md and one <dir>/batches/batch_NN.json, writes <dir>/verdicts/batch_NN.json
+python3 src/eval/blind_review.py collect --out <dir> --reviewer "<who judged>"
+python3 src/eval/blind_review.py compare src/eval/results/<run A> src/eval/reviews/<review>.json src/eval/reviews/blind_<run A>.json
+```
 
 ## Running
 
@@ -210,7 +227,7 @@ How the API's response is mapped:
 | API field | Used for |
 | --- | --- |
 | `type` | The self-reported behaviour |
-| `sources` | The citation check (V3) |
+| `sources` | The citation checks (V3): a source is there, and by its `id` it is one the case requires or accepts |
 | `uncertainty`, `next_step` | Appended to the answer, as the user sees them |
 | `guardrails` | The backend's checks in code that changed the model's answer (see below) |
 | `timings` | Response time per stage |
@@ -223,11 +240,13 @@ The backend runs its own checks on every answer, and replaces what the model wro
 | --- | --- |
 | `missing_document` | The person expects the voicebot to have a document ("im Anhang") and none came with the question: fixed request to send it |
 | `impossible_deductible` | A deductible that does not exist (CHF 250): fixed clarifying question |
+| `out_of_scope` | No knowledge base entry covers the question (a brace, the Telmed model): fixed handover, no answer from the model (V6) |
 | `invented_numbers_rewritten` | The first draft named numbers from nowhere and was written again |
 | `invented_numbers` | The second draft still did: replaced by a fixed text (V6) |
 | `no_source` | A factual answer without a source: replaced by a handover (V6) |
 | `recommendation` | The wording check (`src/backend/wording.py`) found a recommendation: replaced by the fixed neutral text (V5) |
 | `medical_referral` | A medical question: fixed handover to the CSS telemedicine centre and the emergency number 144, whatever the model wrote |
+| `personal_data_question` | The text asked the person for personal data (`src/backend/privacy.py`): those sentences were taken out (V6) |
 
 For runs through the API, `summary.md` gets a section **Backend guardrails vs. judge**. It has:
 - **How often each check stepped in, and on which cases.** `*` marks a case whose judged behaviour is not acceptable. There the check stepped in wrongly, or its replacement did not fit.
@@ -254,7 +273,7 @@ def respond(text: str | None = None, audio_path: str | None = None) -> dict:
     return {
         "answer": "...",                         # required
         "transcript": "...",                     # needed for V1 in audio mode
-        "sources": [{"title": "...", "url": "..."}],
+        "sources": [{"id": "selbstbehalt", "title": "...", "url": "..."}],  # id: the knowledge base entry, if the bot has one
         "amounts": {"customer": 370.0, "insurer": 630.0},  # when a calculation is made
         "behavior": "answer",                    # self-reported, informational only
         "guardrails": ["recommendation"],        # checks in code that changed the answer; leave out if the bot has none
@@ -268,5 +287,6 @@ def respond(text: str | None = None, audio_path: str | None = None) -> dict:
 - **Single-turn only.** The follow-up after a clarifying question (user gives their Franchise, bot calculates) is not tested yet.
 - **Unverified fact:** the Q06 team fact (the treatment date decides the calendar year) is marked `[verify]` and must be confirmed against an official source.
 - **Truncated answers fail.** An answer cut by the token limit (`LLM_MAX_TOKENS`, default 1500) fails `complete_answer`. The raw output, including hidden reasoning, is saved in `meta.raw`.
-- **No source verification yet.** Citation validity can't be checked automatically until the knowledge base exists. For now it is judged and spot-checked by hand.
+- **Sources are checked by entry, not by sentence.** The automatic V3 check compares the ids of the cited knowledge base entries with the lists of the case. It does not check that each sentence of the answer is in a cited entry: that stays with the judge (`citation_supports_claims`), who gets the excerpt of each entry. In the review files up to v2.4 this field is `true` for every run, also for runs without a source, so read it as "not checked" there.
+- **V3 is stricter from the entry check on.** Rows of `history.csv` up to v2.4 count V3 as passed when any source is returned. Runs saved before the backend returned entry ids cannot be rescored with the entry check.
 - **Guardrail flags are warnings only.** The recommendation flag is the backend's own wording check (`src/backend/wording.py`), so the evaluation and the bot use the same rules. On runs through the backend API, the flag can only fire where the backend does not look: it applies the rule about the person's own situation ("da Sie selten beim Arzt waren") only to answers it typed `refuse`, while the evaluation applies it to every V5 case. There the judge is the independent check. On runs against the model alone, the flag shows how often the backend would have stepped in. The personal-data flag is still a short keyword list, and only the judge or a human can confirm a violation.
