@@ -19,6 +19,10 @@ When the question speaks of a document that was sent ("im Anhang") and none came
 with it, a short call before all of that settles whether the person expects the
 voicebot to have it. If so, the reply is the fixed request to send it.
 
+A statement of benefits that came with the question already prints what the
+person and the insurer pay. statement.py reads those amounts without a model,
+and the calculator only repeats the split from them.
+
 Every amount in the answer must occur in the question, the knowledge base or the
 calculation. Apertus invented examples in test runs ("Franchise von 250
 Franken"), so an answer with such a number is written once more, and replaced
@@ -48,6 +52,7 @@ import httpx
 import explanation
 import knowledge
 import prompts
+import statement
 import wording
 from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, cost_share
 from schemas import Answer, Calculation, Guardrail, Source, Transcript, Turn
@@ -296,8 +301,13 @@ async def _chat_json(
 
 
 def _normalise_digits(text: str) -> str:
-    """1'370, 1’370 and 1 370 become 1370, so amounts compare as plain digits."""
-    return re.sub(r"(?<=\d)['’\u202f\u00a0 ](?=\d{3})", "", text)
+    """1'370, 1’370 and 1 370 become 1370, so amounts compare as plain digits.
+
+    Not after decimals: in the row "180.00 180.00" of a statement the space
+    separates two columns. Read as one number, neither amount was known to the
+    check against invented numbers, and an answer that named them was dropped.
+    """
+    return re.sub(r"(?<=\d)(?<![.,]\d)(?<![.,]\d\d)['’\u202f\u00a0 ](?=\d{3})", "", text)
 
 
 def _numbers_in(text: str) -> set[Decimal]:
@@ -350,9 +360,11 @@ def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[st
 
     An amount counts only if it occurs in given, what the person said or showed
     in a document: the small model sometimes invents a deductible or writes 0
-    for a missing one. The level of the deductible must be in own, the person's
-    own words: on a statement, the amount next to "Franchise" is the part of
-    that bill that went to the deductible, not its level.
+    for a missing one. The level of the deductible and what was paid before
+    must be in own, the person's own words: on a statement, the amount next to
+    "Franchise" is the part of that bill that went to the deductible, not its
+    level, and the amounts for the year include the statement itself. So only
+    the bill amount may come from a document.
     """
     stated = _numbers_in(given)
     amounts = {
@@ -360,8 +372,8 @@ def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[st
         for field in prompts.NUMBER_FIELDS
         if numbers.get(field) is not None and Decimal(str(numbers[field])) in stated
     }
-    if amounts.get("franchise_chf") not in _numbers_in(own):
-        amounts.pop("franchise_chf", None)
+    said = _numbers_in(own)
+    amounts = {field: amount for field, amount in amounts.items() if field == "rechnung_chf" or amount in said}
     child = numbers.get("kind") is True
     invoice, deductible = amounts.get("rechnung_chf"), amounts.get("franchise_chf")
     if not invoice or deductible is None or (deductible == 0 and not child):
@@ -502,8 +514,12 @@ async def answer(
     from the voicebot's turns, which may name the amounts of an example. For the
     check against invented numbers, the numbers of all earlier turns are known.
 
-    document is the text of a document the person sent (documents.py). Its
-    amounts count as stated by the person, so the total of a bill can be split.
+    document is the text of a document the person sent (documents.py). The
+    total of a bill on it counts as stated by the person, so it can be split.
+    A statement of benefits prints the split itself: statement.py reads it, and
+    the calculation is the one on the statement, whatever else the person said
+    about that bill. Only a bill of another amount that the person describes
+    in the current question is calculated instead.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -534,18 +550,21 @@ async def answer(
                 )
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
     own = "\n".join(stated)  # the person's own words
-    given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
+    # A statement whose printed amounts add up is read in code; the number extraction does not get it.
+    printed = statement.read(document) if document else None
+    shown = None if printed else document
+    given = "\n".join(stated + ([shown] if shown else []))  # what the person said, or showed in another document
     said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
     bill = None
     if re.search(r"\d", given):
         try:
             numbers = await _chat_json(
                 prompts.NUMBERS_SYSTEM,
-                prompts.numbers_user(stated, _question_asked(history), document),
+                prompts.numbers_user(stated, _question_asked(history), shown),
                 prompts.NUMBERS_SCHEMA,
                 "zahlen",
                 max_tokens=150,
-                model=_numbers_model(stated, document),
+                model=_numbers_model(stated, shown),
             )
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
@@ -574,6 +593,19 @@ async def answer(
                     guardrails=["impossible_deductible"],
                 )
             bill = _split_bill(numbers, given, own)
+    if printed:
+        # Another bill is one of another amount that this question names. A bill from an
+        # earlier turn, before the statement came, is not what the person asks about now.
+        another = bill and bill[0].invoice != printed.total and bill[0].invoice in _numbers_in(question)
+        if not another:
+            # Nothing is assumed: the statement says what counted before and gives the cap.
+            share = statement.split(printed)
+            bill = (share, []) if share else None
+            log.info(
+                "session %s: statement read in code, %s",
+                session_id or "-",
+                "the calculator gives its amounts" if share else "the calculator does not give them, no calculation",
+            )
 
     sources = knowledge.labels()
 
