@@ -1,0 +1,26 @@
+<main class="welcome">
+  <button
+    mat-icon-button
+    class="help"
+    aria-label="Hilfe und Kontakt"
+    (click)="openHelp()"
+  >
+    <mat-icon>help</mat-icon>
+  </button>
+
+  <header class="brand">
+    <span class="wordmark logo">myCSS</span>
+    <span class="tag">Prototyp</span>
+    <h1>Willkommen zurück</h1>
+  </header>
+
+  <section class="actions">
+    <button mat-flat-button class="gradient-button login" (click)="login()">Login</button>
+    <a class="link" href="#" (click)="$event.preventDefault()">Noch nicht registriert?</a>
+  </section>
+
+  <footer class="legal">
+    <a href="#" (click)="$event.preventDefault()">Datenschutz</a>
+    <a href="#" (click)="$event.preventDefault()">Cookie Policy</a>
+  </footer>
+</main>

@@ -36,4 +36,33 @@ body {
   margin: 0;
   height: 100%;
 }
-/* You can add global styles to this file, and also import other style files */
+// Look inspired by the myCSS app: white surfaces, navy text, cyan accent,
+// blue gradient for the main action.
+:root {
+  --app-navy: #102a6b;
+  --app-navy-soft: #3d5a9e;
+  --app-cyan: #12a3e0;
+  --app-gradient: linear-gradient(90deg, #36399a 0%, #0465ad 100%);
+  --app-bg-soft: #f3f6fb;
+  --app-max-width: 960px;
+}
+
+body {
+  color: var(--app-navy);
+}
+
+// Text wordmark standing in for a logo.
+.wordmark {
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--app-cyan);
+  line-height: 1;
+}
+
+// Main call-to-action button with the gradient of the myCSS login button.
+.gradient-button.mat-mdc-unelevated-button {
+  background: var(--app-gradient);
+  color: #fff;
+  border-radius: 6px;
+}

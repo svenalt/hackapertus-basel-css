@@ -1,0 +1,84 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: #fff;
+}
+
+.welcome {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 72px 24px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.help {
+  position: absolute;
+  top: 16px;
+  right: 12px;
+  color: var(--app-navy);
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  .logo {
+    font-size: 72px;
+  }
+
+  .tag {
+    margin-top: 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--app-navy-soft);
+  }
+
+  h1 {
+    margin: 28px 0 0;
+    font-weight: 300;
+    font-size: 34px;
+    color: var(--app-navy);
+  }
+}
+
+.actions {
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+
+  .login {
+    width: 100%;
+    height: 52px;
+    font-size: 16px;
+  }
+}
+
+.link {
+  color: var(--app-navy);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.legal {
+  margin-top: 96px;
+  display: flex;
+  gap: 40px;
+
+  a {
+    color: var(--app-navy-soft);
+    font-size: 14px;
+    text-decoration: none;
+  }
+}
