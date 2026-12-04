@@ -255,7 +255,11 @@ documents only (challenge rule on external services).
      federal premium calculator, and the invitation to contact the CSS
      customer service centre for personal advice. The rules are below.
 
-All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`).
+All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`), unless `LLM_NAME_SMALL`
+is set. Then the small model copies the numbers of a first question that came
+without a document, about five times faster. In follow-up turns, with a
+document, for the check for a missing document and for the answer, the large
+model stays: see "Small model for the numbers" below.
 
 ### Rules against recommendations
 
@@ -282,6 +286,38 @@ replace the whole answer: with a finding, nothing of the model's text is kept.
 
 The knowledge base, its sources and the rules for new entries are described in
 [kb/README.md](kb/README.md).
+
+### Small model for the numbers
+
+`uv run python eval_small_model.py` compares the configuration with
+`LLM_NAME_SMALL` with the large model alone, on what the pipeline makes of the
+copied numbers: the cost share, a deductible that does not exist, or no
+calculation. The 72 cases are 28 hand-written ones
+([eval_small_model_cases.json](eval_small_model_cases.json): dialect, four
+languages, children, used-up deductibles, digits that are no amounts,
+follow-up turns, documents), the 14 cases of [src/eval](../eval) with digits
+in the question, and 30 generated calculation questions. It exits with 1 if
+the small model costs a case. Run on 4 December 2026 on the CSCS inference
+service, `swiss-ai/Apertus-v1.5-8B` against `swiss-ai/Apertus-v1.5-70B`:
+
+| | 70B alone | with 8B |
+| --- | --- | --- |
+| Cases right | 71 of 72 | 71 of 72 |
+| Median time of the call, on the 66 cases the small model answers | 4.8 s | 0.9 s |
+| The 10 test questions through the whole pipeline | 10 of 10 | 10 of 10 |
+
+The one case wrong with both is a statement sent as a document: the amount
+deducted as deductible on it (CHF 150) is taken for the level of the
+deductible, and the reply asks about a deductible that does not exist.
+
+`--all` gives the small model every case, and the check for a missing
+document as well. That is where it was worse, which is why the pipeline does
+not use it there:
+
+| Task | 70B | 8B |
+| --- | --- | --- |
+| Numbers, all 72 cases | 71 | 69: a bare "500" was not taken as the reply to the question about the deductible, and the bill amount was lost when the person corrected the deductible |
+| Missing document, 16 questions | 14 | 13: two questions about a document "im Anhang" were not recognised |
 
 ### Results on the test set
 
@@ -369,6 +405,7 @@ Known limits:
 | `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus: the Keera gateway (`https://gateway.keera.ch/api/v1`) or the CSCS inference service (`https://api.inference.cscs.ch/v1`) |
 | `LLM_API_KEY` | none | Key for that endpoint; each endpoint has its own |
 | `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer. The default is the name on the Keera gateway; on CSCS the model is `swiss-ai/Apertus-v1.5-70B` |
+| `LLM_NAME_SMALL` | unset: `LLM_NAME` | Smaller model on the same endpoint that copies the numbers of a first question: `apertus-v1-5-8b` on the Keera gateway, `swiss-ai/Apertus-v1.5-8B` on CSCS |
 | `LLM_TIMEOUT_SECONDS` | `90` | Timeout per model call |
 | `KB_DIR` | `kb` next to the code | Folder with the knowledge base entries |
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |

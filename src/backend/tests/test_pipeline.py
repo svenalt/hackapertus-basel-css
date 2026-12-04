@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -626,9 +628,68 @@ def test_corrected_deductible_is_calculated_with(kb, monkeypatch):
 
 def test_one_model_for_numbers_and_answer(kb, monkeypatch):
     monkeypatch.setenv("LLM_NAME", "apertus-test")
+    monkeypatch.delenv("LLM_NAME_SMALL", raising=False)
     calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
     ask(QUESTION_2)
     assert [call["model"] for call in calls] == ["apertus-test", "apertus-test"]
+
+
+def test_small_model_copies_the_numbers_of_a_first_question_and_the_large_one_answers(kb, monkeypatch):
+    monkeypatch.setenv("LLM_NAME", "apertus-large")
+    monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    assert ask(QUESTION_2).calculation.insured_pays_chf == 370
+    assert [(call["name"], call["model"]) for call in calls] == [("zahlen", "apertus-small"), ("antwort", "apertus-large")]
+
+
+def test_large_model_copies_the_numbers_in_a_follow_up_turn(kb, monkeypatch):
+    # The small model did not take a bare "300" as the reply to the question about the deductible.
+    monkeypatch.setenv("LLM_NAME", "apertus-large")
+    monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken.", ["Q1"]), numbers(1000, 300))
+    history = [("user", "Ich habe eine Rechnung von 1000 Franken."), ("assistant", "Wie hoch ist Ihre Franchise?")]
+    assert ask("300", history).calculation.insured_pays_chf == 370
+    assert [(call["name"], call["model"]) for call in calls] == [("zahlen", "apertus-large"), ("antwort", "apertus-large")]
+
+
+def test_which_model_copies_the_numbers(monkeypatch):
+    monkeypatch.setenv("LLM_NAME", "apertus-large")
+    monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
+    assert pipeline._numbers_model(["Rechnung 1000, Franchise 300"], None) == "apertus-small"
+    assert pipeline._numbers_model(["Rechnung 1000", "300"], None) == "apertus-large"
+    assert pipeline._numbers_model(["Meine Franchise ist 300"], "Total CHF 200.00") == "apertus-large"
+    monkeypatch.delenv("LLM_NAME_SMALL")
+    assert pipeline._numbers_model(["Rechnung 1000, Franchise 300"], None) == "apertus-large"
+
+
+def test_large_model_checks_for_a_missing_document(kb, monkeypatch):
+    # The small model was worse at it than the large one (eval_small_model.py --all).
+    monkeypatch.setenv("LLM_NAME", "apertus-large")
+    monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
+    models = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+        models.append((name, model))
+        return {"dokument_erwartet": True, "sprache": "de"}
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    assert ask("Was bedeutet die Abrechnung im Anhang?").guardrails == ["missing_document"]
+    assert models == [("dokument", "apertus-large")]
+
+
+def test_cases_of_the_small_model_test_are_usable():
+    import eval_small_model
+    import prompts
+
+    cases = json.loads(Path(eval_small_model.__file__).with_name("eval_small_model_cases.json").read_text(encoding="utf-8"))
+    assert len({case["id"] for case in cases["numbers"] + cases["documents"]}) == len(cases["numbers"]) + len(cases["documents"])
+    for case in cases["numbers"]:
+        assert re.search(r"\d", "\n".join(case["stated"] + [case.get("document") or ""])), case["id"]  # else no call is made
+        assert eval_small_model.expected_outcome(case["expected"])[0] in ("split", "impossible", "none")
+    for case in cases["documents"]:
+        assert prompts.DOCUMENT_CUE.search(case["question"]), case["id"]  # else the check does not run
+    # The cost share is computed from the stated amounts: 800 francs, deductible 300, nothing paid before.
+    assert eval_small_model.expected_outcome({"split": {"rechnung": 800, "franchise": 300}}) == ("split", 350)
 
 
 MEDICAL = "Ich habe seit drei Tagen Brustschmerzen. Was soll ich tun?"

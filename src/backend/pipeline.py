@@ -365,6 +365,22 @@ def _split_bill(numbers: dict, question: str) -> tuple[CostShare, list[str]] | N
     return cost_share(invoice, deductible, deductible_paid, copay_paid, child=child), assumptions
 
 
+def _numbers_model(stated: Sequence[str], document: str | None) -> str:
+    """The model that copies the amounts out of what the person said.
+
+    LLM_NAME_SMALL for a first question without a document, if it is set; LLM_NAME
+    otherwise. On 66 such questions Apertus 8B led to the same result as 70B in
+    every case, in about a second instead of 4 to 10. In follow-up turns it was
+    worse: it did not take a bare "500" as the reply to the question about the
+    deductible, and lost the bill amount when the person corrected the deductible.
+    eval_small_model.py repeats the comparison.
+    """
+    large = os.environ.get("LLM_NAME", "apertus-v1-5-70b")
+    if len(stated) == 1 and not document:
+        return os.environ.get("LLM_NAME_SMALL") or large
+    return large
+
+
 def _mentions(text: str, amount: Decimal) -> bool:
     """Whether the text names the amount, written as 1370, 1'370, 1 370 or 1370.50."""
     digits = _normalise_digits(text)
@@ -483,7 +499,7 @@ async def answer(
                 prompts.NUMBERS_SCHEMA,
                 "zahlen",
                 max_tokens=150,
-                model=model,
+                model=_numbers_model(stated, document),
             )
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
