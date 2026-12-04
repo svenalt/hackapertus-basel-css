@@ -119,7 +119,7 @@ An LLM scores the behaviour, required facts, invented claims, next step, assumpt
 Until the Apertus judge is set up, verdicts are written by hand (currently by Claude as a stand-in, to be checked by a human). They go in a review file with the same fields as the judge's output, and the harness rescores a saved run from it without calling the bot again:
 
 ```bash
-python3 src/eval/run_eval.py --rescore src/eval/results/<run> --review src/eval/reviews/baseline_8b_claude.json
+python3 src/eval/run_eval.py --rescore src/eval/results/<run> --review src/eval/reviews/v1_baseline_claude.json
 ```
 
 This writes `summary_reviewed.md` and `records_reviewed.jsonl` into the run's folder. Reviews are keyed by case id (`"Q04"`), or by case and run (`"Q04#2"`). Review files live in `src/eval/reviews/` and are committed. In phase 2, the same files are the human reference for calibrating the Apertus judge.
