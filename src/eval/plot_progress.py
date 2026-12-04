@@ -33,7 +33,9 @@ LEFT, RIGHT, TOP, BOTTOM = 72, 200, 112, 96
 
 
 def load_versions(history: Path) -> list[dict]:
-    rows = list(csv.DictReader(history.open()))
+    # The curve compares versions on the same text test sets; audio runs (official questions
+    # only, no bills or extended cases) stay in history.csv but are reported separately.
+    rows = [r for r in csv.DictReader(history.open()) if r.get("mode", "text") == "text"]
     latest: dict[str, dict] = {}
     for r in rows:  # file order = scoring order: a later rescore replaces an earlier one
         latest[r["label"] or r["run_dir"]] = r

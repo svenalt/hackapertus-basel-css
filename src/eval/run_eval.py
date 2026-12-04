@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import inspect
 import json
 import os
 import statistics
@@ -85,6 +86,9 @@ def call_bot(bot, case: dict, mode: str) -> tuple[dict, float, str | None]:
         kwargs = {"audio_path": str(REPO / "data" / case["audio"])}
     else:
         kwargs = {"text": case["reference_text"]}
+    # The app always sends the user's app language; bots that take it get the case's language.
+    if "language" in inspect.signature(bot).parameters and case.get("language"):
+        kwargs["language"] = case["language"]
     t0 = time.perf_counter()
     try:
         resp, err = bot(**kwargs) or {}, None
@@ -470,7 +474,23 @@ def rescore(run_dir: Path, review_file: Path, fact_threshold: float) -> list[dic
 # ---------------------------------------------------------------- main
 
 
+def load_dotenv(path: Path = REPO / ".env") -> None:
+    """Read KEY=value lines from the git-ignored .env (see .env.example) into the
+    environment. Variables that are already set win, so LLM_BACKEND=local etc. on the
+    command line still decide. Values are never printed."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if value and key.strip() not in os.environ:
+            os.environ[key.strip()] = value.strip().strip('"').strip("'")
+
+
 def main():
+    load_dotenv()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bot", help="path/to/bot.py[:function], default function 'respond'")
     ap.add_argument("--rescore", help="existing results folder: recompute checks and summary, no bot call")
