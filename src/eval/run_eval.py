@@ -22,7 +22,9 @@ import json
 import os
 import statistics
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -567,6 +569,7 @@ def main():
     ap.add_argument("--only", nargs="*", help="case ids to run, e.g. Q02 Q09")
     ap.add_argument("--no-judge", action="store_true", help="skip the LLM judge")
     ap.add_argument("--fact-threshold", type=float, default=0.8)
+    ap.add_argument("--workers", type=int, default=1, help="questions sent at the same time (default 1)")
     ap.add_argument("--no-history", action="store_true", help="don't append a row to history.csv")
     ap.add_argument("--out", default=str(HERE / "results"))
     args = ap.parse_args()
@@ -619,10 +622,18 @@ def main():
     records = []
     total, start = len(cases) * args.runs, time.perf_counter()
     say(f"{meta['run_datetime']}  {args.label or '(no label)'}  {total} runs -> {rel(out_dir)}")
-    with open(out_dir / "records.jsonl", "w") as f:
-        for case in cases:
-            for run in range(1, args.runs + 1):
-                rec = evaluate_run(bot, case, args.mode, judge, run, args.fact_threshold)
+    # --workers N: N questions at a time (threads; each call runs its own event loop). The answers
+    # do not depend on each other; records.jsonl is rewritten in case order at the end. Latency is
+    # measured under that load, so compare it only between runs with the same --workers.
+    jobs = [(case, run) for case in cases for run in range(1, args.runs + 1)]
+    lock = threading.Lock()
+    with open(out_dir / "records.jsonl", "w") as f, ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        futures = {pool.submit(evaluate_run, bot, case, args.mode, judge, run, args.fact_threshold): (case, run)
+                   for case, run in jobs}
+        for future in as_completed(futures):
+            case, run = futures[future]
+            rec = future.result()
+            with lock:
                 records.append(rec)
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 f.flush()  # partial results are readable while the run goes on
@@ -635,6 +646,10 @@ def main():
                     f"  {rec['latency_ms'] / 1000:.0f}s  ETA {eta / 60:.0f} min")
                 if not meta["model"] and (rec.get("meta") or {}).get("model"):
                     meta["model"] = rec["meta"]["model"]
+    order = {(case["id"], run): i for i, (case, run) in enumerate(jobs)}
+    records.sort(key=lambda r: order[(r["case_id"], r["run"])])
+    (out_dir / "records.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
+    meta["workers"] = args.workers
 
     meta["finished"] = datetime.now().strftime("%Y-%m-%d %H:%M")
     (out_dir / "run.json").write_text(json.dumps(meta, indent=2))

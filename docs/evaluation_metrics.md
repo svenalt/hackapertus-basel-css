@@ -156,6 +156,9 @@ the in-repo harness ([src/apertus](../src/apertus/README.md)):
 # Apertus 70B on the Keera gateway, also used as judge
 export LLM_BASE_URL=https://gateway.keera.ch/api/v1 LLM_NAME=apertus-v1-5-70b LLM_API_KEY=...
 .venv/bin/python src/eval/run_eval.py --bot src/eval/bots/apertus_bot.py --suite all --runs 3
+# several questions at a time against a remote endpoint (8 on CSCS: same answer times, ~8x faster);
+# latency is then measured under that load, so compare it only between runs with the same --workers
+.venv/bin/python src/eval/run_eval.py --bot src/eval/bots/backend_pipeline.py --suite official bill extended capabilities --runs 3 --workers 8
 ```
 
 Only the Python 3 standard library is needed. Output goes to `src/eval/results/<timestamp>_<mode>_<suite>/`:
