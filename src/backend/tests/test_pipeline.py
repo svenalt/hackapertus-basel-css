@@ -1443,6 +1443,52 @@ def test_preview_hands_on_each_sentence_once_it_is_complete(kb, monkeypatch):
     assert result.guardrails == []
 
 
+
+# The phone call asks for the short spoken format (spoken=True): the answer type and the
+# sources before the text, without naechster_schritt and unsicherheit.
+
+
+def spoken_streamed(text: str, quellen='["franchise"]') -> list[str]:
+    return in_pieces(
+        f'{{"anliegen": "versicherung", "antwortart": "erklaeren", "sprache": "de", '
+        f'"verwendete_quellen": {quellen}, "text": {json.dumps(text)}, "rueckfrage": null}}'
+    )
+
+
+def ask_spoken(preview=None):
+    return asyncio.run(pipeline.answer("Was ist die Franchise?", None, None, (), None, preview, spoken=True))
+
+
+def test_spoken_answer_asks_for_the_short_format(kb, monkeypatch):
+    import prompts
+
+    bodies, _ = streaming_gateway(monkeypatch, spoken_streamed(TWO_SENTENCES))
+    ask_spoken()
+    answer_call = bodies[-1]
+    schema = answer_call["response_format"]["json_schema"]["schema"]
+    assert list(schema["properties"]) == list(prompts.SPOKEN_FIELDS)
+    assert answer_call["messages"][1]["content"].endswith(prompts.SPOKEN_NOTE)
+    # The system prompt is that of every answer, so a gateway that caches it keeps doing so.
+    assert answer_call["messages"][0]["content"] == prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render())
+
+
+def test_spoken_answer_is_previewed_and_checked_like_any_other(kb, monkeypatch):
+    streaming_gateway(monkeypatch, spoken_streamed(TWO_SENTENCES))
+    shown = []
+    result = ask_spoken(shown.append)
+    assert shown == ["Die Franchise ist ein fester Jahresbetrag.", " Danach folgt der Selbstbehalt."]
+    assert result.text == TWO_SENTENCES + SOURCE
+    assert [source.id for source in result.sources] == ["franchise"]
+
+
+def test_spoken_answer_without_a_source_is_handed_over(kb, monkeypatch):
+    import prompts
+
+    streaming_gateway(monkeypatch, spoken_streamed(TWO_SENTENCES, quellen="[]"))
+    result = ask_spoken()
+    assert result.text == prompts.NO_SOURCE_ANSWER["de"]
+    assert result.guardrails == ["no_source"]
+
 def test_answer_is_the_same_with_and_without_a_preview(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
     assert ask(preview=lambda piece: None) == ask()

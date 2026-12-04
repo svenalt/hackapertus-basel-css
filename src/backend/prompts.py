@@ -433,6 +433,31 @@ def answer_schema(source_labels: list[str]) -> dict:
     }
 
 
+# The phone call reads the answer aloud while it is written (POST /ask/stream with
+# spoken=true). There the fields come in this order: the gateway follows the order of
+# the schema's properties (checked on 2026-12-04 with Apertus 70B on CSCS), so the
+# answer type and the sources are known before the first sentence. naechster_schritt
+# and unsicherheit are left out: they are not spoken, and the text starts sooner.
+SPOKEN_FIELDS = ("anliegen", "antwortart", "sprache", "verwendete_quellen", "text", "rueckfrage")
+
+SPOKEN_NOTE = (
+    "AM TELEFON: Die Antwort wird Satz für Satz vorgelesen, während du schreibst. Höchstens drei "
+    "kurze Sätze, etwa 50 Wörter. Der erste Satz beantwortet die Frage direkt. Die Felder "
+    "naechster_schritt und unsicherheit entfallen."
+)
+
+
+def spoken_answer_schema(source_labels: list[str]) -> dict:
+    """answer_schema for the phone call: SPOKEN_FIELDS in that order."""
+    full = answer_schema(source_labels)
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(SPOKEN_FIELDS),
+        "properties": {name: full["properties"][name] for name in SPOKEN_FIELDS},
+    }
+
+
 def calculation_block(share: CostShare, assumptions: list[str]) -> str:
     """The cost share for the model: so it knows a calculation exists and can refer to its amounts.
 

@@ -29,6 +29,7 @@ load_dotenv(REPO / ".env")
 
 import apertus_stt  # noqa: E402  (reads LLM_* from the environment loaded above)
 import hf_stt  # noqa: E402  (reads HF_TOKEN)
+import mlx_stt  # noqa: E402  (transcribing needs the mlx extra on Apple Silicon)
 import stt_prompts  # noqa: E402
 import whisper_stt  # noqa: E402
 
@@ -48,6 +49,9 @@ SYSTEMS = {
     "whisper large-v3 (HF fal-ai)": lambda path, language: hf_stt.transcribe(path, "fal-ai"),
     "whisper large-v3 (HF fal-ai, language + prompt)": lambda path, language: hf_stt.transcribe(
         path, "fal-ai", language=language, prompt=stt_prompts.for_language(language)
+    ),
+    "whisper large-v3-turbo (MLX on the Mac, language + prompt)": lambda path, language: mlx_stt.transcribe(
+        str(path), language=language, prompt=stt_prompts.for_language(language)
     ),
     "apertus-v1-5-8b": lambda path, language: apertus_stt.transcribe(path, "apertus-v1-5-8b"),
     "apertus-v1-5-70b": lambda path, language: apertus_stt.transcribe(path, "apertus-v1-5-70b"),
