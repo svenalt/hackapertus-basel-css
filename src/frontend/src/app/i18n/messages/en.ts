@@ -24,13 +24,13 @@ export const en: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'For general health questions',
+  'assistant.tagline': 'For questions about your health insurance',
   'assistant.back': 'Back',
   'assistant.emptyText':
     'Hold the microphone below and say what’s on your mind. Or tap it once to speak hands-free.',
   'assistant.preferWriting': 'Type instead',
   'assistant.file': 'File',
-  'assistant.disclaimer': 'General information, not a diagnosis. In an emergency: 144.',
+  'assistant.disclaimer': 'General information, not personal advice.',
   'assistant.type': 'Type',
   'assistant.soundOn': 'Turn on recording sounds',
   'assistant.soundOff': 'Turn off recording sounds',
