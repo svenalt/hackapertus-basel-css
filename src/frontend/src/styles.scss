@@ -136,7 +136,7 @@ body {
 // "Wir sind für Sie da": a floating card instead of a full-width bottom sheet.
 .ka-sheet-panel {
   width: calc(100% - 34px);
-  max-width: 356px;
+  max-width: 356px !important; // the overlay sets max-width: 100% inline
 
   .mat-bottom-sheet-container {
     --mat-bottom-sheet-container-background-color: #fff;
