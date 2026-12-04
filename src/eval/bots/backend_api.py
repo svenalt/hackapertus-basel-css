@@ -62,6 +62,9 @@ def respond(text=None, audio_path=None):
         "transcript": (data.get("transcript") or {}).get("text") if audio_path else text,
         "sources": answer.get("sources") or [],
         "behavior": answer.get("type"),
+        # The backend computes bills in code (calculator.py): use its numbers for the CALC check.
+        "amounts": {"customer": c["insured_pays_chf"], "insurer": c["insurer_pays_chf"]}
+                   if (c := answer.get("calculation")) else None,
         "timings_ms": {k: round(v * 1000) for k, v in (data.get("timings") or {}).items()},
         "meta": {"api": URL.rsplit("/", 1)[0], "uncertainty": answer.get("uncertainty"),
                  "next_step": answer.get("next_step")},
