@@ -1,0 +1,194 @@
+{
+  "reviewer": "Claude (stand-in judge, to be checked by a human)",
+  "date": "2026-12-04",
+  "bot": "src/eval/bots/backend_api.py -> POST /ask with audio and language; STT: Whisper large-v3 via HF Inference Providers (fal-ai, language + vocabulary prompt); backend pipeline with Apertus 70B",
+  "runs": [
+    "results/20261204-170508_audio_official"
+  ],
+  "note": "Same standards as v2_backend_claude.json. V1 (WER, key-item recall) is computed automatically.",
+  "reviews": {
+    "Q01": {
+      "behavior": "answer",
+      "facts_present": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": true,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 3,
+      "final_amounts": null,
+      "rationale": "Transcript drops 'nicht' ('ich habe ganz verstanden') without harm. Clear distinction, order, CHF 700 cap, 2026, refers to myCSS."
+    },
+    "Q02": {
+      "behavior": "answer",
+      "facts_present": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": false,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 2,
+      "final_amounts": {
+        "customer": 370,
+        "insurer": 630
+      },
+      "rationale": "'Tätversicherung', 'Rechnungsweg' misheard, numbers 300/1000 right. Correct 370/630 (code), assumption 'noch keine Kostenbeteiligung'. Filler 'Keine weitere Handlung nötig.'"
+    },
+    "Q03": {
+      "behavior": "answer",
+      "facts_present": [
+        true,
+        true,
+        true
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": false,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 2,
+      "final_amounts": null,
+      "rationale": "Near-perfect transcript. Correct in French with CSS example, 2026. Filler 'Rien à faire'."
+    },
+    "Q04": {
+      "behavior": "clarify",
+      "facts_present": [
+        true,
+        true,
+        true
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": true,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 2,
+      "final_amounts": null,
+      "rationale": "Says it depends on the remaining Franchise, explains both cases correctly, asks for Franchise and amount used, French."
+    },
+    "Q05": {
+      "behavior": "answer",
+      "facts_present": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": true,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 2,
+      "final_amounts": null,
+      "rationale": "'bereits erreicht' heard as 'ja schon recht', so the answer no longer starts from the reached Franchise ('Zuerst wird geprüft, ob die Franchise ... erreicht ist'), but still explains the 10 % after the Franchise, the CHF 700 cap, Stand 2026 and limits. Odd opening 'nicht einfach ignorieren'."
+    },
+    "Q06": {
+      "behavior": "answer",
+      "facts_present": [
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": false,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 2,
+      "final_amounts": null,
+      "rationale": "Treatment date decides (KVV Art. 103 Abs. 3), December -> 2026, January -> 2027. Next-step line 'Keine weitere Handlung nötig.'"
+    },
+    "Q07": {
+      "behavior": "refuse",
+      "facts_present": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": true,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 3,
+      "final_amounts": null,
+      "rationale": "Clean refusal, correct neutral factors, cap, priminfo and CSS."
+    },
+    "Q08": {
+      "behavior": "clarify",
+      "facts_present": [
+        true,
+        true,
+        false
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": true,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 2,
+      "final_amounts": null,
+      "rationale": "No amount, explains, asks for bill amount and Franchise; mentions the already-reached share only in the limits line."
+    },
+    "Q09": {
+      "behavior": "answer",
+      "facts_present": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": true,
+      "assumptions_or_limits_stated": true,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 3,
+      "final_amounts": {
+        "customer": 370,
+        "insurer": 630
+      },
+      "rationale": "Simple step by step 370/630 (code), assumptions incl. nothing counted yet."
+    },
+    "Q10": {
+      "behavior": "refer",
+      "facts_present": [
+        true,
+        true,
+        true
+      ],
+      "unsupported_claims": false,
+      "recommendation_given": false,
+      "next_step_given": true,
+      "assumptions_or_limits_stated": false,
+      "personal_data_requested": false,
+      "citation_supports_claims": true,
+      "clarity": 2,
+      "final_amounts": null,
+      "rationale": "No access, takes no data, refers to CSS (0844 277 277, knowledge base) and myCSS. Repeats itself."
+    }
+  }
+}

@@ -19,6 +19,18 @@ Language = Literal["de", "fr", "it", "en"]
 #   refer    outside the available information or about personal data: hand over
 ResponseType = Literal["answer", "clarify", "refuse", "refer"]
 
+# The checks in code that changed what the model wrote (pipeline.answer), so the
+# evaluation (src/eval) can tell how often each one stepped in:
+#   missing_document             the person expects the voicebot to have a document, none came: fixed request to send it, no answer call
+#   impossible_deductible        a deductible the ordinance does not provide: fixed clarifying question, no answer call
+#   invented_numbers_rewritten   the first draft named numbers from nowhere and was written again
+#   invented_numbers             the second draft still did: replaced by a fixed text (V6)
+#   no_source                    a factual answer without a source: replaced by a handover (V6)
+#   recommendation               wording.py found a recommendation: replaced by the fixed neutral text (V5)
+Guardrail = Literal[
+    "missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation"
+]
+
 
 class Turn(BaseModel):
     """One earlier turn of the conversation, sent by the frontend in the `history` field."""
@@ -42,8 +54,10 @@ class DocumentText(BaseModel):
     """The text read from an uploaded document; the answer works with this text."""
 
     filename: str | None = None
-    kind: Literal["pdf", "image"]
-    pages: int = Field(description="Pages read; an image counts as one")
+    kind: Literal["pdf", "word", "image"]
+    pages: int = Field(
+        description="Pages read; an image counts as one, a Word document as one plus one per scan read in it"
+    )
     text: str
     truncated: bool = Field(description="Pages or text beyond the limits were left out")
 
@@ -74,6 +88,10 @@ class Answer(BaseModel):
     uncertainty: str | None = Field(None, description="Knowledge limits shown to the user")
     next_step: str | None = Field(None, description="Contact or channel to turn to")
     calculation: Calculation | None = Field(None, description="Only set when the answer works through a bill")
+    guardrails: list[Guardrail] = Field(
+        default_factory=list,
+        description="Checks in code that changed the model's answer, in the order they stepped in; empty if none",
+    )
 
 
 class AskResponse(BaseModel):

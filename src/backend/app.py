@@ -34,7 +34,7 @@ from schemas import AskResponse, Language, Transcript, Turn  # noqa: E402
 pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
 
 MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
-MAX_DOCUMENT_BYTES = int(os.environ.get("MAX_DOCUMENT_MB", "10")) * 1024 * 1024
+MAX_DOCUMENT_BYTES = int(os.environ.get("MAX_DOCUMENT_MB", "30")) * 1024 * 1024  # a raw photo (DNG) has 15 to 25 MB
 MAX_TEXT_CHARS = 2000
 MAX_HISTORY_TURNS = 10  # older turns are dropped: the prompt stays short, and a follow-up refers to recent ones
 MAX_HISTORY_CHARS = 100_000
@@ -67,7 +67,8 @@ async def ask(
     text: Annotated[str | None, Form(max_length=MAX_TEXT_CHARS)] = None,
     audio: Annotated[UploadFile | None, File()] = None,
     document: Annotated[
-        UploadFile | None, File(description="PDF or photo (JPEG, PNG, WebP) the question is about")
+        UploadFile | None,
+        File(description="PDF, Word document (.docx) or photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about"),
     ] = None,
     session_id: Annotated[str | None, Form(max_length=100)] = None,
     history: Annotated[str | None, Form(max_length=MAX_HISTORY_CHARS)] = None,

@@ -1,9 +1,14 @@
-"""Uploaded documents (PDF or photo) to text, for POST /ask.
+"""Uploaded documents (PDF, Word or image) to text, for POST /ask.
 
-A PDF with a text layer is read here with pypdf, without any model. Photos and
-scanned PDF pages go to Apertus on the same gateway that writes the answer (it
-reads images) and it copies their text. So a document goes no further than the
-question already does, and nothing is stored.
+A PDF with a text layer and the text of a Word document (.docx) are read here,
+without any model. Photos, scanned PDF pages and scans placed in a Word document
+go to Apertus on the same gateway that writes the answer (it reads images) and
+it copies their text. So a document goes no further than the question already
+does, and nothing is stored.
+
+Photos come as JPEG, PNG or WebP, as HEIC/HEIF (what an iPhone takes) or as DNG
+(the raw format of phone cameras), which is developed here before the model
+sees it.
 
 The rest of the pipeline only sees the text, like a transcript: the number
 checks in pipeline.py then treat amounts on the document like amounts the
@@ -17,21 +22,34 @@ import base64
 import io
 import logging
 import os
+import re
+import zipfile
 
 import httpx
+import rawpy
+from defusedxml import ElementTree  # refuses entity declarations, which a Word file never needs
+from pi_heif import register_heif_opener
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pypdf import PdfReader
 
 from schemas import DocumentText
 
 log = logging.getLogger(__name__)
+register_heif_opener()  # Pillow then opens HEIC and HEIF, upright
 
 MAX_PAGES = int(os.environ.get("DOCUMENT_MAX_PAGES", "5"))
 MAX_CHARS = 8000  # the answer prompt already holds the whole knowledge base
-IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
+IMAGE_FORMATS = ("JPEG", "PNG", "WEBP", "HEIF")  # HEIF covers .heic and .heif
+SUPPORTED = "send a PDF, a Word document (.docx) or an image (JPEG, PNG, HEIC/HEIF, DNG or WebP)"
+TIFF = (b"II*\x00", b"MM\x00*")  # a DNG is a TIFF file
+ZIP = b"PK\x03\x04"  # a .docx is a zip archive
+OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # Word 97-2003 (.doc), and what Word writes for a .docx with a password
 MAX_PIXELS = 50_000_000  # larger than any phone photo; rejects decompression bombs before decoding
 IMAGE_SIDE = 1600  # long side sent to the model: an A4 page stays legible
 MIN_PAGE_TEXT = 20  # a PDF page with less text is taken for a scan
+MAX_WORD_XML = 5_000_000  # unpacked bytes of text in a Word file: a long report has a tenth of it, a zip bomb far more
+MAX_PICTURE_BYTES = 20_000_000  # unpacked size of one picture in a Word file, for the same reason
+MIN_PICTURE_SIDE = 500  # pixels on the shorter side: a picture in a Word file below that is a logo, not a scan or photo
 NO_TEXT = "KEIN TEXT"
 
 READ_SYSTEM = (
@@ -42,7 +60,7 @@ READ_SYSTEM = (
 
 
 class UnsupportedDocument(Exception):
-    """Neither a PDF nor an image in one of IMAGE_FORMATS."""
+    """Not a PDF, a .docx, a DNG or an image in one of IMAGE_FORMATS."""
 
 
 class InvalidDocument(Exception):
@@ -54,14 +72,21 @@ class ReadingFailed(Exception):
 
 
 async def read(data: bytes, filename: str | None) -> DocumentText:
-    """The text of a PDF or an image, at most MAX_PAGES pages and MAX_CHARS characters."""
+    """The text of a PDF, a Word document or an image, at most MAX_PAGES pages and MAX_CHARS characters."""
     if b"%PDF-" in data[:1024]:
         kind = "pdf"
         pages, truncated = await _read_pdf(data)
+    elif data.startswith(ZIP):
+        kind = "word"
+        pages, truncated = await _read_word(data)
+    elif data.startswith(OLE):
+        raise UnsupportedDocument(
+            "Word documents in the old .doc format or with a password cannot be read: save the document as .docx or PDF"
+        )
     else:
         kind = "image"
-        text, truncated = await _read_image(_open_image(data))
-        pages = [text]
+        image = await asyncio.to_thread(_develop_dng, data) if data.startswith(TIFF) else _open_image(data)
+        pages, truncated = await _read_images([image])
     text = "\n\n".join(page for page in pages if page).strip()
     if not text:
         raise InvalidDocument("no text found in the document")
@@ -73,12 +98,10 @@ async def read(data: bytes, filename: str | None) -> DocumentText:
 async def _read_pdf(data: bytes) -> tuple[list[str], bool]:
     """Text per page: the text layer, or for a scanned page the text the model reads off its image."""
     texts, scans, truncated = await asyncio.to_thread(_pdf_text_and_scans, data)
-    for index, (text, cut_off) in zip(
-        scans, await asyncio.gather(*(_read_image(scan) for scan in scans.values()))
-    ):
+    read_off, cut_off = await _read_images(list(scans.values()))
+    for index, text in zip(scans, read_off):
         texts[index] = text
-        truncated = truncated or cut_off
-    return texts, truncated
+    return texts, truncated or cut_off
 
 
 def _pdf_text_and_scans(data: bytes) -> tuple[list[str], dict[int, Image.Image], bool]:
@@ -114,16 +137,112 @@ def _largest_image(page) -> Image.Image | None:
     return image.rotate(-page.rotation, expand=True) if page.rotation else image
 
 
+async def _read_word(data: bytes) -> tuple[list[str], bool]:
+    """The text of a .docx, then the text the model reads off each scan or photo placed in it."""
+    text, pictures, left_out = await asyncio.to_thread(_word_text_and_pictures, data)
+    read_off, cut_off = await _read_images(pictures)
+    return [part for part in (text, *read_off) if part], left_out or cut_off
+
+
+def _word_text_and_pictures(data: bytes) -> tuple[str, list[Image.Image], bool]:
+    """Headers, body and footers as text, and at most MAX_PAGES pictures large enough to be a scan."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            names = archive.namelist()
+            if "word/document.xml" not in names:  # another zip: a spreadsheet, a presentation, an archive
+                raise UnsupportedDocument(SUPPORTED)
+            parts = [  # a letterhead with sender and date often sits in the header
+                *sorted(name for name in names if re.fullmatch(r"word/header\d*\.xml", name)),
+                "word/document.xml",
+                *sorted(name for name in names if re.fullmatch(r"word/footer\d*\.xml", name)),
+            ]
+            if sum(archive.getinfo(name).file_size for name in parts) > MAX_WORD_XML:
+                raise InvalidDocument("the Word document has too much text")
+            texts = [_tidy(_word_text(ElementTree.fromstring(archive.read(name)))) for name in parts]
+            pictures, left_out = [], False
+            for info in archive.infolist():
+                if not info.filename.startswith("word/media/") or info.file_size > MAX_PICTURE_BYTES:
+                    continue
+                try:  # the size is in the first bytes, so a logo is not unpacked in full
+                    with archive.open(info) as packed, Image.open(packed, formats=IMAGE_FORMATS) as picture:
+                        width, height = picture.size
+                except Exception:  # a drawing (EMF, SVG) or another format that is not read
+                    continue
+                if min(width, height) < MIN_PICTURE_SIDE or width * height > MAX_PIXELS:
+                    continue
+                if len(pictures) == MAX_PAGES:
+                    left_out = True
+                    break
+                pictures.append(Image.open(io.BytesIO(archive.read(info)), formats=IMAGE_FORMATS))
+    except (UnsupportedDocument, InvalidDocument):
+        raise
+    except Exception as error:  # damaged archive, damaged XML, entity declarations
+        raise InvalidDocument(f"the Word document could not be read: {error}") from error
+    # First page, even pages and odd pages often repeat the same header.
+    return "\n\n".join(dict.fromkeys(text for text in texts if text)), pictures, left_out
+
+
+def _word_text(element) -> str:
+    """The text below an element: a line per paragraph, a line per table row with tabs between its cells.
+
+    Elements are told apart by their name without the namespace, so a document
+    saved as "Strict Open XML" reads the same. Deleted text of tracked changes
+    is in elements of another name and stays out.
+    """
+    name = element.tag.rpartition("}")[2]
+    if name in ("pPr", "rPr", "Fallback"):  # formatting (its tab stops are no text), a text box repeated for old Word versions
+        return ""
+    if name == "t":
+        return element.text or ""
+    if name == "tab":
+        return "\t"
+    if name in ("br", "cr"):
+        return "\n"
+    inner = "".join(_word_text(child) for child in element)
+    if name == "p":
+        return inner + "\n"
+    if name == "tc":
+        return " ".join(inner.split()) + "\t"
+    if name == "tr":
+        return inner.rstrip("\t") + "\n"
+    return inner
+
+
+def _tidy(text: str) -> str:
+    """Without the runs of empty lines that Word documents use for spacing."""
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(line.strip() for line in text.splitlines())).strip()
+
+
 def _open_image(data: bytes) -> Image.Image:
     try:
         image = Image.open(io.BytesIO(data), formats=IMAGE_FORMATS)
     except UnidentifiedImageError as error:
-        raise UnsupportedDocument("send a PDF or an image (JPEG, PNG or WebP)") from error
+        raise UnsupportedDocument(SUPPORTED) from error
     except Image.DecompressionBombError as error:
         raise InvalidDocument("the image has too many pixels") from error
     if image.width * image.height > MAX_PIXELS:
         raise InvalidDocument("the image has too many pixels")
     return image
+
+
+def _develop_dng(data: bytes) -> Image.Image:
+    """A raw photo as a picture, upright and with the white balance of the camera.
+
+    LibRaw decides what a raw photo is: besides DNG it also develops the raw
+    formats of camera makers that come in a TIFF file.
+    """
+    try:
+        with rawpy.imread(io.BytesIO(data)) as raw:
+            if raw.sizes.raw_width * raw.sizes.raw_height > MAX_PIXELS:
+                raise InvalidDocument("the image has too many pixels")
+            # Half the size skips the interpolation of the sensor pattern, and a phone photo is
+            # still larger than IMAGE_SIDE. A small one keeps its size to stay legible.
+            half = max(raw.sizes.raw_width, raw.sizes.raw_height) >= 2 * IMAGE_SIDE
+            return Image.fromarray(raw.postprocess(use_camera_wb=True, half_size=half))
+    except rawpy.LibRawFileUnsupportedError as error:  # a TIFF that is no raw photo
+        raise UnsupportedDocument(SUPPORTED) from error
+    except rawpy.LibRawError as error:
+        raise InvalidDocument(f"the DNG could not be developed: {error}") from error
 
 
 def _as_jpeg(image: Image.Image) -> bytes:
@@ -139,6 +258,12 @@ def _as_jpeg(image: Image.Image) -> bytes:
     except (OSError, ValueError) as error:  # truncated or damaged image data
         raise InvalidDocument(f"the image could not be decoded: {error}") from error
     return buffer.getvalue()
+
+
+async def _read_images(images: list[Image.Image]) -> tuple[list[str], bool]:
+    """The text on each image, read at the same time, and whether the model was cut off on one of them."""
+    results = await asyncio.gather(*(_read_image(image) for image in images))
+    return [text for text, _ in results], any(cut_off for _, cut_off in results)
 
 
 async def _read_image(image: Image.Image) -> tuple[str, bool]:

@@ -221,12 +221,14 @@ class RemoteBackend:
         body = {
             "model": self.model,
             "messages": self.fix_empty_arguments(messages),
-            "tools": [{"type": "function", "function": d} for d in tool_descriptions],
             "max_tokens": max_tokens(),
             # No randomness, like the local backend (greedy): the same question
             # gives (almost always) the same answer, so eval runs can be compared.
             "temperature": 0,
         }
+        # The Keera gateway rejects "tools": [] (400, 4 Dec 2026): send the field only with tools.
+        if tool_descriptions:
+            body["tools"] = [{"type": "function", "function": d} for d in tool_descriptions]
         request = urllib.request.Request(
             self.url,
             data=json.dumps(body).encode(),

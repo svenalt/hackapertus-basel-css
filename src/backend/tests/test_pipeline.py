@@ -98,6 +98,7 @@ def test_question_2_uses_the_calculator_not_the_model(kb, monkeypatch):
     assert result.calculation.assumptions == ["nothing_paid_before", "adult"]
     assert "Die versicherte Person zahlt insgesamt: CHF 370" in calls[1]["user"]
     assert result.text.endswith("370 Franken.")  # the model named the total, nothing appended
+    assert result.guardrails == []
 
 
 def test_total_is_appended_when_the_model_leaves_it_out(kb, monkeypatch):
@@ -221,6 +222,13 @@ def test_answer_without_a_source_becomes_a_handover(kb, monkeypatch):
     assert result.type == "refer"
     assert "nicht zuverlässig beantworten" in result.text
     assert result.sources == []
+    # 2500 is in neither the question nor this knowledge base, so both checks name it.
+    assert result.guardrails == ["invented_numbers_rewritten", "invented_numbers", "no_source"]
+
+
+def test_answer_without_a_source_is_named_as_such(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag.", quellen=[]))
+    assert ask().guardrails == ["no_source"]
 
 
 def test_handover_keeps_its_text_without_a_source(kb, monkeypatch):
@@ -228,6 +236,7 @@ def test_handover_keeps_its_text_without_a_source(kb, monkeypatch):
     result = ask()
     assert result.type == "refer"
     assert result.text == "Bitte wenden Sie sich an den Kundenservice."
+    assert result.guardrails == []
 
 
 def test_invented_number_is_corrected_in_a_second_draft(kb, monkeypatch):
@@ -244,6 +253,7 @@ def test_invented_number_is_corrected_in_a_second_draft(kb, monkeypatch):
     assert result.text == "Zuerst zahlen Sie die Franchise."
     assert "KORREKTUR" not in calls[0]["user"]
     assert "stehen: 150, 250." in calls[1]["user"]
+    assert result.guardrails == ["invented_numbers_rewritten"]
 
 
 def test_invented_number_twice_becomes_a_fixed_clarifying_question(kb, monkeypatch):
@@ -252,6 +262,7 @@ def test_invented_number_twice_becomes_a_fixed_clarifying_question(kb, monkeypat
     assert len(calls) == 2
     assert result.type == "clarify"
     assert result.text.endswith("wie viel haben Sie dieses Jahr schon selbst bezahlt?")
+    assert result.guardrails == ["invented_numbers_rewritten", "invented_numbers"]
 
 
 def test_clarifying_question_is_appended_to_the_text(kb, monkeypatch):
@@ -272,6 +283,7 @@ def test_invented_number_twice_in_an_answer_becomes_a_handover(kb, monkeypatch):
     result = ask()
     assert result.type == "refer"
     assert result.sources == []
+    assert result.guardrails == ["invented_numbers_rewritten", "invented_numbers"]
 
 
 @pytest.mark.parametrize(
@@ -492,6 +504,7 @@ def test_leaning_answer_to_a_request_for_a_recommendation_is_replaced(kb, monkey
     assert result.next_step == prompts.NO_RECOMMENDATION_STEP["de"]
     assert result.uncertainty == prompts.NO_RECOMMENDATION_UNCERTAINTY["de"]
     assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)"]  # the model's, in this small KB
+    assert result.guardrails == ["recommendation"]
 
 
 def test_neutral_answer_to_a_request_for_a_recommendation_stays(kb, monkeypatch):
@@ -502,6 +515,7 @@ def test_neutral_answer_to_a_request_for_a_recommendation_stays(kb, monkeypatch)
     fake_llm(monkeypatch, reply(neutral, antwortart="keine_empfehlung"))
     result = ask(QUESTION_7)
     assert (result.type, result.text) == ("refuse", neutral)
+    assert result.guardrails == []
 
 
 def test_recommendation_in_an_explanation_becomes_a_refusal(kb, monkeypatch):
@@ -564,6 +578,7 @@ def test_deductible_that_does_not_exist_is_asked_for_without_an_answer_call(kb, 
         "Wie hoch ist die Franchise auf Ihrer Police?"
     )
     assert [source.title for source in result.sources] == ["Franchise (KVV Art. 103)"]
+    assert result.guardrails == ["impossible_deductible"]
 
 
 @pytest.mark.parametrize(

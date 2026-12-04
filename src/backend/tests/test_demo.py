@@ -95,6 +95,7 @@ def test_other_question_gets_the_fallback_answer():
         "uncertainty": None,
         "next_step": None,
         "calculation": None,
+        "guardrails": [],
     }
 
 

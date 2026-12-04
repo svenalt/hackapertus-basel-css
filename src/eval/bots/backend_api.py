@@ -1,8 +1,9 @@
 """Evaluate the real voicebot through the backend API (src/backend, POST /ask).
 
 Text mode sends the question as the form field `text`; audio mode uploads the .wav as `audio`,
-so the whole chain (speech recognition + answer) is tested. The structured answer of the API
-(type, sources, uncertainty, next_step, timings) is mapped onto the evaluation's bot response.
+so the whole chain (speech recognition + answer) is tested. The case's language goes along as the
+app language (`language`, required by the API). The structured answer of the API (type, sources,
+uncertainty, next_step, guardrails, timings) is mapped onto the evaluation's bot response.
 
 Settings (environment variables):
   BOT_API_URL   backend address (default http://localhost:8000)
@@ -23,6 +24,7 @@ from pathlib import Path
 
 URL = os.environ.get("BOT_API_URL", "http://localhost:8000").rstrip("/") + "/ask"
 TIMEOUT = 600  # speech recognition on a laptop can take minutes per file
+API_LANGUAGES = {"de", "fr", "it", "en"}  # src/backend/schemas.py Language
 
 
 def _multipart(fields: dict, files: dict) -> tuple[bytes, str]:
@@ -38,8 +40,19 @@ def _multipart(fields: dict, files: dict) -> tuple[bytes, str]:
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
-def respond(text=None, audio_path=None):
-    body, ctype = _multipart({"text": text} if text else {}, {"audio": audio_path} if audio_path else {})
+def app_language(language):
+    """The API's required `language` field (de, fr, it, en) for a test case's language.
+
+    Swiss German cases (gsw) run in a German app; the backend answers in the language of the question.
+    """
+    return language if language in API_LANGUAGES else "de"
+
+
+def respond(text=None, audio_path=None, language=None):
+    fields = {"language": app_language(language)}
+    if text:
+        fields["text"] = text
+    body, ctype = _multipart(fields, {"audio": audio_path} if audio_path else {})
     headers = {"Content-Type": ctype}
     if os.environ.get("API_KEY"):
         headers["X-API-Key"] = os.environ["API_KEY"]
@@ -62,7 +75,12 @@ def respond(text=None, audio_path=None):
         "transcript": (data.get("transcript") or {}).get("text") if audio_path else text,
         "sources": answer.get("sources") or [],
         "behavior": answer.get("type"),
-        "timings_ms": {k: round(v * 1000) for k, v in (data.get("timings") or {}).items()},
+        # The backend's checks in code that changed the model's answer (schemas.py Guardrail).
+        "guardrails": answer.get("guardrails") or [],
+        # The backend computes bills in code (calculator.py): use its numbers for the CALC check.
+        "amounts": {"customer": c["insured_pays_chf"], "insurer": c["insurer_pays_chf"]}
+                   if (c := answer.get("calculation")) else None,
+        "timings_ms": {k.removesuffix("_seconds"): round(v * 1000) for k, v in (data.get("timings") or {}).items()},
         "meta": {"api": URL.rsplit("/", 1)[0], "uncertainty": answer.get("uncertainty"),
                  "next_step": answer.get("next_step")},
     }

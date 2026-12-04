@@ -1,0 +1,16 @@
+{
+  "run_datetime": "2026-12-04 16:24",
+  "label": "v1 70B (gateway, prompt only)",
+  "bot": "src/eval/bots/apertus_bot.py",
+  "mode": "text",
+  "suites": "official+bill+extended",
+  "runs": 1,
+  "run_dir": "20261204-162436_text_official+bill+extended",
+  "commit": "5985c6d+dirty",
+  "max_tokens": "default",
+  "model": "remote: apertus-v1-5-70b at https://gateway.keera.ch/api/v1",
+  "finished": "2026-12-04 16:38",
+  "retries": [
+    "Q08: gateway timeout (180 s), rerun once"
+  ]
+}

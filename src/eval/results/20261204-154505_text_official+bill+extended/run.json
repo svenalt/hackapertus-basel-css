@@ -1,0 +1,13 @@
+{
+  "run_datetime": "2026-12-04 15:45",
+  "label": "v1 baseline (8B local, prompt only)",
+  "bot": "src/eval/bots/apertus_bot.py",
+  "mode": "text",
+  "suites": "official+bill+extended",
+  "runs": 1,
+  "run_dir": "20261204-154505_text_official+bill+extended",
+  "commit": "a7d7ca4+dirty",
+  "max_tokens": "1500",
+  "model": "local: apertus-v1.5-8b-text-8bit",
+  "finished": "2026-12-04 16:14"
+}
