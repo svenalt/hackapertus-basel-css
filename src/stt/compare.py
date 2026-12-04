@@ -1,4 +1,4 @@
-"""Compare transcripts: Whisper (local) vs. Apertus v1.5 audio input (gateway).
+"""Compare transcripts: Whisper (local and Hugging Face) vs. Apertus v1.5 audio input (gateway).
 
 Runs every data/*.wav through each system, scores it against the customer
 question in data/data_description.md and writes
@@ -6,7 +6,7 @@ docs/stt_comparison.md plus docs/stt_comparison.json.
 
 Run from src/stt (finished results are cached, rerunning only fills gaps):
     uv run compare.py                      # all systems
-    uv run compare.py --only whisper       # or: --only apertus
+    uv run compare.py --only whisper       # or: --only apertus, --only HF
     uv run compare.py --redo apertus       # discard cached results of a system
 
 The reference is the scripted Standard German / French question, not a verbatim
@@ -28,6 +28,7 @@ REPO = Path(__file__).resolve().parents[2]
 load_dotenv(REPO / ".env")
 
 import apertus_stt  # noqa: E402  (reads LLM_* from the environment loaded above)
+import hf_stt  # noqa: E402  (reads HF_TOKEN)
 import whisper_stt  # noqa: E402
 
 DATA = REPO / "data"
@@ -37,6 +38,8 @@ RESULTS = REPO / "docs" / "stt_comparison.json"
 SYSTEMS = {
     "whisper large-v3-turbo": lambda path: whisper_stt.transcribe(str(path), "large-v3-turbo"),
     "whisper large-v3": lambda path: whisper_stt.transcribe(str(path), "large-v3"),
+    "whisper large-v3 (HF hf-inference)": lambda path: hf_stt.transcribe(path, "hf-inference"),
+    "whisper large-v3 (HF fal-ai)": lambda path: hf_stt.transcribe(path, "fal-ai"),
     "apertus-v1-5-8b": lambda path: apertus_stt.transcribe(path, "apertus-v1-5-8b"),
     "apertus-v1-5-70b": lambda path: apertus_stt.transcribe(path, "apertus-v1-5-70b"),
 }
