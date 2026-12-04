@@ -215,6 +215,7 @@ The backend runs its own checks on every answer, and replaces what the model wro
 
 | Code | What the backend did |
 | --- | --- |
+| `missing_document` | The person expects the voicebot to have a document ("im Anhang") and none came with the question: fixed request to send it |
 | `impossible_deductible` | A deductible that does not exist (CHF 250): fixed clarifying question |
 | `invented_numbers_rewritten` | The first draft named numbers from nowhere and was written again |
 | `invented_numbers` | The second draft still did: replaced by a fixed text (V6) |

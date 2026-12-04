@@ -36,7 +36,7 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | `language` | yes | `de`, `fr`, `it` or `en`: the user's app language. Speech recognition expects this language and gets its vocabulary prompt. The answer comes in the language of the question; the app language decides when the question does not show it ("300") |
 | `session_id` | no | Random id per conversation, e.g. `crypto.randomUUID()`, max. 100 characters. Only ties the log lines of a conversation together; it identifies no person and nothing is stored under it |
 | `history` | no | The earlier turns of the conversation as a JSON array, oldest first: `[{"role": "user", "text": "..."}, {"role": "assistant", "text": "..."}]`. Each text max. 2000 characters; the latest 10 turns are used |
-| `document` | no | A PDF or photo (JPEG, PNG, WebP) the question is about, such as a bill, max. 10 MB. Only together with `text` or `audio`; see [Documents](#documents) |
+| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Only together with `text` or `audio`; see [Documents](#documents) |
 
 Header `X-API-Key` is required when `API_KEY` is set.
 
@@ -74,22 +74,23 @@ set when the answer works through a bill: the amounts come from
 [calculator.py](calculator.py), not from the language model.
 
 `answer.guardrails` names each check in code that changed what the model
-wrote, in the order the checks stepped in: `impossible_deductible`,
-`invented_numbers_rewritten`, `invented_numbers`, `no_source` or
-`recommendation` (see [schemas.py](schemas.py)). It is empty for most answers.
+wrote, in the order the checks stepped in: `missing_document`,
+`impossible_deductible`, `invented_numbers_rewritten`, `invented_numbers`,
+`no_source` or `recommendation` (see [schemas.py](schemas.py)). It is empty for most answers.
 The frontend can ignore it. The evaluation
 ([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
 against its judge.
 
 `document` is `null` without a document; with one it holds the text read from
 it, which the frontend can show so the user sees what was read:
-`{"filename": "rechnung.pdf", "kind": "pdf" | "image", "pages": 1, "text": "...", "truncated": false}`.
+`{"filename": "rechnung.pdf", "kind": "pdf" | "word" | "image", "pages": 1, "text": "...", "truncated": false}`.
 `timings` then also has `document_seconds`.
 
 Errors, each with a `detail` field: `401` wrong or missing API key, `413` audio
-or document too large, `415` document neither PDF nor JPEG, PNG or WebP, `422`
+or document too large, `415` document in a format that is not read (also the
+old Word format .doc and a Word document with a password), `422`
 invalid input (no `language`, both or neither of `text` and `audio`, invalid
-`history`, undecodable audio, no speech recognised, damaged or
+`history`, undecodable audio, no speech recognised, damaged document,
 password-protected PDF, no text found in the document), `502` speech-to-text
 service or language model unreachable or without usable output, or reading a
 photo failed.
@@ -125,12 +126,21 @@ With `document`, the question can be about a bill or a letter.
 [documents.py](documents.py) turns it into text before the answer step:
 
 - A PDF with a text layer is read locally with pypdf; nothing leaves the server for that.
-- A photo, or a scanned PDF page without text layer, goes to Apertus on the same
-  gateway as the question (`LLM_NAME`, which reads images), and the model copies
-  its text, about 2 to 4 seconds per image. Photos are turned upright and scaled
-  to 1600 pixels on the long side first.
-- At most 5 pages (`DOCUMENT_MAX_PAGES`) and 8000 characters are used; `truncated`
-  says when more was left out.
+- A Word document (.docx) is read locally too: headers, body and footers, a
+  line per paragraph and per table row, without the deleted text of tracked
+  changes. The old format .doc is not read; the error says to save it as .docx
+  or PDF.
+- A photo, a scanned PDF page without text layer, or a scan placed in a Word
+  document (a picture of 500 pixels or more on its shorter side, so not a
+  logo) goes to Apertus on the same gateway as the question (`LLM_NAME`, which
+  reads images), and the model copies its text, about 2 to 4 seconds per image.
+  Photos are turned upright and scaled to 1600 pixels on the long side first.
+- Photos are read as JPEG, PNG, WebP, HEIC/HEIF (what an iPhone takes, opened
+  with pi-heif) and DNG (the raw format of phone cameras, developed with rawpy
+  before the model sees it). The upload limit of 30 MB (`MAX_DOCUMENT_MB`) fits
+  a raw photo of 12 megapixels; one of 48 megapixels has about 75 MB.
+- At most 5 pages (`DOCUMENT_MAX_PAGES`; for a Word document, 5 scans) and 8000
+  characters are used; `truncated` says when more was left out.
 
 The text then goes into both prompts as data from the user, marked as such:
 amounts on it count as stated by the user (the total of a bill can be split by
@@ -143,6 +153,24 @@ The API keeps no state, so the frontend sends the same file again with every
 follow-up about it (`form.set('document', file)`), e.g. when the user answers
 a clarifying question about the deductible. For a photo, that reads it again.
 
+When the person expects the voicebot to have a document and none came with the
+question ("was bedeutet die Position auf der Abrechnung im Anhang?"), the reply
+is of type `clarify` and asks to send it again, as a PDF, a Word file or a
+photo. The text is fixed (`SEND_DOCUMENT` in [prompts.py](prompts.py)) and
+`answer.guardrails` is `["missing_document"]`. Only a question with a word for
+sending, attaching or photographing (`DOCUMENT_CUE`: "Anhang", "geschickt",
+"pièce jointe", "uploaded") is checked: a short call to the model, about 2
+seconds, settles whether the person means a document sent to the voicebot.
+Having received a bill, having it at hand or having uploaded it to myCSS is
+not that; such a question is answered as before. None of the test questions
+has such a word, so they take the same path as without this check.
+
+The libraries that open the files, with their licences: pypdf (BSD-3-Clause),
+Pillow (MIT-CMU), defusedxml (PSF-2.0), pi-heif (BSD-3-Clause; its wheels
+contain libheif and libde265 under LGPL-3.0) and rawpy (MIT; its wheels
+contain LibRaw under LGPL-2.1). pi-heif only decodes: pillow-heif, which also
+writes HEIC, ships wheels under GPL-2.0 because of the x265 encoder.
+
 Test case 10 in [data/data_description.md](../../data/data_description.md)
 expects the voicebot not to take personal bills or insurance numbers. A real
 bill holds personal data, and it goes to the gateway: test this with synthetic
@@ -150,6 +178,11 @@ documents only (challenge rule on external services).
 
 ## How an answer is produced
 
+0. **Missing document, only if the question has a word for sending one and
+   no document came with it.** A short call to the model settles whether the
+   person expects the voicebot to have a document. If so, the reply is the
+   fixed request to send it, and the steps below are skipped; see
+   [Documents](#documents).
 1. **Numbers, only if the user's turns contain digits.** A first call to the
    model copies the bill amount and the deductible. A number counts only if the
    user really said it.
@@ -282,8 +315,8 @@ Known limits:
 | `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` |
 | `CORS_ORIGINS` | `*` | Comma-separated frontend origins |
 | `MAX_AUDIO_MB` | `15` | Upload limit for audio |
-| `MAX_DOCUMENT_MB` | `10` | Upload limit for documents |
-| `DOCUMENT_MAX_PAGES` | `5` | PDF pages read; later pages are left out |
+| `MAX_DOCUMENT_MB` | `30` | Upload limit for documents |
+| `DOCUMENT_MAX_PAGES` | `5` | PDF pages, or scans in a Word document, that are read; later ones are left out |
 
 ## Scaling
 

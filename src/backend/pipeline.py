@@ -13,6 +13,10 @@ answer from the knowledge base (knowledge.py). It cites knowledge base entries b
 exist become sources, and a factual answer without any source turns into a
 handover.
 
+When the question speaks of a document that was sent ("im Anhang") and none came
+with it, a short call before all of that settles whether the person expects the
+voicebot to have it. If so, the reply is the fixed request to send it.
+
 Every amount in the answer must occur in the question, the knowledge base or the
 calculation. Apertus invented examples in test runs ("Franchise von 250
 Franken"), so an answer with such a number is written once more, and replaced
@@ -287,6 +291,24 @@ async def answer(
         )
 
     model = os.environ.get("LLM_NAME", "apertus-v1-5-70b")
+    if not document and prompts.DOCUMENT_CUE.search(question):
+        try:
+            check = await _chat_json(
+                prompts.DOCUMENT_SYSTEM, question, prompts.DOCUMENT_SCHEMA, "dokument", max_tokens=50, model=model
+            )
+        except LLMError:
+            log.exception("check for a missing document failed, answering without it")
+        else:
+            if check.get("dokument_erwartet") is True:
+                # No answer call: the reply is fixed, so it comes after one short model call.
+                lang = check.get("sprache") or language or "de"
+                log.info("session %s: the question expects a document that was not sent, asking for it", session_id or "-")
+                return Answer(
+                    text=prompts.SEND_DOCUMENT.get(lang, prompts.SEND_DOCUMENT["de"]),
+                    type="clarify",
+                    language=lang,
+                    guardrails=["missing_document"],
+                )
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
     given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
     said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))

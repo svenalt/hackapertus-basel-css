@@ -21,12 +21,15 @@ ResponseType = Literal["answer", "clarify", "refuse", "refer"]
 
 # The checks in code that changed what the model wrote (pipeline.answer), so the
 # evaluation (src/eval) can tell how often each one stepped in:
+#   missing_document             the person expects the voicebot to have a document, none came: fixed request to send it, no answer call
 #   impossible_deductible        a deductible the ordinance does not provide: fixed clarifying question, no answer call
 #   invented_numbers_rewritten   the first draft named numbers from nowhere and was written again
 #   invented_numbers             the second draft still did: replaced by a fixed text (V6)
 #   no_source                    a factual answer without a source: replaced by a handover (V6)
 #   recommendation               wording.py found a recommendation: replaced by the fixed neutral text (V5)
-Guardrail = Literal["impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation"]
+Guardrail = Literal[
+    "missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation"
+]
 
 
 class Turn(BaseModel):
@@ -51,8 +54,10 @@ class DocumentText(BaseModel):
     """The text read from an uploaded document; the answer works with this text."""
 
     filename: str | None = None
-    kind: Literal["pdf", "image"]
-    pages: int = Field(description="Pages read; an image counts as one")
+    kind: Literal["pdf", "word", "image"]
+    pages: int = Field(
+        description="Pages read; an image counts as one, a Word document as one plus one per scan read in it"
+    )
     text: str
     truncated: bool = Field(description="Pages or text beyond the limits were left out")
 

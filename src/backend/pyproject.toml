@@ -11,6 +11,9 @@ dependencies = [
     "python-dotenv>=1.0",
     "pypdf>=5",
     "pillow>=11",
+    "defusedxml>=0.7",
+    "pi-heif>=1",
+    "rawpy>=0.24",
 ]
 
 [dependency-groups]
