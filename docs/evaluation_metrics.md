@@ -133,6 +133,17 @@ python3 src/eval/run_eval.py --rescore src/eval/results/<run> --review src/eval/
 
 This writes `summary_reviewed.md` and `records_reviewed.jsonl` into the run's folder. Reviews are keyed by case id (`"Q04"`), or by case and run (`"Q04#2"`). Review files live in `src/eval/reviews/` and are committed. In phase 2, the same files are the human reference for calibrating the Apertus judge.
 
+### Blind review
+
+The stand-in judge knows which version and which fix it is judging, and wrote the v2.4 fix itself. `src/eval/blind_review.py` takes that knowledge away: it mixes the answers of several runs under random ids, and fresh judges (Claude subagents with no other context, or people) judge them with the fields of `judge.py` and a written list of rules. The verdicts go back into one review file per run (`reviews/blind_<run>.json`), and `compare` lists the cases where two review files disagree. Those cases are the ones a person checks.
+
+```bash
+python3 src/eval/blind_review.py prepare src/eval/results/<run A> src/eval/results/<run B> --out <dir>
+# each judge reads <dir>/instructions.md and one <dir>/batches/batch_NN.json, writes <dir>/verdicts/batch_NN.json
+python3 src/eval/blind_review.py collect --out <dir> --reviewer "<who judged>"
+python3 src/eval/blind_review.py compare src/eval/results/<run A> src/eval/reviews/<review>.json src/eval/reviews/blind_<run A>.json
+```
+
 ## Running
 
 ```bash
