@@ -1,28 +1,26 @@
 <header class="page-header">
-  <a mat-icon-button class="back" routerLink="/" aria-label="Zurück">
+  <a mat-icon-button class="back" routerLink="/" [attr.aria-label]="t('assistant.back')">
     <mat-icon>arrow_back_ios_new</mat-icon>
   </a>
-  <h1>Login</h1>
+  <h1>{{ t('login.title') }}</h1>
 </header>
 
 <main class="page">
-  <p class="lead">Melden Sie sich mit Ihrer Versicherten-Nummer und Ihrem Passwort an.</p>
+  <p class="lead">{{ t('login.lead') }}</p>
 
-  @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
+  @if (error(); as key) {
+    <p class="error" role="alert">{{ t(key) }}</p>
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()">
     <mat-form-field appearance="outline">
-      <mat-label>Versicherten-Nummer</mat-label>
+      <mat-label>{{ t('login.insuranceNumber') }}</mat-label>
       <input matInput formControlName="insuranceNumber" autocomplete="username" inputmode="text" />
-      @if (form.controls.insuranceNumber.hasError('required')) {
-        <mat-error>Bitte geben Sie Ihre Versicherten-Nummer ein.</mat-error>
-      }
+      <mat-error>{{ t('login.insuranceNumberRequired') }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>Passwort</mat-label>
+      <mat-label>{{ t('login.password') }}</mat-label>
       <input
         matInput
         formControlName="password"
@@ -33,18 +31,18 @@
         mat-icon-button
         matSuffix
         type="button"
-        [attr.aria-label]="hidePassword() ? 'Passwort anzeigen' : 'Passwort verbergen'"
+        [attr.aria-label]="t(hidePassword() ? 'login.showPassword' : 'login.hidePassword')"
         (click)="hidePassword.set(!hidePassword())"
       >
         <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
       </button>
-      @if (form.controls.password.hasError('required')) {
-        <mat-error>Bitte geben Sie Ihr Passwort ein.</mat-error>
-      }
+      <mat-error>{{ t('login.passwordRequired') }}</mat-error>
     </mat-form-field>
 
-    <button mat-flat-button class="primary" type="submit" [disabled]="busy()">Login</button>
+    <button mat-flat-button class="primary" type="submit" [disabled]="busy()">
+      {{ t('login.submit') }}
+    </button>
   </form>
 
-  <a class="link" routerLink="/registrieren">Noch nicht registriert?</a>
+  <a class="link" routerLink="/registrieren">{{ t('login.toRegister') }}</a>
 </main>

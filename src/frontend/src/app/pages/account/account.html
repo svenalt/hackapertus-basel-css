@@ -1,38 +1,38 @@
 <header class="page-header">
   <span class="spacer"></span>
-  <h1>Mein Konto</h1>
-  <button mat-icon-button class="logout" aria-label="Logout" (click)="logout()">
+  <h1>{{ t('account.title') }}</h1>
+  <button mat-icon-button class="logout" [attr.aria-label]="t('account.logout')" (click)="logout()">
     <mat-icon>logout</mat-icon>
   </button>
 </header>
 
 <main class="page">
   @if (auth.user(); as user) {
-    <h2 class="hello">Hallo {{ user.first_name }}</h2>
-    <p class="lead">Versicherten-Nummer {{ user.insurance_number }}</p>
+    <h2 class="hello">{{ t('account.hello', { name: user.first_name }) }}</h2>
+    <p class="lead">{{ t('account.insuranceNumber', { number: user.insurance_number }) }}</p>
   }
 
   <a mat-flat-button class="primary" routerLink="/assistent">
     <mat-icon>add</mat-icon>
-    Neuer Chat mit dem KI-Assistenten
+    {{ t('account.newChat') }}
   </a>
 
   <section class="card">
     <a class="row nav" matRipple routerLink="/dokumente">
       <mat-icon>description</mat-icon>
       <span class="text">
-        <span class="title">Meine Dokumente</span>
-        <span class="sub">Dokumente, die Sie im Chat gesendet haben</span>
+        <span class="title">{{ t('documents.title') }}</span>
+        <span class="sub">{{ t('account.documentsSub') }}</span>
       </span>
       <mat-icon>chevron_right</mat-icon>
     </a>
   </section>
 
-  <h2 class="section-title">Meine Chats</h2>
+  <h2 class="section-title">{{ t('account.chats') }}</h2>
   <section class="card">
     @if (chats(); as list) {
       @if (list.length === 0) {
-        <p class="empty">Noch keine Chats. Ihre Fragen an den KI-Assistenten erscheinen hier.</p>
+        <p class="empty">{{ t('account.noChats') }}</p>
       } @else {
         <ul class="list chats">
           @for (chat of list; track chat.id) {
@@ -44,7 +44,7 @@
               <button
                 mat-icon-button
                 class="delete"
-                [attr.aria-label]="'Chat ' + chat.title + ' löschen'"
+                [attr.aria-label]="t('account.deleteChat', { title: chat.title })"
                 (click)="delete(chat)"
               >
                 <mat-icon>delete_outline</mat-icon>
@@ -54,9 +54,9 @@
         </ul>
       }
     } @else if (failed()) {
-      <p class="empty">Die Chats konnten nicht geladen werden.</p>
+      <p class="empty">{{ t('account.chatsFailed') }}</p>
     } @else {
-      <p class="empty">Wird geladen …</p>
+      <p class="empty">{{ t('account.loading') }}</p>
     }
   </section>
 </main>

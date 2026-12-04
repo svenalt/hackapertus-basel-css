@@ -1,18 +1,18 @@
 <main class="welcome">
-  <button mat-icon-button class="help" aria-label="Hilfe und Kontakt" (click)="openHelp()">
+  <button mat-icon-button class="help" [attr.aria-label]="t('welcome.help')" (click)="openHelp()">
     <mat-icon>help</mat-icon>
   </button>
 
   <img class="logo" src="css-logo.png" alt="CSS" width="140" height="59" />
-  <h1>Willkommen zurück</h1>
+  <h1>{{ t('welcome.title') }}</h1>
 
   <section class="actions">
-    <button mat-flat-button class="login" (click)="login()">Login</button>
-    <a class="link" routerLink="/registrieren">Noch nicht registriert?</a>
+    <button mat-flat-button class="login" (click)="login()">{{ t('welcome.login') }}</button>
+    <a class="link" routerLink="/registrieren">{{ t('welcome.register') }}</a>
   </section>
 
   <footer class="legal">
-    <a href="#" (click)="$event.preventDefault()">Datenschutz</a>
-    <a href="#" (click)="$event.preventDefault()">Cookie Policy</a>
+    <a href="#" (click)="$event.preventDefault()">{{ t('welcome.privacy') }}</a>
+    <a href="#" (click)="$event.preventDefault()">{{ t('welcome.cookies') }}</a>
   </footer>
 </main>

@@ -1,24 +1,25 @@
 <header class="page-header">
-  <a mat-icon-button class="back" routerLink="/konto" aria-label="Zurück">
+  <a mat-icon-button class="back" routerLink="/konto" [attr.aria-label]="t('assistant.back')">
     <mat-icon>arrow_back_ios_new</mat-icon>
   </a>
-  <h1>Meine Dokumente</h1>
+  <h1>{{ t('documents.title') }}</h1>
 </header>
 
 <main class="page">
   <section class="card">
     @if (documents(); as list) {
       @if (list.length === 0) {
-        <p class="empty">
-          Noch keine Dokumente. Rechnungen und andere Dokumente, die Sie im Chat senden, erscheinen
-          hier.
-        </p>
+        <p class="empty">{{ t('documents.empty') }}</p>
       } @else {
         <ul class="list documents">
           @for (document of list; track document.id) {
             <li class="row">
               <mat-icon>{{ icon(document) }}</mat-icon>
-              <button class="text" (click)="download(document)" [attr.aria-label]="document.filename + ' herunterladen'">
+              <button
+                class="text"
+                [attr.aria-label]="t('files.download', { name: document.filename })"
+                (click)="download(document)"
+              >
                 <span class="title">{{ document.filename }}</span>
                 <span class="sub">
                   {{ document.created_at | date: 'dd.MM.yyyy' }} ·
@@ -31,15 +32,15 @@
                   class="ka-pill chat-link"
                   routerLink="/assistent"
                   [queryParams]="{ chat: document.chat_id }"
-                  [attr.aria-label]="'Zum Chat ' + document.chat_title"
+                  [attr.aria-label]="t('documents.toChatLabel', { title: document.chat_title ?? '' })"
                 >
-                  Zum Chat
+                  {{ t('documents.toChat') }}
                 </a>
               }
               <button
                 mat-icon-button
                 class="download"
-                [attr.aria-label]="document.filename + ' herunterladen'"
+                [attr.aria-label]="t('files.download', { name: document.filename })"
                 (click)="download(document)"
               >
                 <mat-icon>download</mat-icon>
@@ -49,9 +50,9 @@
         </ul>
       }
     } @else if (failed()) {
-      <p class="empty">Die Dokumente konnten nicht geladen werden.</p>
+      <p class="empty">{{ t('documents.failed') }}</p>
     } @else {
-      <p class="empty">Wird geladen …</p>
+      <p class="empty">{{ t('account.loading') }}</p>
     }
   </section>
 </main>

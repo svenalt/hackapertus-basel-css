@@ -22,9 +22,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | Variable | Local (this Mac, nothing leaves it) | Remote (hackathon gateway) |
 | --- | --- | --- |
 | `LLM_BACKEND` | `local` (default when `LLM_BASE_URL` is unset) | `remote` (default when `LLM_BASE_URL` is set) |
-| `LLM_NAME` | folder in `models/`, default `apertus-v1.5-8b-text-8bit` | default `apertus-v1-5-70b` |
-| `LLM_BASE_URL` | – | default `https://gateway.keera.ch/api/v1` |
-| `LLM_API_KEY` | – | the team key |
+| `LLM_NAME` | folder in `models/`, default `apertus-v1.5-8b-text-8bit` | default `apertus-v1-5-70b` (Keera); on CSCS `swiss-ai/Apertus-v1.5-70B` |
+| `LLM_BASE_URL` | – | default `https://gateway.keera.ch/api/v1`; CSCS inference service: `https://api.inference.cscs.ch/v1` |
+| `LLM_API_KEY` | – | the team key of that endpoint |
 
 ## Local models
 

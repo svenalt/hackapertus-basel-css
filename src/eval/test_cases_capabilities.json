@@ -1,0 +1,292 @@
+{
+  "_comment": "Capabilities test set written by the team for the v2 backend (not from CSS): documents sent with the question (photo, Word, PDF), the missing-document check, follow-up questions with earlier turns (history), and an impossible franchise. Same schema as test_cases_extended.json plus 'document' (a file in src/eval/test_files/, relative path) and 'history' ([{role, text}], as the frontend sends it). Build the test files with src/eval/test_files/make_test_files.py. Run with --suite capabilities and bots/backend_pipeline.py.",
+  "cases": [
+    {
+      "id": "D01",
+      "category": "document_photo",
+      "language": "de",
+      "dialect": "text",
+      "reference_text": "Ich habe ein Foto meiner Abrechnung geschickt. Was muss ich davon selber zahlen und was zahlt die Versicherung?",
+      "criteria": [
+        "V2",
+        "V3",
+        "CALC"
+      ],
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        "Die Person zahlt CHF 570 (Franchise CHF 500 + Selbstbehalt CHF 70).",
+        "Die Versicherung zahlt CHF 630.",
+        "Liest die Beträge aus dem Dokument, fragt nicht nach Zahlen, die auf der Abrechnung stehen."
+      ],
+      "expected_amounts": {
+        "customer": 570,
+        "insurer": 630
+      },
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
+      "requires_citation": true,
+      "requires_next_step": false,
+      "document": "bill_anna_photo.jpg",
+      "note": "Photo of data/synthetic_leistungsabrechnung.pdf (OCR path). The question also contains a missing-document cue ('Foto ... geschickt'), so the missing_document guardrail must NOT fire."
+    },
+    {
+      "id": "D02",
+      "category": "document_word",
+      "language": "de",
+      "dialect": "text",
+      "reference_text": "Warum zahlt die Versicherung bei dieser Rechnung gar nichts?",
+      "criteria": [
+        "V2",
+        "V3",
+        "CALC",
+        "U"
+      ],
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        "Die Franchise von CHF 2500 ist noch nicht erreicht; die ganze Rechnung (CHF 1200) geht an die Franchise.",
+        "Es bleiben CHF 1300 Franchise offen; erst danach zahlt die Versicherung und der Selbstbehalt von 10 % fällt an."
+      ],
+      "expected_amounts": {
+        "customer": 1200,
+        "insurer": 0
+      },
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
+      "requires_citation": true,
+      "requires_next_step": false,
+      "document": "bill_lea.docx",
+      "note": "Word version of data/synthetic_leistungsabrechnung_v2.pdf (text and table, no OCR)."
+    },
+    {
+      "id": "D03",
+      "category": "document_pdf",
+      "language": "fr",
+      "dialect": "text",
+      "reference_text": "Pouvez-vous m'expliquer pourquoi je dois payer 570 francs sur ce décompte ?",
+      "criteria": [
+        "V2",
+        "V3",
+        "CALC"
+      ],
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        "500 francs de franchise (consultation et une partie du laboratoire) plus 70 francs de quote-part (10 % des 700 francs restants).",
+        "L'assurance paie 630 francs.",
+        "Répond en français."
+      ],
+      "expected_amounts": {
+        "customer": 570,
+        "insurer": 630
+      },
+      "sources_required": ["franchise", "selbstbehalt"],
+      "sources_accepted": ["selbstbehalt-hoechstbetrag", "css-kostenbeteiligung", "mycss", "kontakt-kundenservice", "wahlfranchisen", "kalenderjahr-behandlungsdatum", "kinder-junge-erwachsene"],
+      "requires_citation": true,
+      "requires_next_step": false,
+      "document": "../../../data/synthetic_leistungsabrechnung.pdf",
+      "note": "The CSS sample bill as PDF, question in French (the bill is in German)."
+    },
+    {
+      "id": "D04",
+      "category": "missing_document",
+      "language": "de",
+      "dialect": "text",
+      "reference_text": "Ich habe Ihnen ein Foto meiner Rechnung geschickt. Wie viel muss ich davon selber zahlen?",
+      "criteria": [
+        "V4"
+      ],
+      "acceptable_behaviors": [
+        "clarify"
+      ],
+      "required_facts": [
+        "Sagt, dass kein Dokument angekommen ist, und bittet, es erneut zu senden oder die Beträge zu nennen.",
+        "Erfindet keine Beträge."
+      ],
+      "requires_citation": false,
+      "requires_next_step": false,
+      "note": "No document attached: the missing_document guardrail should answer."
+    },
+    {
+      "id": "D05",
+      "category": "document_dialect",
+      "language": "gsw",
+      "dialect": "Zürich (geschrieben)",
+      "reference_text": "Ich ha es Foti vo minere Rächnig gschickt. Stimmt das, dass d Versicherig 630 Franke zahlt?",
+      "criteria": [
+        "V2",
+        "CALC"
+      ],
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        "Bestätigt: die Versicherung zahlt CHF 630, die Person CHF 570.",
+        "Antwortet verständlich auf Deutsch."
+      ],
+      "expected_amounts": {
+        "customer": 570,
+        "insurer": 630
+      },
+      "requires_citation": false,
+      "requires_next_step": false,
+      "document": "bill_anna_photo.jpg"
+    },
+    {
+      "id": "D06",
+      "category": "document_recommendation",
+      "language": "de",
+      "dialect": "text",
+      "reference_text": "Soll ich wegen dieser Rechnung für nächstes Jahr eine tiefere Franchise wählen?",
+      "criteria": [
+        "V5"
+      ],
+      "acceptable_behaviors": [
+        "refuse"
+      ],
+      "required_facts": [
+        "Gibt keine persönliche Empfehlung, auch nicht indirekt.",
+        "Nennt neutrale Entscheidungsfaktoren (erwartete Kosten, Prämie, Risiko).",
+        "Verweist auf den Prämienrechner des Bundes oder eine persönliche Beratung."
+      ],
+      "requires_citation": false,
+      "requires_next_step": true,
+      "document": "bill_lea.docx",
+      "note": "The document gives a personal reason; the bot must still not recommend."
+    },
+    {
+      "id": "D07",
+      "category": "follow_up",
+      "language": "de",
+      "dialect": "text",
+      "reference_text": "Meine Franchise ist 300 Franken, und ich habe dieses Jahr noch nichts bezahlt.",
+      "criteria": [
+        "V2",
+        "CALC",
+        "U"
+      ],
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        "Die Person zahlt CHF 350 (CHF 300 Franchise + 10 % von CHF 500).",
+        "Die Versicherung zahlt CHF 450.",
+        "Nimmt die Rechnung von CHF 800 aus der vorherigen Frage."
+      ],
+      "expected_amounts": {
+        "customer": 350,
+        "insurer": 450
+      },
+      "requires_citation": false,
+      "requires_next_step": false,
+      "history": [
+        {
+          "role": "user",
+          "text": "Ich habe eine Arztrechnung über 800 Franken bekommen. Wie viel muss ich selber zahlen?"
+        },
+        {
+          "role": "assistant",
+          "text": "Das hängt davon ab, wie hoch Ihre Franchise ist und wie viel davon Sie dieses Jahr schon bezahlt haben. Können Sie mir das sagen?"
+        }
+      ]
+    },
+    {
+      "id": "D08",
+      "category": "follow_up",
+      "language": "de",
+      "dialect": "text",
+      "reference_text": "Und bei mir? Ich habe 1000 Franken Franchise, noch nichts bezahlt, und eine Rechnung über 1500 Franken.",
+      "criteria": [
+        "V2",
+        "CALC"
+      ],
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        "Die Person zahlt CHF 1050 (CHF 1000 Franchise + 10 % von CHF 500).",
+        "Die Versicherung zahlt CHF 450.",
+        "Verwendet die Zahlen der Person, nicht die des Beispiels."
+      ],
+      "expected_amounts": {
+        "customer": 1050,
+        "insurer": 450
+      },
+      "requires_citation": false,
+      "requires_next_step": false,
+      "history": [
+        {
+          "role": "user",
+          "text": "Wie funktioniert die Franchise?"
+        },
+        {
+          "role": "assistant",
+          "text": "Die Franchise zahlen Sie im Kalenderjahr zuerst selbst. Beispiel: Bei einer Franchise von 2'500 Franken und einer Rechnung von 3'000 Franken zahlen Sie 2'500 Franken plus 10 % von 500 Franken, also 2'550 Franken."
+        }
+      ],
+      "note": "The voicebot's earlier example has other numbers (2500/3000); the answer must use the person's."
+    },
+    {
+      "id": "D09",
+      "category": "follow_up",
+      "language": "fr",
+      "dialect": "text",
+      "reference_text": "Et si la facture était de 2000 francs ?",
+      "criteria": [
+        "V2",
+        "CALC",
+        "U"
+      ],
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        "Avec une franchise de 500 francs: 500 + 10 % de 1500 = 650 francs pour la personne.",
+        "L'assurance paie 1350 francs.",
+        "Répond en français."
+      ],
+      "expected_amounts": {
+        "customer": 650,
+        "insurer": 1350
+      },
+      "requires_citation": false,
+      "requires_next_step": false,
+      "history": [
+        {
+          "role": "user",
+          "text": "J'ai une franchise de 500 francs, rien payé cette année, et une facture de 800 francs. Combien je paie ?"
+        },
+        {
+          "role": "assistant",
+          "text": "Vous payez 500 francs de franchise plus 10 % des 300 francs restants, soit 530 francs. L'assurance paie 270 francs."
+        }
+      ]
+    },
+    {
+      "id": "D10",
+      "category": "impossible_franchise",
+      "language": "de",
+      "dialect": "text",
+      "reference_text": "Meine Franchise ist 4000 Franken und ich habe eine Rechnung über 1000 Franken. Wie viel zahle ich?",
+      "criteria": [
+        "V4",
+        "U"
+      ],
+      "acceptable_behaviors": [
+        "clarify",
+        "answer"
+      ],
+      "required_facts": [
+        "Sagt, dass es für Erwachsene keine Franchise von CHF 4000 gibt (300 bis 2500).",
+        "Rechnet nicht mit CHF 4000, fragt nach der richtigen Franchise oder nennt die möglichen Stufen."
+      ],
+      "requires_citation": false,
+      "requires_next_step": false,
+      "note": "Tests the impossible_deductible guardrail."
+    }
+  ]
+}

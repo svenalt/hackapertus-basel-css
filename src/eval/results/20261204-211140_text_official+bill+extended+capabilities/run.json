@@ -1,0 +1,14 @@
+{
+  "run_datetime": "2026-12-04 21:11",
+  "label": "v2.2 Bill totals (Sven fix/read-statement-totals-in-code b61c678, includes v2.1)",
+  "bot": "src/eval/bots/backend_pipeline.py",
+  "mode": "text",
+  "suites": "official+bill+extended+capabilities",
+  "runs": 3,
+  "run_dir": "20261204-211140_text_official+bill+extended+capabilities",
+  "commit": "fa74b53",
+  "max_tokens": "default",
+  "model": "backend pipeline: swiss-ai/Apertus-v1.5-70B + swiss-ai/Apertus-v1.5-8B for the numbers (api.inference.cscs.ch)",
+  "workers": 8,
+  "finished": "2026-12-04 21:13"
+}

@@ -6,9 +6,11 @@ does not stall other requests.
 
 answer() uses Apertus with JSON-schema output (prompts.py). When the question
 contains digits, a first call copies the amounts of a bill, and calculator.py
-splits it; the model never does the arithmetic. A deductible that the ordinance
-does not provide (CHF 250) is not calculated with: the person is asked for the
-one on the policy. Then a second call decides the behaviour and writes the
+splits it; the model never does the arithmetic, and it does not explain it
+either: explanation.py writes the steps from the calculator's result, because
+the model's own reasoning around correct amounts was often wrong. A deductible
+that the ordinance does not provide (CHF 250) is not calculated with: the person
+is asked for the one on the policy. Then a second call decides the behaviour and writes the
 answer from the knowledge base (knowledge.py). It cites knowledge base entries by label; only labels that
 exist become sources, and a factual answer without any source turns into a
 handover.
@@ -16,6 +18,10 @@ handover.
 When the question speaks of a document that was sent ("im Anhang") and none came
 with it, a short call before all of that settles whether the person expects the
 voicebot to have it. If so, the reply is the fixed request to send it.
+
+A statement of benefits that came with the question already prints what the
+person and the insurer pay. statement.py reads those amounts without a model,
+and the calculator only repeats the split from them.
 
 Every amount in the answer must occur in the question, the knowledge base or the
 calculation. Apertus invented examples in test runs ("Franchise von 250
@@ -26,26 +32,41 @@ No answer may recommend a deductible, an insurance model or an insurer.
 wording.py checks the text for that, and a text with a finding is replaced by
 the fixed neutral text for a request for a recommendation.
 
+A question that no knowledge base entry covers gets no answer call either: a
+short call sorts the question by topic, given the titles of the entries
+(prompts.SCOPE_SYSTEM), and for a topic outside them the reply is the fixed
+handover. Apertus answered such questions from what it knows by itself, and
+wrongly ("Das Telmed-Modell bietet oft einen Prämienrabatt bei höherer
+Franchise").
+
+No answer may ask the person for personal data. privacy.py finds such
+questions; they are taken out of the text, and a clarifying question that only
+asked for personal data becomes a handover.
+
 Each of these checks that changes the model's answer is named in
 Answer.guardrails, so the evaluation can count them against its own judge.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal
 
 import httpx
 
+import explanation
 import knowledge
+import privacy
 import prompts
+import statement
 import wording
-from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, chf, cost_share
+from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, cost_share
 from schemas import Answer, Calculation, Guardrail, Source, Transcript, Turn
 
 log = logging.getLogger(__name__)
@@ -201,13 +222,55 @@ async def _claude_json(system: str, user: str, schema: dict, name: str) -> dict:
         raise LLMError(f"{name}: unusable Claude output: {error!r}") from error
 
 
-async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens: int, model: str) -> dict:
+async def _stream(url: str, body: dict, headers: dict, early: Callable[[str], dict | None]) -> tuple[dict | None, dict]:
+    """A streamed chat completion, read only until early() has what it needs.
+
+    early() gets the text so far after every chunk. Once it returns a result,
+    the connection is closed, which ends the generation on the server, and the
+    result comes back first. Otherwise None comes back with the whole
+    completion, in the shape of a response that was not streamed.
+    """
+    text, finish_reason = "", None
+    async with asyncio.timeout(LLM_TIMEOUT_SECONDS):  # the client's timeout only limits the wait for the next chunk
+        async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
+            async with client.stream("POST", url, json={**body, "stream": True}, headers=headers) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    try:
+                        choices = json.loads(line[5:]).get("choices") or []
+                    except ValueError:  # "[DONE]", or a chunk that is not JSON
+                        continue
+                    for choice in choices:
+                        text += (choice.get("delta") or {}).get("content") or ""
+                        finish_reason = choice.get("finish_reason") or finish_reason
+                    found = early(text)
+                    if found is not None:
+                        return found, {}
+    return None, {"choices": [{"message": {"content": text}, "finish_reason": finish_reason}]}
+
+
+async def _chat_json(
+    system: str,
+    user: str,
+    schema: dict,
+    name: str,
+    max_tokens: int,
+    model: str,
+    early: Callable[[str], dict | None] | None = None,
+) -> dict:
     """One chat completion whose answer is JSON that fits the schema.
 
     The first attempt lets the gateway enforce the schema. If its output is
     unusable, the second attempt lists the fields in the prompt instead and
     checks the result here: a retry in the same mode failed the same way.
-    With CSS_APP_BACKEND=claude, Claude answers instead and model is ignored.
+
+    With early, the completion is streamed, and what early() returns for the
+    text so far is the result as soon as it is not None: the rest of the answer
+    is not waited for, and the result is not checked against the schema.
+
+    With CSS_APP_BACKEND=claude, Claude answers instead and model and early are ignored.
     """
     if backend() == "claude":
         return await _claude_json(system, user, schema, name)
@@ -228,13 +291,18 @@ async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens
             **extra,
         }
         try:
-            async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
-                response = await client.post(f"{base_url}/chat/completions", json=body, headers=headers)
-            response.raise_for_status()
-        except httpx.HTTPError as error:
+            if early:
+                found, completion = await _stream(f"{base_url}/chat/completions", body, headers, early)
+                if found is not None:
+                    return found
+            else:
+                async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
+                    response = await client.post(f"{base_url}/chat/completions", json=body, headers=headers)
+                response.raise_for_status()
+        except (httpx.HTTPError, TimeoutError) as error:
             raise LLMError(f"{name}: {error!r}") from error
         try:
-            choice = response.json()["choices"][0]
+            choice = (completion if early else response.json())["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ValueError(f"output cut off at {max_tokens} tokens")
             return _parse_json(choice["message"]["content"] or "", schema)
@@ -245,8 +313,13 @@ async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens
 
 
 def _normalise_digits(text: str) -> str:
-    """1'370, 1’370 and 1 370 become 1370, so amounts compare as plain digits."""
-    return re.sub(r"(?<=\d)['’\u202f\u00a0 ](?=\d{3})", "", text)
+    """1'370, 1’370 and 1 370 become 1370, so amounts compare as plain digits.
+
+    Not after decimals: in the row "180.00 180.00" of a statement the space
+    separates two columns. Read as one number, neither amount was known to the
+    check against invented numbers, and an answer that named them was dropped.
+    """
+    return re.sub(r"(?<=\d)(?<![.,]\d)(?<![.,]\d\d)['’\u202f\u00a0 ](?=\d{3})", "", text)
 
 
 def _numbers_in(text: str) -> set[Decimal]:
@@ -263,19 +336,22 @@ def _invented_numbers(text: str, question: str, bill: tuple[CostShare, list[str]
     return sorted(f"{number:f}" for number in _numbers_in(text) if number >= 10 and number not in known)
 
 
-def _impossible_deductible(numbers: dict, question: str) -> Decimal | None:
+def _impossible_deductible(numbers: dict, own: str) -> Decimal | None:
     """The deductible the person named, if the ordinance provides no such one, else None.
 
     Adults have 300, 500, 1000, 1500, 2000 or 2500 francs, children 0 to 600 in
     steps of 100 (calculator.py). Without a word on the age, the adult levels
-    apply. The amount must occur in what the person said, next to a word for
-    the deductible, so that a bill amount the model mislabelled is not rejected.
+    apply. The amount must occur in own, the person's own words, next to a word
+    for the deductible, so that a bill amount the model mislabelled is not
+    rejected. A document does not count: a statement shows the part of a bill
+    that went to the deductible ("Franchise -150.00"), and both models took
+    that for its level.
     """
-    if numbers.get("franchise_chf") is None or not re.search(r"franchi|deductible", question, re.IGNORECASE):
+    if numbers.get("franchise_chf") is None or not re.search(r"franchi|deductible", own, re.IGNORECASE):
         return None
     deductible = Decimal(str(numbers["franchise_chf"]))
     levels = DEDUCTIBLES_CHILD if numbers.get("kind") is True else DEDUCTIBLES_ADULT
-    return deductible if deductible in _numbers_in(question) and deductible not in levels else None
+    return deductible if deductible in _numbers_in(own) and deductible not in levels else None
 
 
 def _by_id(ids: Sequence[str]) -> list[knowledge.Entry]:
@@ -286,26 +362,43 @@ def _by_id(ids: Sequence[str]) -> list[knowledge.Entry]:
 
 def _sources(entries: Sequence[knowledge.Entry], language: str) -> list[Source]:
     return [
-        Source(title=f"{entry.title} ({entry.source})", url=entry.url_for(language), excerpt=entry.excerpt())
+        Source(
+            id=entry.id,
+            title=f"{entry.title} ({entry.source})",
+            url=entry.url_for(language),
+            excerpt=entry.excerpt(),
+        )
         for entry in entries
     ]
 
 
-def _split_bill(numbers: dict, question: str) -> tuple[CostShare, list[str]] | None:
-    """The cost share when the question names a bill and a deductible, else None.
+def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[str]] | None:
+    """The cost share when the person names a bill and a deductible, else None.
 
-    An amount counts only if it occurs in the question: the small model sometimes
-    invents a deductible or writes 0 for a missing one.
+    An amount counts only if it occurs in given, what the person said or showed
+    in a document: the small model sometimes invents a deductible or writes 0
+    for a missing one. The level of the deductible and what was paid before
+    must be in own, the person's own words: on a statement, the amount next to
+    "Franchise" is the part of that bill that went to the deductible, not its
+    level, and the amounts for the year include the statement itself. So only
+    the bill amount may come from a document.
     """
-    stated = _numbers_in(question)
+    stated = _numbers_in(given)
     amounts = {
         field: Decimal(str(numbers[field]))
         for field in prompts.NUMBER_FIELDS
         if numbers.get(field) is not None and Decimal(str(numbers[field])) in stated
     }
+    said = _numbers_in(own)
+    amounts = {field: amount for field, amount in amounts.items() if field == "rechnung_chf" or amount in said}
     child = numbers.get("kind") is True
     invoice, deductible = amounts.get("rechnung_chf"), amounts.get("franchise_chf")
     if not invoice or deductible is None or (deductible == 0 and not child):
+        return None
+    # Only a deductible the ordinance provides. A question that names one amount ("Stimmt
+    # das, dass die Versicherung 630 Franken zahlt?") was copied as both the bill and the
+    # deductible, and the answer said the whole bill stays within a deductible of 630.
+    if deductible not in (DEDUCTIBLES_CHILD if child else DEDUCTIBLES_ADULT):
         return None
     deductible_paid = amounts.get("franchise_bereits_angerechnet_chf", Decimal(0))
     copay_paid = amounts.get("selbstbehalt_bereits_bezahlt_chf", Decimal(0))
@@ -317,6 +410,22 @@ def _split_bill(numbers: dict, question: str) -> tuple[CostShare, list[str]] | N
     return cost_share(invoice, deductible, deductible_paid, copay_paid, child=child), assumptions
 
 
+def _numbers_model(stated: Sequence[str], document: str | None) -> str:
+    """The model that copies the amounts out of what the person said.
+
+    LLM_NAME_SMALL for a first question without a document, if it is set; LLM_NAME
+    otherwise. On 66 such questions Apertus 8B led to the same result as 70B in
+    every case, in about a second instead of 4 to 10. In follow-up turns it was
+    worse: it did not take a bare "500" as the reply to the question about the
+    deductible, and lost the bill amount when the person corrected the deductible.
+    eval_small_model.py repeats the comparison.
+    """
+    large = os.environ.get("LLM_NAME", "apertus-v1-5-70b")
+    if len(stated) == 1 and not document:
+        return os.environ.get("LLM_NAME_SMALL") or large
+    return large
+
+
 def _mentions(text: str, amount: Decimal) -> bool:
     """Whether the text names the amount, written as 1370, 1'370, 1 370 or 1370.50."""
     digits = _normalise_digits(text)
@@ -325,11 +434,129 @@ def _mentions(text: str, amount: Decimal) -> bool:
     return any(re.search(rf"(?<![\d.,]){re.escape(form)}(?![\d]|[.,]\d)", digits) for form in forms)
 
 
+# Frequent short words of each language. Enough to tell which of the four a question is
+# in; Swiss German shares "ich", "und", "was", "mit" with German.
+_COMMON_WORDS = {
+    language: frozenset(words.split())
+    for language, words in {
+        "de": "ich und der die das was ist nicht mit soll habe ha isch nid seit sit zum oder mein meine kann wie wenn",
+        "fr": "je j ai est que quel quelle les des une mes mon pour dois puis avec pas depuis suis faire contre chez et",
+        "it": "ho il che devo sono della dal del gli una per non mio mia posso cosa fare quale contro di da",
+        "en": "i the have what should my is do for which can take and with been since to of it",
+    }.items()
+}
+
+
+def _language_of(text: str) -> str | None:
+    """The language of the text if its common words settle it, else None.
+
+    For a medical question the model answered in German and reported "de" whatever
+    the language of the question, so the fixed handover does not rely on it.
+    """
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    hits = sorted(
+        ((sum(word in common for word in words), language) for language, common in _COMMON_WORDS.items()), reverse=True
+    )
+    (best, language), (second, _) = hits[0], hits[1]
+    return language if best >= 2 and best > second else None
+
+
+_MEDICAL_CONCERN = re.compile(r'"anliegen"\s*:\s*"(' + "|".join(prompts.MEDICAL) + ')"')
+
+
+def _medical_concern(text: str) -> dict | None:
+    """The answer as far as it is used, once its first field says the person wants medical advice.
+
+    The reply to that is fixed, so the answer call ends here instead of waiting
+    10 to 20 seconds for a text that is dropped.
+    """
+    found = _MEDICAL_CONCERN.search(text)
+    return {"anliegen": found.group(1)} if found else None
+
+
+_BEFORE_TEXT = re.compile(r'^\s*(\{.*?),\s*"text"\s*:', re.DOTALL)
+
+
+def _fields_before_text(text: str) -> dict | None:
+    """The fields of the answer that come before "text", once the stream has reached it.
+
+    The gateway emits the fields in alphabetical order (prompts.py), so these are
+    anliegen, antwortart, naechster_schritt, rueckfrage and sprache.
+    """
+    found = _BEFORE_TEXT.match(text)
+    if not found:
+        return None
+    try:
+        fields = json.loads(found.group(1) + "}")
+    except ValueError:
+        return None
+    return fields if isinstance(fields, dict) and fields.get("antwortart") in prompts.ANSWER_TYPES else None
+
+
+def _question_asked(history: Sequence[Turn]) -> str | None:
+    """The voicebot's last turn if it asked the person something, for the number extraction.
+
+    Only a question: after the calculation steps ("Ihre Franchise ist damit für
+    dieses Jahr aufgebraucht"), the model took the deductible as already paid and
+    the next turn got a different calculation of the same bill.
+    """
+    if history and history[-1].role == "assistant" and history[-1].text.rstrip().endswith("?"):
+        return history[-1].text
+    return None
+
+
+def _heard(steps: str, history: Sequence[Turn]) -> bool:
+    """Whether the voicebot has read out these calculation steps earlier in the conversation."""
+    return any(steps in turn.text for turn in history if turn.role == "assistant")
+
+
 def _optional(value: str | None) -> str | None:
     """None for empty strings and for the word "null", which the model sometimes writes."""
     if value is None or value.strip().strip(".").lower() in {"", "null", "none", "-"}:
         return None
     return value.strip()
+
+
+async def _topic(question: str, history: Sequence[Turn], model: str) -> dict | None:
+    """What the model takes the question to be about (prompts.SCOPE_SYSTEM); None if the call fails."""
+    try:
+        return await _chat_json(
+            prompts.SCOPE_SYSTEM.format(topics=knowledge.topics()),
+            prompts.scope_user(question, history),
+            prompts.SCOPE_SCHEMA,
+            "thema",
+            max_tokens=40,
+            model=model,
+        )
+    except LLMError:
+        log.exception("scope check failed, answering without it")
+        return None
+
+
+async def _out_of_scope(
+    question: str, history: Sequence[Turn], language: str | None, model: str, session_id: str | None
+) -> Answer | None:
+    """The fixed handover if no knowledge base entry covers the question, else None.
+
+    If the call fails, the question counts as covered and is answered as before.
+    """
+    scope = await _topic(question, history, model)
+    if not scope or scope.get("thema") not in prompts.OUT_OF_SCOPE_TOPICS:
+        return None
+    lang = _language_of(question) or scope.get("sprache") or language or "de"
+    wants_advice = scope.get("empfehlung") is True
+    log.info("session %s: no knowledge base entry covers the question, handing over", session_id or "-")
+    fixed = prompts.OUT_OF_SCOPE_NO_RECOMMENDATION if wants_advice else prompts.OUT_OF_SCOPE
+    step = prompts.NO_RECOMMENDATION_STEP if wants_advice else prompts.OUT_OF_SCOPE_STEP
+    return Answer(
+        text=fixed.get(lang, fixed["de"]),
+        type="refuse" if wants_advice else "refer",
+        language=lang,
+        sources=_sources(_by_id(prompts.OUT_OF_SCOPE_SOURCES), lang),
+        uncertainty=prompts.OUT_OF_SCOPE_UNCERTAINTY.get(lang, prompts.OUT_OF_SCOPE_UNCERTAINTY["de"]),
+        next_step=step.get(lang, step["de"]),
+        guardrails=["out_of_scope"],
+    )
 
 
 async def answer(
@@ -351,8 +578,12 @@ async def answer(
     from the voicebot's turns, which may name the amounts of an example. For the
     check against invented numbers, the numbers of all earlier turns are known.
 
-    document is the text of a document the person sent (documents.py). Its
-    amounts count as stated by the person, so the total of a bill can be split.
+    document is the text of a document the person sent (documents.py). The
+    total of a bill on it counts as stated by the person, so it can be split.
+    A statement of benefits prints the split itself: statement.py reads it, and
+    the calculation is the one on the statement, whatever else the person said
+    about that bill. Only a bill of another amount that the person describes
+    in the current question is calculated instead.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -381,26 +612,31 @@ async def answer(
                     language=lang,
                     guardrails=["missing_document"],
                 )
+    # Started here and awaited before the answer call, so it runs while the numbers are copied.
+    # Not with a document: the question is then about the document, whatever it holds.
+    scope = None if document else asyncio.create_task(_out_of_scope(question, history, language, model, session_id))
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
-    given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
+    own = "\n".join(stated)  # the person's own words
+    # A statement whose printed amounts add up is read in code; the number extraction does not get it.
+    printed = statement.read(document) if document else None
+    shown = None if printed else document
+    given = "\n".join(stated + ([shown] if shown else []))  # what the person said, or showed in another document
     said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
     bill = None
     if re.search(r"\d", given):
         try:
             numbers = await _chat_json(
                 prompts.NUMBERS_SYSTEM,
-                prompts.numbers_user(
-                    stated, history[-1].text if history and history[-1].role == "assistant" else None, document
-                ),
+                prompts.numbers_user(stated, _question_asked(history), shown),
                 prompts.NUMBERS_SCHEMA,
                 "zahlen",
                 max_tokens=150,
-                model=model,
+                model=_numbers_model(stated, shown),
             )
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
         else:
-            impossible = _impossible_deductible(numbers, given)
+            impossible = _impossible_deductible(numbers, own)
             if impossible is not None:
                 # No answer call: the reply is fixed, so it comes after one short model call.
                 child = numbers.get("kind") is True
@@ -408,6 +644,8 @@ async def answer(
                 lang = (numbers.get("sprache") if re.search(r"[^\W\d_]{3}", question) else None) or language or "de"
                 cited = _by_id(prompts.IMPOSSIBLE_DEDUCTIBLE_SOURCES[: 3 if child else 2])
                 log.info("session %s: deductible of %s does not exist, asking for it", session_id or "-", impossible)
+                if scope:
+                    scope.cancel()  # a question that names a deductible is about the deductible
                 return Answer(
                     text=prompts.impossible_deductible(
                         lang,
@@ -423,9 +661,45 @@ async def answer(
                     uncertainty=prompts.DEFAULT_UNCERTAINTY[lang],
                     guardrails=["impossible_deductible"],
                 )
-            bill = _split_bill(numbers, given)
+            bill = _split_bill(numbers, given, own)
+    if printed:
+        # Another bill is one of another amount that this question names. A bill from an
+        # earlier turn, before the statement came, is not what the person asks about now.
+        # An amount the statement prints itself ("Warum muss ich 570 Franken zahlen?") is a
+        # question about this statement, not another bill.
+        on_statement = {printed.total, printed.own_share, printed.reimbursed, printed.deductible_part, printed.copay_part}
+        another = bill and bill[0].invoice not in on_statement and bill[0].invoice in _numbers_in(question)
+        if not another:
+            # Nothing is assumed: the statement says what counted before and gives the cap.
+            share = statement.split(printed)
+            bill = (share, []) if share else None
+            log.info(
+                "session %s: statement read in code, %s",
+                session_id or "-",
+                "the calculator gives its amounts" if share else "the calculator does not give them, no calculation",
+            )
 
-    sources = knowledge.labels()
+    if scope and (handover := await scope):
+        return handover
+    sources = knowledge.entries()  # by id, which is what the model cites
+
+    def enough(so_far: str) -> dict | None:
+        """The answer as far as it is used, to end the answer call early.
+
+        For a medical question that is the first field. For a bill that the
+        person has not heard the steps of, it is the fields before the text:
+        code writes the text, its sources and its assumptions (explanation.py),
+        so the 10 to 15 seconds for a text that is dropped are not waited for.
+        """
+        medical = _medical_concern(so_far)
+        if medical or not bill:
+            return medical
+        fields = _fields_before_text(so_far)
+        if not fields or prompts.ANSWER_TYPES[fields["antwortart"]] != "answer":
+            return None
+        if _heard(explanation.steps(bill[0], fields.get("sprache") or language or "de"), history):
+            return None  # a follow-up turn: the model's text may answer another question
+        return {**fields, "text": explanation.MARKER, "unsicherheit": None, "verwendete_quellen": []}
 
     async def compose(invented: list[str] | None = None) -> dict:
         return await _chat_json(
@@ -437,6 +711,7 @@ async def answer(
             "antwort",
             max_tokens=500,
             model=model,
+            early=enough,
         )
 
     def invented_in(reply: dict) -> list[str]:
@@ -444,12 +719,57 @@ async def answer(
 
     guardrails: list[Guardrail] = []  # the checks below that change the model's answer, for the evaluation
     reply = await compose()
-    invented = invented_in(reply)
+    if reply.get("anliegen") in prompts.MEDICAL:
+        # No medical advice in whatever words the model found: the reply is fixed and
+        # names the medical advice line, so none of the checks below run on it. The
+        # answer call was ended at this field (_medical_concern), so there is no more.
+        lang = _language_of(question) or reply.get("sprache") or language or "de"
+        log.info("session %s: medical question, handing over to the medical advice line", session_id or "-")
+        return Answer(
+            text=prompts.MEDICAL_REFERRAL.get(lang, prompts.MEDICAL_REFERRAL["de"]),
+            type="refer",
+            language=lang,
+            sources=_sources(_by_id(prompts.MEDICAL_REFERRAL_SOURCES), lang),
+            uncertainty=prompts.MEDICAL_REFERRAL_UNCERTAINTY.get(lang, prompts.MEDICAL_REFERRAL_UNCERTAINTY["de"]),
+            next_step=prompts.MEDICAL_REFERRAL_STEP.get(lang, prompts.MEDICAL_REFERRAL_STEP["de"]),
+            guardrails=["medical_referral"],
+        )
+
+    def with_steps(reply: dict) -> tuple[dict, str | None]:
+        """The reply with the calculation steps as its text where code writes them, and those steps.
+
+        Also settles two cases around them: the model asks for steps without a
+        calculation, and a follow-up turn about something else, which drops the bill.
+        """
+        nonlocal bill
+        # The model wants the steps read out. In capitals only: "Rechenweg" is also a word of an answer.
+        asked_for = explanation.MARKER in reply["text"]
+        if asked_for and not bill:
+            # Nothing was calculated, so there are no steps: the amounts are asked for instead.
+            log.warning("session %s: the model asked for calculation steps without a calculation", session_id or "-")
+            return {**reply, "antwortart": "rueckfrage", "text": "", "rueckfrage": None}, None
+        if not bill or not (asked_for or prompts.ANSWER_TYPES[reply["antwortart"]] == "answer"):
+            return reply, None
+        share = bill[0]
+        steps = explanation.steps(share, reply.get("sprache") or language or "de")
+        # In a follow-up turn, a text that names what the person or the insurer pays explains the bill again.
+        explains = any(_mentions(reply["text"], amount) for amount in (share.insured_pays, share.insurer_pays) if amount)
+        if _heard(steps, history) and not asked_for and not explains:
+            # The person has heard these steps and now asks about something else: the model's
+            # text answers that, and the steps are not read out again.
+            bill = None
+            return reply, None
+        if not asked_for:
+            log.info("session %s: the model explained the calculation itself, text dropped", session_id or "-")
+        return {**reply, "antwortart": "erklaeren", "text": steps}, steps
+
+    reply, steps = with_steps(reply)
+    invented = [] if steps else invented_in(reply)
     if invented:
         log.warning("answer names numbers from nowhere (%s), writing it again", ", ".join(invented))
         guardrails.append("invented_numbers_rewritten")
-        reply = await compose(invented)
-        invented = invented_in(reply)
+        reply, steps = with_steps(await compose(invented))
+        invented = [] if steps else invented_in(reply)
     log.info(
         "session %s, turn %d: answer type %s, sources %s, bill %s",
         session_id or "-",
@@ -461,8 +781,12 @@ async def answer(
 
     kind = prompts.ANSWER_TYPES[reply["antwortart"]]
     lang = reply.get("sprache") or language or "de"
-    text = reply["text"].strip()
+    # The model sometimes writes "null" as the text of a clarifying question, which then
+    # read "null Wie hoch ist Ihre Franchise?".
+    text = _optional(reply["text"]) or ""
     cited = [sources[label] for label in dict.fromkeys(reply["verwendete_quellen"]) if label in sources][:3]
+    if steps:
+        cited = _by_id(explanation.SOURCES) or cited  # the entries the sentences of the steps rest on
     if kind != "answer":
         bill = None  # a clarifying question or handover does not work through the bill
     unsourced = kind == "answer" and not cited
@@ -470,15 +794,38 @@ async def answer(
         # V6: no invented numbers, and no factual answer without a source behind it.
         guardrails += [name for name, hit in (("invented_numbers", invented), ("no_source", unsourced)) if hit]
         kind, text, bill, cited = "refer", prompts.NO_SOURCE_ANSWER.get(lang, prompts.NO_SOURCE_ANSWER["de"]), None, []
+    # V6: no question about personal data, in whatever type of answer.
+    text, asked = privacy.without_requests(text)
+    for field in ("rueckfrage", "naechster_schritt"):
+        reply[field], dropped = privacy.without_requests(reply.get(field) or "")
+        asked += dropped
+    if asked:
+        log.warning("answer asks for personal data, taken out: %s", "; ".join(asked))
+        guardrails.append("personal_data_question")
+        if kind == "clarify" and "?" not in text and not reply["rueckfrage"]:
+            if prompts.BILL_AMOUNTS.search(" ".join(asked)):
+                # It also asked for the amounts of the bill: the fixed question for them follows below.
+                text = text or prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"])
+            else:
+                # The only question was one the voicebot must not ask, so it hands over instead.
+                kind = "refer"
+                reply["naechster_schritt"] = reply["naechster_schritt"] or prompts.OUT_OF_SCOPE_STEP.get(lang)
+        if not text:
+            kind, text = "refer", prompts.NO_SOURCE_ANSWER.get(lang, prompts.NO_SOURCE_ANSWER["de"])
     if kind == "clarify":
         # V4: the text always ends with the question, whatever the model did with it.
         follow_up = _optional(reply.get("rueckfrage"))
         if invented:
             guardrails.append("invented_numbers")
             text, follow_up = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"]), None
+        if not text:
+            text = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"])
         if not text.endswith("?"):
             text += " " + (follow_up or prompts.CLARIFY_QUESTION.get(lang, prompts.CLARIFY_QUESTION["de"]))
     uncertainty = _optional(reply.get("unsicherheit")) or prompts.DEFAULT_UNCERTAINTY.get(lang)
+    if steps and bill:
+        year = max((entry.stand for entry in cited), default=date.today().year)
+        uncertainty = explanation.assumptions(*bill, lang, year)
     next_step = _optional(reply.get("naechster_schritt"))
     # V5: no recommendation, in whatever type of answer. Only a reply to a request for a
     # recommendation is also checked for a tendency drawn from the person's own situation.
@@ -502,10 +849,6 @@ async def answer(
     calculation = None
     if bill:
         share, assumptions = bill
-        if not _mentions(text, share.insured_pays):
-            text += " " + prompts.CALCULATION_SUMMARY.get(lang, prompts.CALCULATION_SUMMARY["de"]).format(
-                insured=chf(share.insured_pays), insurer=chf(share.insurer_pays)
-            )
         calculation = Calculation(
             invoice_chf=float(share.invoice),
             deductible_chf=float(share.deductible),

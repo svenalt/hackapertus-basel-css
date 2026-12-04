@@ -8,7 +8,7 @@ version was scored more than once) and writes a self-contained SVG, standard lib
   python3 src/eval/plot_progress.py --out slides/progress.svg --history other.csv
 
 Lines: the official score (CSS test set Q01-Q10 + CSS sample bill B01-B02) and our
-extended set (E01-E25). Colours: reference palette slots 1 (blue) and 2 (orange),
+extended set (E01-E28). Colours: reference palette slots 1 (blue) and 2 (orange),
 validated for colour-vision deficiency as an adjacent pair; identity is also given
 by the legend and the direct labels.
 """
@@ -60,7 +60,7 @@ def render(versions: list[dict], title: str) -> str:
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
            f'font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">',
            f'<title id="t">{escape(title)}</title>',
-           f'<desc id="d">Share of test cases passed per bot version. '
+           '<desc id="d">Share of test cases passed per bot version. '
            + escape("; ".join(f"{v['label']}: " + ", ".join(
                f"{name} {pct(v, cols):.0f}%" for cols, name, _ in SERIES if pct(v, cols) is not None) for v in versions))
            + '</desc>',

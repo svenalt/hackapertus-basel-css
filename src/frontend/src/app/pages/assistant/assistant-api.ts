@@ -1,9 +1,10 @@
 import { inject, Injectable } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 import { API_URL } from '../../shared/api-url';
 import { Auth } from '../../shared/auth';
 
-/** A question, typed or spoken. */
-export type Question = { text: string } | { audio: Blob };
+/** A question, typed (optionally with documents or photos) or spoken. */
+export type Question = ({ text: string } | { audio: Blob }) & { files?: File[] };
 
 /** The parts of the backend's POST /ask response the chat shows. */
 export interface Reply {
@@ -39,16 +40,16 @@ interface AskResponse {
 /**
  * Client for the backend's POST /ask (src/backend/README.md). Logged in, the backend
  * stores the chat under its id and knows the earlier turns; otherwise it keeps no
- * conversation, so this service sends the earlier turns with every question. Which
- * answers come back (demo script, Apertus or Claude) is set in the backend with
- * CSS_APP_BACKEND.
+ * conversation, so this service sends the earlier turns with every question. Questions
+ * go in the interface language. Which answers come back (demo script, Apertus or
+ * Claude) is set in the backend with CSS_APP_BACKEND.
  */
 @Injectable({ providedIn: 'root' })
 export class AssistantApi {
   private readonly apiUrl = inject(API_URL);
   private readonly auth = inject(Auth);
-  private readonly language = 'de';
-  private chatId = crypto.randomUUID();
+  private readonly i18n = inject(I18n);
+  private chatId: string = crypto.randomUUID();
   private history: Turn[] = [];
 
   /** Forgets the earlier turns: the next question starts a new conversation. */
@@ -68,7 +69,7 @@ export class AssistantApi {
 
   async ask(question: Question): Promise<Reply> {
     const form = new FormData();
-    form.set('language', this.language);
+    form.set('language', this.i18n.lang());
     form.set('session_id', this.chatId);
     if (this.auth.loggedIn()) form.set('chat_id', this.chatId);
     else form.set('history', JSON.stringify(this.history));
@@ -76,6 +77,9 @@ export class AssistantApi {
     if ('audio' in question)
       form.set('audio', question.audio, question.audio.type.includes('mp4') ? 'frage.mp4' : 'frage.webm');
     else form.set('text', question.text);
+    // The backend reads one document per question: the first attachment.
+    const document = question.files?.[0];
+    if (document) form.set('document', document, document.name);
 
     const response = await fetch(`${this.apiUrl}/ask`, {
       method: 'POST',

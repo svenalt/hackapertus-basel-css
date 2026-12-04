@@ -23,12 +23,23 @@ ResponseType = Literal["answer", "clarify", "refuse", "refer"]
 # evaluation (src/eval) can tell how often each one stepped in:
 #   missing_document             the person expects the voicebot to have a document, none came: fixed request to send it, no answer call
 #   impossible_deductible        a deductible the ordinance does not provide: fixed clarifying question, no answer call
+#   out_of_scope                 no knowledge base entry covers the question: fixed handover, no answer call
 #   invented_numbers_rewritten   the first draft named numbers from nowhere and was written again
 #   invented_numbers             the second draft still did: replaced by a fixed text (V6)
 #   no_source                    a factual answer without a source: replaced by a handover (V6)
 #   recommendation               wording.py found a recommendation: replaced by the fixed neutral text (V5)
+#   medical_referral             a medical question: fixed handover to the CSS telemedicine centre and 144, type refer
+#   personal_data_question       the text asked the person for personal data: those sentences were taken out
 Guardrail = Literal[
-    "missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation"
+    "missing_document",
+    "impossible_deductible",
+    "out_of_scope",
+    "invented_numbers_rewritten",
+    "invented_numbers",
+    "no_source",
+    "recommendation",
+    "medical_referral",
+    "personal_data_question",
 ]
 
 
@@ -40,6 +51,7 @@ class Turn(BaseModel):
 
 
 class Source(BaseModel):
+    id: str | None = Field(None, description="Id of the knowledge base entry (file name in kb/ without .md)")
     title: str
     url: str | None = None
     excerpt: str | None = None

@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatRippleModule } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
+import { I18n } from '../../i18n/i18n';
 import { Auth } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
 
@@ -28,6 +29,7 @@ export class Account implements OnInit {
   protected readonly auth = inject(Auth);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  protected readonly t = inject(I18n).t;
 
   protected readonly chats = signal<ChatSummary[] | null>(null);
   protected readonly failed = signal(false);
@@ -46,13 +48,13 @@ export class Account implements OnInit {
   }
 
   async delete(chat: ChatSummary): Promise<void> {
-    if (!confirm(`Chat «${chat.title}» löschen? Dokumente daraus bleiben unter «Meine Dokumente».`)) return;
+    if (!confirm(this.t('account.confirmDelete', { title: chat.title }))) return;
     try {
       await this.auth.fetch(`/chats/${encodeURIComponent(chat.id)}`, { method: 'DELETE' });
       this.chats.update((list) => list?.filter((c) => c.id !== chat.id) ?? null);
-      showToast(this.snackBar, 'Chat gelöscht');
+      showToast(this.snackBar, this.t('account.chatDeleted'));
     } catch {
-      showToast(this.snackBar, 'Der Chat konnte nicht gelöscht werden');
+      showToast(this.snackBar, this.t('account.deleteFailed'));
     }
   }
 

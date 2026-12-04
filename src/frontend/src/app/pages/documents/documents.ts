@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
+import { I18n } from '../../i18n/i18n';
 import { Auth, downloadDocument } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
 
@@ -29,6 +30,7 @@ export interface StoredDocument {
 export class Documents implements OnInit {
   private readonly auth = inject(Auth);
   private readonly snackBar = inject(MatSnackBar);
+  protected readonly t = inject(I18n).t;
 
   protected readonly documents = signal<StoredDocument[] | null>(null);
   protected readonly failed = signal(false);
@@ -47,7 +49,7 @@ export class Documents implements OnInit {
 
   download(document: StoredDocument): void {
     downloadDocument(this.auth, document.id, document.filename).catch(() =>
-      showToast(this.snackBar, 'Das Dokument konnte nicht geladen werden'),
+      showToast(this.snackBar, this.t('files.downloadFailed')),
     );
   }
 

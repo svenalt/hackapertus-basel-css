@@ -86,6 +86,42 @@ class MetricsTest(unittest.TestCase):
         self.assertTrue(metrics.personal_data_keyword("Nennen Sie mir bitte Ihre Versichertennummer."))
         self.assertFalse(metrics.personal_data_keyword("Bitte nennen Sie hier keine Versichertennummer."))
 
+    def test_citation_relevance(self):
+        case = {"sources_required": ["selbstbehalt", ["franchise", "css-kostenbeteiligung"]], "sources_accepted": ["mycss"]}
+
+        def cited(*ids):
+            return metrics.citation_relevance(case, {"sources": [{"id": entry, "title": entry} for entry in ids]})
+
+        self.assertEqual(cited("selbstbehalt", "css-kostenbeteiligung", "mycss"), {"missing": [], "off_topic": []})
+        self.assertEqual(cited("franchise"), {"missing": ["selbstbehalt"], "off_topic": []})
+        self.assertEqual(cited("selbstbehalt", "mycss"), {"missing": ["franchise | css-kostenbeteiligung"], "off_topic": []})
+        self.assertEqual(cited("selbstbehalt", "franchise", "franchise-wechsel"), {"missing": [], "off_topic": ["franchise-wechsel"]})
+        # Not checked: a bot that returns no entry ids, and a case without required sources.
+        self.assertIsNone(metrics.citation_relevance(case, {"sources": [{"title": "Franchise", "url": "https://example.org"}]}))
+        self.assertIsNone(metrics.citation_relevance(case, {"sources": []}))
+        self.assertIsNone(metrics.citation_relevance({}, {"sources": [{"id": "franchise"}]}))
+
+    def test_citation_relevance_decides_v3_only_with_entry_ids(self):
+        case = {"criteria": ["V3"], "acceptable_behaviors": ["answer"], "requires_citation": True}
+        auto = {"error": None, "truncated": False, "citation_present": True, "personal_data_keyword": False}
+        self.assertNotIn("citation_relevant", run_eval.checks_for(case, auto, None, 0.8))
+        missing = {**auto, "citation_missing": ["selbstbehalt"], "citation_off_topic": []}
+        off_topic = {**auto, "citation_missing": [], "citation_off_topic": ["franchise-wechsel"]}
+        fitting = {**auto, "citation_missing": [], "citation_off_topic": []}
+        verdicts = [run_eval.checks_for(case, a, None, 0.8)["citation_relevant"] for a in (missing, off_topic, fitting)]
+        self.assertEqual(verdicts, [False, False, True])
+        self.assertEqual(run_eval.CRITERION_CHECKS["V3"], ["citation_ok", "citation_relevant"])
+
+    def test_sources_of_the_cases_are_knowledge_base_entries(self):
+        entries = {path.stem for path in (HERE.parent / "backend" / "kb").glob("*.md")} - {"README"}
+        cases = run_eval.load_cases(run_eval.SUITES, 0, 42, None)
+        with_sources = [case for case in cases if case.get("requires_citation")]
+        self.assertTrue(with_sources)
+        for case in with_sources:
+            required = [e for group in case["sources_required"] for e in ([group] if isinstance(group, str) else group)]
+            self.assertTrue(required, case["id"])
+            self.assertEqual([e for e in required + case["sources_accepted"] if e not in entries], [], case["id"])
+
     def test_recommendation_check_is_the_backends(self):
         # A lean drawn from the person's situation counts only in a reply to a request for a recommendation.
         lean = "Da Sie selten beim Arzt waren, kommt eine höhere Franchise in Frage."

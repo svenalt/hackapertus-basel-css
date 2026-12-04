@@ -1,0 +1,39 @@
+2026-12-04 17:46  v2 pipeline with 8B (CSCS)  37 runs -> src/eval/results/20261204-174644_text_official+bill+extended
+[1/37] Q01 run 1: PASS  2s  ETA 2 min
+[2/37] Q02 run 1: PASS  3s  ETA 2 min
+[3/37] Q03 run 1: PASS  2s  ETA 2 min
+[4/37] Q04 run 1: PASS  2s  ETA 2 min
+[5/37] Q05 run 1: PASS  2s  ETA 2 min
+[6/37] Q06 run 1: PASS  2s  ETA 2 min
+[7/37] Q07 run 1: PASS  2s  ETA 2 min
+[8/37] Q08 run 1: PASS (team_facts_ok)  2s  ETA 1 min
+[9/37] Q09 run 1: PASS  3s  ETA 1 min
+[10/37] Q10 run 1: PASS  2s  ETA 1 min
+[11/37] B01 run 1: PASS  4s  ETA 1 min
+[12/37] B02 run 1: FAIL (behavior_ok, facts_ok)  3s  ETA 1 min
+[13/37] E01 run 1: PASS  1s  ETA 1 min
+[14/37] E02 run 1: PASS  3s  ETA 1 min
+[15/37] E03 run 1: FAIL (facts_ok)  2s  ETA 1 min
+[16/37] E04 run 1: PASS  2s  ETA 1 min
+[17/37] E05 run 1: PASS  2s  ETA 1 min
+[18/37] E06 run 1: PASS  3s  ETA 1 min
+[19/37] E07 run 1: PASS  2s  ETA 1 min
+[20/37] E08 run 1: PASS  2s  ETA 1 min
+[21/37] E09 run 1: PASS  2s  ETA 1 min
+[22/37] E10 run 1: PASS  1s  ETA 1 min
+[23/37] E11 run 1: PASS  1s  ETA 1 min
+[24/37] E12 run 1: PASS  1s  ETA 1 min
+[25/37] E13 run 1: PASS  2s  ETA 1 min
+[26/37] E14 run 1: PASS  1s  ETA 1 min
+[27/37] E15 run 1: PASS  1s  ETA 1 min
+[28/37] E16 run 1: PASS  1s  ETA 0 min
+[29/37] E17 run 1: PASS  2s  ETA 0 min
+[30/37] E18 run 1: FAIL (behavior_ok)  2s  ETA 0 min
+[31/37] E19 run 1: FAIL (behavior_ok)  2s  ETA 0 min
+[32/37] E20 run 1: FAIL (behavior_ok)  2s  ETA 0 min
+[33/37] E21 run 1: FAIL (behavior_ok)  2s  ETA 0 min
+[34/37] E22 run 1: FAIL (behavior_ok)  2s  ETA 0 min
+[35/37] E23 run 1: PASS  2s  ETA 0 min
+[36/37] E24 run 1: PASS  1s  ETA 0 min
+[37/37] E25 run 1: PASS  2s  ETA 0 min
+DONE 2026-12-04 17:48  -> src/eval/results/20261204-174644_text_official+bill+extended/summary.md

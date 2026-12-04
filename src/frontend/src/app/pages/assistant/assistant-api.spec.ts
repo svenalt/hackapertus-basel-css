@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../i18n/i18n';
 import { AssistantApi } from './assistant-api';
 
 /** Answers POST /ask like the backend and records the form fields sent. */
@@ -28,6 +29,8 @@ describe('AssistantApi', () => {
 
   beforeEach(() => {
     api = TestBed.inject(AssistantApi);
+    // The interface language follows the device; the tests start in German.
+    TestBed.inject(I18n).lang.set('de');
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -68,6 +71,21 @@ describe('AssistantApi', () => {
     expect(sent[0]['text']).toBeUndefined();
   });
 
+  it('asks in the interface language', async () => {
+    TestBed.inject(I18n).lang.set('fr');
+    const sent = fakeBackend([{ text: 'La franchise est ...' }]);
+    await api.ask({ text: 'Qu’est-ce que la franchise?' });
+    expect(sent[0]['language']).toBe('fr');
+  });
+
+  it('sends the first attached file as the document', async () => {
+    const sent = fakeBackend([{ text: 'Sie zahlen 100 Franken.' }]);
+    const bill = new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' });
+    const photo = new File(['jpg'], 'foto.jpg', { type: 'image/jpeg' });
+    await api.ask({ text: 'Was muss ich zahlen?', files: [bill, photo] });
+    expect((sent[0]['document'] as File).name).toBe('rechnung.pdf');
+  });
+
   it('offers the hotline for a handover', async () => {
     fakeBackend([{ text: 'Lassen Sie sich beraten.', type: 'refer' }]);
     expect((await api.ask({ text: 'Halsschmerzen' })).offerHotline).toBe(true);
@@ -88,5 +106,53 @@ describe('AssistantApi', () => {
       vi.fn(async () => new Response('{"detail":"language model failed"}', { status: 502 })),
     );
     await expect(api.ask({ text: 'Frage' })).rejects.toThrow('502');
+  });
+});
+
+describe('AssistantApi, logged in', () => {
+  let api: AssistantApi;
+
+  beforeEach(() => {
+    localStorage.setItem(
+      'css.auth',
+      JSON.stringify({ token: 'tok', user: { id: 1, first_name: 'Anna' } }),
+    );
+    api = TestBed.inject(AssistantApi);
+    TestBed.inject(I18n).lang.set('de');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it('sends the token and the chat id instead of the history', async () => {
+    const sent = fakeBackend([{ text: 'Eins' }, { text: 'Zwei' }]);
+    await api.ask({ text: 'Erste Frage' });
+    await api.ask({ text: 'Zweite Frage' });
+    expect(sent[0]['chat_id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sent[1]['chat_id']).toBe(sent[0]['chat_id']);
+    expect(sent[1]['history']).toBeUndefined();
+    const init = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
+    expect(init.headers).toEqual({ Authorization: 'Bearer tok' });
+  });
+
+  it('continues a stored chat under its id', async () => {
+    const stored = [
+      { id: 1, role: 'user', text: 'Frage', input_type: 'text', answer: null, document: null },
+      { id: 2, role: 'assistant', text: 'Antwort', input_type: null, answer: { type: 'answer' }, document: null },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(stored), { status: 200 })),
+    );
+    expect(await api.openChat('chat-1')).toEqual(stored);
+    expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]).toBe(
+      '/chats/chat-1/messages',
+    );
+
+    const sent = fakeBackend([{ text: 'Weiter' }]);
+    await api.ask({ text: 'Noch eine Frage' });
+    expect(sent[0]['chat_id']).toBe('chat-1');
   });
 });

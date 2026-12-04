@@ -9,3 +9,41 @@ Not developed yet.
   GitLab mirror) that builds the `api`, `stt` and `frontend` images from their folders on
   every push and publishes them to a container registry (ghcr.io or the GitLab registry),
   tagged with the commit SHA and `latest` on main.
+- Enhance the examples with generation?
+- Add in the front end the links to the pages that were used to answer
+- **Several documents per question.** Today `/ask` reads one `document` and the frontend
+  sends only the first attachment. Decided so far:
+  - `/ask` accepts the `document` form field more than once; one document keeps working
+    as now (curl examples, evaluation).
+  - No limit on the number of files: the chat drops its `MAX_FILES = 5` and keeps 15 MB
+    per file; the backend keeps 30 MB per document; nginx goes from 16 MB to 200 MB per
+    request. The frontend sends every attachment.
+  - Two paths in `pipeline.py`: one document goes through today's code unchanged (the
+    evaluation only has single-document cases, in the capabilities suite); two or more go
+    through a new path:
+    1. Per document, in parallel: read, classify (bill, statement of benefits, other),
+       and extract its amounts, treatment date and insured person.
+    2. Combine: a bill settled by a statement counts once (the statement wins); group by
+       person and calendar year; calculate the bills in date order with `calculator.py`,
+       carrying over the deductible and copay already used, so the per-bill breakdown and
+       the total agree (adding up per-bill results calculated separately counts the
+       deductible several times: deductible 300, two bills of 200 gives 400 instead of 310).
+    3. Answer: each document, then the total per person and year.
+
+  Open questions:
+  - The number extraction is one model call that mixes document fields (`rechnung_chf`)
+    with the person's state (`franchise_chf`, `franchise_bereits_angerechnet_chf`,
+    `selbstbehalt_bereits_bezahlt_chf`, `kind`). How to split it: document amounts per
+    document first, then the person's words once, with what the person says overriding
+    the documents?
+  - Statements print the year's state ("Franchise … CHF 1'200.00 von CHF 2'500.00
+    ausgeschöpft"). With several statements, take the newest? A statement is already the
+    insurer's calculation: add statements as they are, and use their state as the starting
+    point for unsettled bills.
+  - How to recognise that a bill and a statement are about the same treatment (date,
+    provider, amount, number)?
+  - Different people (the two samples in `data/` are Anna and Lea) and different years
+    must not be added up: what does the answer say then?
+  - Which test cases to add, since the evaluation has none with several documents.
+  - Where the limits stay: the agreed 200 MB in nginx, and whether the backend needs a
+    total or count limit after all (each photo is one reading call to a model).

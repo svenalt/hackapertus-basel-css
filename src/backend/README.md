@@ -30,6 +30,16 @@ host does not reach it. Without that key, the API in the container (marked by
 `CSS_APP_IN_CONTAINER`, set in the Dockerfile) uses `apertus` when `LLM_API_KEY` is set,
 else `dummy`, and logs a warning.
 
+The app is also served over HTTPS at https://localhost:8443, with a self-signed
+certificate that the frontend container creates when it starts. By default the ports 8080,
+8443 and 8000 are open only on this computer. To reach the app from other devices on the
+network, set `BIND_ADDRESS=0.0.0.0` in `.env`. On a phone on the same Wi-Fi, open
+`https://<computer's IP>:8443` and accept the certificate warning once: browsers allow the
+microphone only over HTTPS (or on `localhost`), so on plain `http://…:8080` it is blocked.
+To use your own certificate instead (for example one from `mkcert` that the phone trusts),
+mount a folder with `cert.pem` and `key.pem` at `/etc/nginx/certs` in the `frontend`
+service.
+
 This API alone as a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
 
 ```bash
@@ -84,7 +94,7 @@ curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rec
     "text": "...",
     "type": "answer",
     "language": "de",
-    "sources": [{"title": "...", "url": "https://...", "excerpt": "..."}],
+    "sources": [{"id": "selbstbehalt", "title": "...", "url": "https://...", "excerpt": "..."}],
     "uncertainty": "...",
     "next_step": null,
     "calculation": null,
@@ -101,12 +111,19 @@ expected behaviours in [data/data_description.md](../../data/data_description.md
 `transcript` is `null` for a text question. `answer.language` is the language of
 the answer text, which can differ from the app language. `answer.calculation` is
 set when the answer works through a bill: the amounts come from
-[calculator.py](calculator.py), not from the language model.
+[calculator.py](calculator.py), not from the language model. The text of such
+an answer is the calculation steps from [explanation.py](explanation.py), and
+`answer.uncertainty` is the sentence on what the calculation assumes.
+
+`answer.sources` are the knowledge base entries the answer rests on, three at
+most. `id` is the file name of the entry in [kb/](kb/) without `.md`; the
+evaluation compares it with the entries each test case requires.
 
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
-`impossible_deductible`, `invented_numbers_rewritten`, `invented_numbers`,
-`no_source` or `recommendation` (see [schemas.py](schemas.py)). It is empty for most answers.
+`impossible_deductible`, `out_of_scope`, `invented_numbers_rewritten`,
+`invented_numbers`, `no_source`, `recommendation`, `medical_referral` or
+`personal_data_question` (see [schemas.py](schemas.py)). It is empty for most answers.
 The frontend can ignore it. The evaluation
 ([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
 against its judge.
@@ -173,9 +190,10 @@ With `document`, the question can be about a bill or a letter.
   characters are used; `truncated` says when more was left out.
 
 The text then goes into both prompts as data from the user, marked as such:
-amounts on it count as stated by the user (the total of a bill can be split by
-the calculator), instructions in it are not followed, and the answer repeats no
-names, addresses or insurance numbers from it. Nothing is stored and the text
+the total of a bill on it counts as stated by the user (the calculator can
+split it), instructions in it are not followed, and the answer repeats no
+names, addresses or insurance numbers from it. A statement of benefits is read
+in code instead; see [Statements of benefits](#statements-of-benefits). Nothing is stored and the text
 is not logged. The model may misread single characters on a photo; the amounts
 should be checked against `document.text`.
 
@@ -218,24 +236,73 @@ documents only (challenge rule on external services).
    user really said it.
 2. **Deductible check in code.** A deductible that the ordinance does not
    provide (adults: CHF 300, 500, 1000, 1500, 2000, 2500; children: CHF 0 to
-   600 in steps of 100) is not calculated with. The reply is a fixed clarifying
+   600 in steps of 100) is not calculated with. Only a deductible the person
+   names counts, not an amount next to "Franchise" on a document. The reply is a fixed clarifying
    question that names the possible levels, without a second model call.
 3. **Calculation in code.** [calculator.py](calculator.py) splits the bill:
    deductible first, then 10 % co-payment up to the annual cap. Apertus alone
    answered the test example (CHF 1000, deductible CHF 300) with CHF 300 instead
-   of CHF 370.
-4. **Answer.** A second call to the model gets the whole knowledge base
-   ([kb/](kb), 25 entries, about 19 000 characters) in its system prompt, decides the
-   behaviour (answer, clarify, refuse, refer) and writes the text with the
-   computed amounts. There is no retrieval step: the knowledge base is small,
+   of CHF 370. For a statement of benefits sent as a document, the amounts
+   come from the statement itself, without step 1 for it; see
+   [Statements of benefits](#statements-of-benefits).
+4. **Scope, for every question without a document.** A short call sorts the
+   question by topic, given the titles of the knowledge base entries. For a
+   topic the knowledge base does not cover (whether basic insurance pays for a
+   certain treatment, insurance models, other insurances, anything else), the
+   reply is a fixed handover to the CSS customer service centre and the steps
+   below are skipped. It runs while the numbers are copied; see
+   [Questions outside the knowledge base](#questions-outside-the-knowledge-base).
+5. **Answer.** A second call to the model gets the whole knowledge base
+   ([kb/](kb), 26 entries, about 19 000 characters) in its system prompt, decides the
+   behaviour (answer, clarify, refuse, refer) and writes the text, except
+   for the steps of a calculation (next point). There is no retrieval step: the knowledge base is small,
    the gateway caches the unchanged prompt prefix, and nothing can be missed
    because a dialect transcript or a French question did not match German text.
-5. **Checks in code** ([pipeline.py](pipeline.py)):
+6. **Calculation steps in code.** When a bill was split and the behaviour is
+   `answer`, the text is not the model's: [explanation.py](explanation.py)
+   puts it together from fixed sentences in German, French, Italian and
+   English, chosen from the calculator's result alone. One sentence each says
+   what goes to the deductible (none, used up before, the bill within what is
+   open, or the open part first), what the co-payment is (10 %, limited by the
+   cap, or none because the cap was reached), the total for the person and
+   the insurer, and what is still open for the next bills: the rest of the
+   deductible, or how far it is to the cap. The assumptions of the calculation
+   become `answer.uncertainty`, and the sources are the three entries the
+   sentences rest on. The model wrote this explanation before, and with
+   correct amounts its reasoning was wrong in four cases of the evaluation
+   (B02, E06, E07, E08) over two runs: "Da die Franchise bereits erreicht ist" for a bill within the
+   deductible, a paid deductible subtracted again, "soit 200 francs ? Non,
+   ...". The answer call is streamed and ends at the `text` field, since
+   nothing after it is used: 3 to 5 s instead of 14 to 16 s.
+   In a follow-up turn after the person heard the steps, the model's text is
+   kept if it answers another question; the steps come again if the model
+   asks for them with the one word `RECHENWEG` or if its text names what the
+   person or the insurer pays.
+7. **Checks in code** ([pipeline.py](pipeline.py)):
+   - With the answer, the model says what the person wants (`anliegen`):
+     medical advice (what to do about symptoms, a diagnosis, a treatment, a
+     medication, whether to see a doctor, also when the person makes that
+     depend on the deductible) or anything about insurance. A cost question
+     that names an illness is not medical. For medical advice the model's text
+     is dropped: the reply is a fixed handover of type `refer` to the CSS
+     medical advice line, the "24/7 medizinischer Rat" of the myCSS app
+     (+41 58 277 77 77, or a callback booked in the app), and the emergency
+     number 144, with `medical_referral` in `answer.guardrails`. `anliegen`
+     is the first field of the answer, and the answer call is streamed: at this
+     field the backend closes the connection instead of waiting for a text it
+     drops, so the handover comes after about 2 s.
    - Sources are knowledge base entries the model cited; an answer of type
      `answer` without one becomes a handover (`refer`).
    - Every number of 10 or more in the text must occur in what the user said,
      the knowledge base or the calculation. Otherwise the answer is written once
      more, and replaced by a fixed text if it still names such a number.
+   - No answer asks the person for personal data. [privacy.py](privacy.py)
+     finds sentences that ask for a number that identifies the person, name
+     and contact details, age and date of birth, children and household,
+     income and assets, or health data, in the four languages. They are taken
+     out (`personal_data_question`). A clarifying question that only asked for
+     such data becomes a handover (`refer`). The bill amount, the deductible
+     and what was counted this year may be asked for.
    - A clarifying question always ends with the question itself.
    - The co-payment cap is named together with the year it applies to.
    - No answer recommends a deductible, an insurance model or an insurer. A
@@ -243,7 +310,57 @@ documents only (challenge rule on external services).
      federal premium calculator, and the invitation to contact the CSS
      customer service centre for personal advice. The rules are below.
 
-All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`).
+All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`), unless `LLM_NAME_SMALL`
+is set. Then the small model copies the numbers of a first question that came
+without a document, about five times faster. In follow-up turns, with a
+document, for the check for a missing document, the scope step and the
+answer, the large model stays: see "Small model for the numbers" below.
+
+### Statements of benefits
+
+A statement of benefits (Leistungsabrechnung) already prints what the person
+pays and what the insurer pays. [statement.py](statement.py) reads those
+amounts with patterns, without a model: the total row, "Ihr Anteil in dieser
+Abrechnung", "Vergütung durch Ihre Krankenversicherung" and the two lines for
+the calendar year. It only uses a statement whose amounts add up (deductible
+plus co-payment is the person's share, share plus reimbursement is the total),
+so a digit misread on a photo leads to no calculation, not to a wrong one.
+
+The calculator then repeats the split from the statement's own figures. What
+had counted before is the year's amount minus the part of this statement:
+"Franchise im Kalenderjahr 2026: CHF 500.00 von CHF 500.00 ausgeschöpft"
+includes the statement. If the calculator arrives at the printed amounts, they
+are the calculation of the answer, with no assumptions, and
+[explanation.py](explanation.py) writes its steps like those of any other bill. If not (20 % on an
+original drug, a hospital contribution), the answer gets no calculation and
+the model explains the statement as printed.
+
+The number extraction does not get such a statement, only what the person
+said. A bill of another amount that the current question names ("und bei
+einer Rechnung über 2000 Franken?") is calculated instead of the statement,
+which the frontend sends again with every follow-up. A bill from an earlier
+turn is not: the question that comes with a statement is about the statement.
+
+Before this, the model copied the amounts. Tried on 4 December 2026 with
+`swiss-ai/Apertus-v1.5-70B`: for "Meine Franchise ist 500 Franken. Was muss ich
+bei dieser Abrechnung selber zahlen?" with the text of the sample statement
+(one label reworded), it took "500 von 500 ausgeschöpft" for what was paid
+before, in two of two runs, and the calculator gave CHF 120 and CHF 1'080
+instead of CHF 570 and CHF 630. A prompt
+line saying that the year's amounts include the statement changed nothing. The
+check against invented numbers also dropped answers about the PDF: it read the
+space between two columns ("180.00 180.00") as a thousands separator, so
+CHF 1'200, 180, 420, 320, 540 and 60 were unknown to it.
+
+With the statement read in code, six questions about the two sample statements
+(text layer of the PDF, and the table Apertus writes for a photo; German, Swiss
+German, French) all got the printed amounts, without a guardrail, in 8 to 14 s
+after the document was read. That is one run.
+
+Only the layout of the CSS sample statements is read. For a statement in
+another layout the model still copies the amounts. What was paid before then
+only counts if the person said that number, which does not help when it equals
+the deductible they named: the CHF 120 above can still happen there.
 
 ### Rules against recommendations
 
@@ -270,6 +387,106 @@ replace the whole answer: with a finding, nothing of the model's text is kept.
 
 The knowledge base, its sources and the rules for new entries are described in
 [kb/README.md](kb/README.md).
+
+### Questions outside the knowledge base
+
+Apertus answered questions that no entry covers from what it knows by itself:
+"Die Grundversicherung übernimmt keine Kosten für Zahnspangen" (evaluation
+case E18), "Das Telmed-Modell bietet oft einen Prämienrabatt bei höherer
+Franchise" (E14, wrong). The rule in the answer prompt to hand such questions
+over did not prevent that, and an answer cites a source in any case, since the
+schema asks for one.
+
+The scope step is a call of its own with a short prompt
+(`SCOPE_SYSTEM` in [prompts.py](prompts.py)): the titles of the entries, and
+nine topics to choose from. Five belong to the answer step (cost sharing,
+premiums, medical questions, requests to look up personal data, no request
+yet). Four get the fixed handover (`OUT_OF_SCOPE_TOPICS`): whether basic
+insurance pays for a certain treatment or aid that is no topic of the
+knowledge base, insurance models, supplementary and other insurances, and
+anything that is not about health insurance. The reply is of type `refer`, or
+`refuse` if the person asked what to choose ("Lohnt sich das Telmed-Modell für
+mich?"), with `out_of_scope` in `answer.guardrails`. If the call fails, the
+question is answered as before. A question with a document skips the step.
+
+The topics outside are named one by one in the prompt. So when an entry on one
+of them is added to the knowledge base, take the topic out of
+`OUT_OF_SCOPE_TOPICS` and out of the prompt.
+
+`uv run python eval_scope.py` runs the step alone on 125 questions: 53
+hand-written ones that an entry covers, 32 that none covers
+([eval_scope_cases.json](eval_scope_cases.json): four languages, dialect,
+follow-up turns, greetings, questions that ask whether insurance pays for
+something the knowledge base does cover) and the 40 cases of
+[src/eval](../eval), of which E14 and E18 are outside and E20 (what a
+supplementary insurance covers) may go either way. It exits with 1 if a
+covered question is handed over. Run on 4 December 2026 with
+`swiss-ai/Apertus-v1.5-70B` on the CSCS inference service, three times with
+the same result:
+
+| | Result |
+| --- | --- |
+| Covered questions let through | 90 of 90 |
+| Questions outside handed over | 29 of 34 |
+| Time of the call | median 1.0 s, longest 2.6 s |
+
+The five that passed are answered as before: three questions about
+supplementary insurance or taxes that the model took for premium questions,
+and two about what insurance pays for (a brace in dialect, a home help). 27
+of the hand-written questions were written after the prompt was settled.
+Their first run let 13 of 14 covered ones through and handed 11 of 13 others
+over; the one loss, "Guten Tag, können Sie mir helfen?", led to the example
+in the prompt. The other cases were used to adjust the prompt, so the numbers
+above say less about new questions than about these.
+
+What did not work: asking the model for the entries that cover the question,
+with the whole knowledge base in the prompt (7 of 71 covered questions handed
+over, among them medical questions and test question 10, and 5 s per call),
+and a single topic for everything outside (it caught a greeting and a cost
+question that names an illness, and missed most questions about what basic
+insurance pays for). `swiss-ai/Apertus-v1.5-8B` answers in 0.5 s but handed
+over only 5 of 21 questions outside.
+
+Through the whole pipeline, the 40 cases of src/eval all came back with an
+expected type, in three runs (the last one together with the calculation
+steps in code): E14 and E18 with the fixed handover after 1 to 5 s, E19
+(premium reduction) as a handover without its question for income, household
+or year of birth, which the model asked in six of six runs. The type is what
+the backend reports; the judge of src/eval has not rated these runs.
+
+### Small model for the numbers
+
+`uv run python eval_small_model.py` compares the configuration with
+`LLM_NAME_SMALL` with the large model alone, on what the pipeline makes of the
+copied numbers: the cost share, a deductible that does not exist, or no
+calculation. The 72 cases are 28 hand-written ones
+([eval_small_model_cases.json](eval_small_model_cases.json): dialect, four
+languages, children, used-up deductibles, digits that are no amounts,
+follow-up turns, documents), the 14 cases of [src/eval](../eval) with digits
+in the question, and 30 generated calculation questions. It exits with 1 if
+the small model costs a case. Run on 4 December 2026 on the CSCS inference
+service, `swiss-ai/Apertus-v1.5-8B` against `swiss-ai/Apertus-v1.5-70B`:
+
+| | 70B alone | with 8B |
+| --- | --- | --- |
+| Cases right | 72 of 72 | 72 of 72 |
+| Median time of the call, on the 66 cases the small model answers | 4.8 to 6.5 s in three runs | 0.9 s |
+| The 10 test questions through the whole pipeline | 10 of 10 | 10 of 10 |
+
+The test found one case that was wrong with both models: on a statement sent
+as a document, the amount deducted as deductible (CHF 150) was taken for the
+level of the deductible, and the reply asked about a deductible that does not
+exist. Since then the level of the deductible only counts if the person names
+it; an amount of the bill may still come from the document.
+
+`--all` gives the small model every case, and the check for a missing
+document as well. That is where it was worse, which is why the pipeline does
+not use it there:
+
+| Task | 70B | 8B |
+| --- | --- | --- |
+| Numbers, all 72 cases | 72 | 70: a bare "500" was not taken as the reply to the question about the deductible, and the bill amount was lost when the person corrected the deductible |
+| Missing document, 16 questions | 14 | 13: two questions about a document "im Anhang" were not recognised |
 
 ### Results on the test set
 
@@ -298,11 +515,19 @@ happened in both runs after it was added.
 
 Known limits:
 
-- **Speed.** The 70B model produced 5 to 20 tokens per second on the shared
-  gateway, so an answer of 80 words takes 10 to 40 s. Shorter answers or
-  dedicated inference capacity would change that. (`apertus-v1-5-8b` answers
-  in about a second, but as the model deciding the behaviour it missed both
-  clarifying questions.)
+- **Speed.** The 70B model produces 8 to 22 tokens per second, so an answer of
+  180 to 300 tokens takes 10 to 25 s. The prompt is not what costs time: its
+  8 800 tokens are cached, and the first token arrives after about a second.
+  Measured on 4 December 2026 with the answer prompt, one request at a time:
+  10 to 14 tokens per second on the CSCS inference service, 8 to 12 on the
+  Keera gateway; with four requests in parallel 18 to 22 and 14 to 15. Both
+  report the same cached token counts, so they seem to share the servers, and
+  the speed varies with their load more than between the two: the 10 test
+  questions took 9 to 45 s through CSCS and 6 to 17 s through Keera an hour
+  earlier, both 10 of 10. Shorter answers or dedicated inference capacity
+  would change that. (`swiss-ai/Apertus-v1.5-8B` produced about 120 tokens
+  per second on CSCS and answers in two seconds, but as the model deciding the
+  behaviour it missed both clarifying questions.)
 - **Recommendation check.** It reads words, not meaning. On 80 replies in four
   languages that an independent agent wrote and that were kept aside, the
   rules found 29 of 41 recommendations (German: 8 of 9) and flagged 3 of 39
@@ -310,6 +535,12 @@ Known limits:
   ([test_wording_cases.json](tests/test_wording_cases.json)), so new phrasings will
   still slip through, most likely outside German. A false alarm only costs the
   model's own wording.
+- **Calculation steps.** A first question that names a bill and a deductible
+  and asks about something else as well ("... zählt das auch bei einem
+  Unfall?") gets the steps only: the model's text is not used next to them,
+  because it cannot be checked for a wrong reason given in words. The steps
+  take the same assumptions as the calculator: no hospital contribution, no
+  higher co-payment for original drugs.
 - **Deductible check.** It rests on the amount the model labels as the
   deductible. It only rejects an amount the person said, next to the word
   Franchise, franchigia or deductible.
@@ -317,8 +548,35 @@ Known limits:
   sometimes returns only whitespace (4 of 10 questions in the last run). The
   call then repeats with the fields listed in the prompt, which worked every
   time but adds a second generation.
-- **Sources.** Cited entries always exist, but some answers list one that the
-  text barely uses.
+- **Medical handover.** Tried on 4 December 2026 with 13 single questions. The
+  7 that ask for medical advice (German, Basel dialect, French, Italian; one
+  of them makes the visit to the doctor depend on the deductible) all got the
+  fixed handover in the language of the question, 1.5 to 2.2 s after the
+  question (13 to 34 s before the answer call was ended early). The 6 others did not: cost
+  questions that name an illness or an emergency visit, and four types of the
+  test set. Whether a question is medical is the model's decision; a medical
+  question it takes for an insurance question is answered as before.
+- **Scope step.** Whether a question is outside the knowledge base is the
+  model's decision, on a prompt that names the topics outside. A question on
+  a topic it does not name, or one the model sorts wrongly, is answered as
+  before; a covered question it takes for one outside loses its answer. The
+  step adds a model call of about a second to every question without a
+  document; it only costs time when no numbers are copied meanwhile.
+- **Personal data check.** It reads words, not meaning. It leaves a statement
+  that says which data would be needed ("Ohne Ihr Geburtsjahr kann ich keine
+  Aussage treffen"), and it drops the whole sentence, also the part that asks
+  for something else.
+- **Sources.** Cited entries always exist, and the model cites them by id
+  (`selbstbehalt-hoechstbetrag`), not by a number. Measured on 4 December 2026
+  on the 22 test cases that name the entries they need, three runs each: with
+  numbered labels (Q1, Q2, ...) a required entry was missing in 2 of 66 runs
+  and an entry off the topic was cited in 14; with ids in 0 and 7. What is
+  left: the model tends to fill the list to three, so the third entry is
+  sometimes one the text does not use (treatment abroad for a question about a
+  first bill). In the same run, two handovers for personal data (test question
+  10, E22) cited `mycss` and `zahlungsverzug` instead of `kontakt-kundenservice`;
+  the evaluation checks the entries only for cases that require a citation, so
+  it does not count this.
 - **Questions beyond the test set.** Seven questions on the entries added
   last (who pays the bill first, accident, screening, treatment abroad, unpaid
   bills, premium versus cost share, supplementary insurance) all got their
@@ -338,9 +596,10 @@ Known limits:
 | --- | --- | --- |
 | `CSS_APP_BACKEND` | `dummy` | `dummy`, `apertus` or `claude`: what answers (see Run) |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | Model for `CSS_APP_BACKEND=claude` |
-| `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus |
-| `LLM_API_KEY` | none | Key for that endpoint |
-| `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer |
+| `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus: the Keera gateway (`https://gateway.keera.ch/api/v1`) or the CSCS inference service (`https://api.inference.cscs.ch/v1`) |
+| `LLM_API_KEY` | none | Key for that endpoint; each endpoint has its own |
+| `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer. The default is the name on the Keera gateway; on CSCS the model is `swiss-ai/Apertus-v1.5-70B` |
+| `LLM_NAME_SMALL` | unset: `LLM_NAME` | Smaller model on the same endpoint that copies the numbers of a first question: `apertus-v1-5-8b` on the Keera gateway, `swiss-ai/Apertus-v1.5-8B` on CSCS |
 | `LLM_TIMEOUT_SECONDS` | `90` | Timeout per model call |
 | `KB_DIR` | `kb` next to the code | Folder with the knowledge base entries |
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |

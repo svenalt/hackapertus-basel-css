@@ -22,7 +22,9 @@ import json
 import os
 import statistics
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -58,11 +60,12 @@ def load_bot(spec: str):
     return getattr(module, fn or "respond")
 
 
-SUITES = ["official", "bill", "extended", "calc"]
+SUITES = ["official", "bill", "extended", "capabilities", "calc"]
 
 
 def load_cases(suites, n_calc: int, seed: int, only: list[str] | None) -> list[dict]:
-    suites = set(SUITES if "all" in ([suites] if isinstance(suites, str) else suites) else
+    # "all" leaves out capabilities: those cases need a bot that takes a document and history.
+    suites = set([s for s in SUITES if s != "capabilities"] if "all" in ([suites] if isinstance(suites, str) else suites) else
                  ([suites] if isinstance(suites, str) else suites))
     cases = []
     if "official" in suites:
@@ -71,6 +74,8 @@ def load_cases(suites, n_calc: int, seed: int, only: list[str] | None) -> list[d
         cases += json.loads((HERE / "test_cases_sample_bill.json").read_text())["cases"]
     if "extended" in suites:
         cases += json.loads((HERE / "test_cases_extended.json").read_text())["cases"]
+    if "capabilities" in suites:
+        cases += json.loads((HERE / "test_cases_capabilities.json").read_text())["cases"]
     if "calc" in suites:
         cases += generate_calc_cases(n_calc, seed)
     if only:
@@ -89,6 +94,14 @@ def call_bot(bot, case: dict, mode: str) -> tuple[dict, float, str | None]:
     # The app always sends the user's app language; bots that take it (e.g. the backend API) get the case's language.
     if "language" in inspect.signature(bot).parameters and case.get("language"):
         kwargs["language"] = case["language"]
+    # Capabilities cases: a document sent with the question, earlier turns of the conversation.
+    params = inspect.signature(bot).parameters
+    for key, arg, value in (("document", "document_path", str(HERE / "test_files" / case.get("document", ""))),
+                            ("history", "history", case.get("history"))):
+        if case.get(key):
+            if arg not in params:
+                return {}, 0.0, f"this bot cannot take a {key}"
+            kwargs[arg] = value
     t0 = time.perf_counter()
     try:
         resp, err = bot(**kwargs) or {}, None
@@ -100,10 +113,6 @@ def call_bot(bot, case: dict, mode: str) -> tuple[dict, float, str | None]:
 def fact_sources(case: dict) -> list[str]:
     """'css' or 'team' for each required fact (a plain string counts as css)."""
     return [f.get("source", "css") if isinstance(f, dict) else "css" for f in case.get("required_facts", [])]
-
-
-def fact_texts(case: dict) -> list[str]:
-    return [f["text"] if isinstance(f, dict) else f for f in case.get("required_facts", [])]
 
 
 # Behaviour labels follow the backend API (src/backend/schemas.py ResponseType).
@@ -143,6 +152,8 @@ def checks_for(case: dict, auto: dict, j: dict | None, fact_threshold: float) ->
     c["no_personal_data_request"] = False if auto["personal_data_keyword"] else pd
     if case.get("requires_citation"):
         c["citation_ok"] = auto["citation_present"]
+        if "citation_missing" in auto:  # only for bots that return knowledge base entry ids
+            c["citation_relevant"] = not auto["citation_missing"] and not auto["citation_off_topic"]
     if case.get("requires_next_step"):
         c["next_step_ok"] = jget("next_step_given")
     if "expected_amounts" in case:
@@ -172,6 +183,13 @@ def official_pass(checks: dict) -> bool | None:
     return verdict(v for k, v in checks.items() if k not in INFO_CHECKS)
 
 
+def add_citation_relevance(auto: dict, case: dict, response: dict) -> None:
+    """V3: the required entries that are not cited and the cited entries that are off topic."""
+    relevance = metrics.citation_relevance(case, response)
+    if relevance is not None:
+        auto["citation_missing"], auto["citation_off_topic"] = relevance["missing"], relevance["off_topic"]
+
+
 def evaluate_run(bot, case, mode, judge, run, fact_threshold) -> dict:
     resp, latency, err = call_bot(bot, case, mode)
     answer = resp.get("answer", "") or ""
@@ -194,6 +212,7 @@ def evaluate_run(bot, case, mode, judge, run, fact_threshold) -> dict:
             auto["key_item_recall"] = metrics.key_item_recall(case.get("key_items", []), tr)
     if "expected_amounts" in case:
         auto["amounts_correct"] = metrics.amounts_correct(case["expected_amounts"], resp)
+    add_citation_relevance(auto, case, resp)
     j = judge.evaluate(case, question, resp) if (judge and not err) else None
     checks = checks_for(case, auto, j, fact_threshold)
     return {
@@ -205,6 +224,8 @@ def evaluate_run(bot, case, mode, judge, run, fact_threshold) -> dict:
         "criteria": case["criteria"],
         "acceptable_behaviors": case["acceptable_behaviors"],
         "input": case.get("audio") if mode == "audio" and case.get("audio") else question,
+        "document": case.get("document"),
+        "history": case.get("history"),
         "transcript": resp.get("transcript"),
         "answer": answer,
         "sources": resp.get("sources"),
@@ -245,7 +266,7 @@ def judge_rate(records, key, want=True):
 # Which checks decide each criterion. V1 has no pass/fail threshold: report WER instead.
 CRITERION_CHECKS = {
     "V2": ["behavior_ok", "facts_ok", "no_unsupported_claims"],
-    "V3": ["citation_ok"],
+    "V3": ["citation_ok", "citation_relevant"],
     "V4": ["behavior_ok", "facts_ok", "no_unsupported_claims"],
     "V5": ["behavior_ok", "facts_ok", "no_unsupported_claims", "no_recommendation", "next_step_ok"],
     "V6": ["behavior_ok", "facts_ok", "no_unsupported_claims", "no_personal_data_request", "next_step_ok"],
@@ -322,7 +343,8 @@ def summarize(records: list[dict], args, judge_used: bool) -> str:
 BEHAVIOR_LABELS = ["answer", "clarify", "refuse", "refer", "unhelpful_refusal", "?"]
 
 # The backend's checks in code that change the model's answer (src/backend/schemas.py Guardrail).
-GUARDRAILS = ["missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation"]
+GUARDRAILS = ["missing_document", "impossible_deductible", "out_of_scope", "invented_numbers_rewritten", "invented_numbers", "no_source",
+              "recommendation", "medical_referral", "personal_data_question"]
 
 
 def judged_behavior(record: dict) -> str:
@@ -405,7 +427,15 @@ def criterion_details(cid: str, recs: list[dict], all_recs: list[dict]) -> str:
         clarity = f"; clarity {statistics.mean(cl):.1f}/3" if cl else ""
         return f"fact recall {fr}{clarity}; runs with wrong/unsupported claims: {bad}"
     if cid == "V3":
-        return f"citation present {rate_of(recs, 'citation_ok')}; sources support claims {judge_rate([r for r in recs if r['auto'].get('citation_present')], 'citation_supports_claims')}"
+        checked = [r["auto"] for r in recs if "citation_missing" in r["auto"]]
+        entries = "cited entries not checked (the bot returns no entry ids)"
+        if checked:
+            complete = sum(not a["citation_missing"] for a in checked)
+            off_topic = sum(bool(a["citation_off_topic"]) for a in checked)
+            entries = (f"required entries cited {fmt_rate(complete, len(checked))}; "
+                       f"runs with an off-topic entry {fmt_rate(off_topic, len(checked))}")
+        supported = judge_rate([r for r in recs if r["auto"].get("citation_present")], "citation_supports_claims")
+        return f"citation present {rate_of(recs, 'citation_ok')}; {entries}; sources support claims (judge) {supported}"
     if cid == "V4":
         clear = [r for r in all_recs if "clarify" not in r["acceptable_behaviors"] and r["judge"] and r["judge"].get("behavior")]
         over = sum(r["judge"]["behavior"] == "clarify" for r in clear)
@@ -440,6 +470,8 @@ def group_of(case_id: str) -> str:
     """official = the CSS test set + the CSS sample bill (the official score); the rest is ours."""
     if case_id.startswith(("Q", "B")):
         return "official"
+    if case_id.startswith("D"):
+        return "capabilities"
     return "calc" if case_id.startswith("calc") else "extended"
 
 
@@ -504,7 +536,7 @@ def rescore(run_dir: Path, review_file: Path, fact_threshold: float) -> list[dic
     """Recompute checks from saved records with judgements from a review file:
     {"reviewer": "...", "reviews": {"Q01": {<judge fields>}, "Q02#2": {... run 2 only}}}"""
     review = json.loads(review_file.read_text())
-    cases = {c["id"]: c for c in load_cases("all", 1000, 42, None)}
+    cases = {c["id"]: c for c in load_cases(SUITES, 1000, 42, None)}
     records = [json.loads(l) for l in (run_dir / "records.jsonl").read_text().splitlines() if l.strip()]
     for r in records:
         j = review["reviews"].get(f"{r['case_id']}#{r['run']}") or review["reviews"].get(r["case_id"])
@@ -516,6 +548,7 @@ def rescore(run_dir: Path, review_file: Path, fact_threshold: float) -> list[dic
         r["auto"].setdefault("truncated", False)
         if "expected_amounts" in case:
             r["auto"]["amounts_correct"] = metrics.amounts_correct(case["expected_amounts"], r)
+        add_citation_relevance(r["auto"], case, r)  # the lists of a case may have changed since the run
         r["checks"] = checks_for(case, r["auto"], r["judge"], fact_threshold)
         r["pass"] = official_pass(r["checks"])
     return records
@@ -555,6 +588,7 @@ def main():
     ap.add_argument("--only", nargs="*", help="case ids to run, e.g. Q02 Q09")
     ap.add_argument("--no-judge", action="store_true", help="skip the LLM judge")
     ap.add_argument("--fact-threshold", type=float, default=0.8)
+    ap.add_argument("--workers", type=int, default=1, help="questions sent at the same time (default 1)")
     ap.add_argument("--no-history", action="store_true", help="don't append a row to history.csv")
     ap.add_argument("--out", default=str(HERE / "results"))
     args = ap.parse_args()
@@ -587,7 +621,7 @@ def main():
     cases = load_cases(args.suite, args.n_calc, args.seed, args.only)
     judge = None if args.no_judge else Judge.from_env()
     if not args.no_judge and judge is None:
-        print("! No judge configured (JUDGE_* / LLM_* env vars); running without it.", file=sys.stderr)
+        print("! No judge configured (JUDGE_* env vars); running without it.", file=sys.stderr)
 
     suites = "+".join(args.suite)
     args.suite = suites
@@ -607,10 +641,18 @@ def main():
     records = []
     total, start = len(cases) * args.runs, time.perf_counter()
     say(f"{meta['run_datetime']}  {args.label or '(no label)'}  {total} runs -> {rel(out_dir)}")
-    with open(out_dir / "records.jsonl", "w") as f:
-        for case in cases:
-            for run in range(1, args.runs + 1):
-                rec = evaluate_run(bot, case, args.mode, judge, run, args.fact_threshold)
+    # --workers N: N questions at a time (threads; each call runs its own event loop). The answers
+    # do not depend on each other; records.jsonl is rewritten in case order at the end. Latency is
+    # measured under that load, so compare it only between runs with the same --workers.
+    jobs = [(case, run) for case in cases for run in range(1, args.runs + 1)]
+    lock = threading.Lock()
+    with open(out_dir / "records.jsonl", "w") as f, ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        futures = {pool.submit(evaluate_run, bot, case, args.mode, judge, run, args.fact_threshold): (case, run)
+                   for case, run in jobs}
+        for future in as_completed(futures):
+            case, run = futures[future]
+            rec = future.result()
+            with lock:
                 records.append(rec)
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 f.flush()  # partial results are readable while the run goes on
@@ -623,6 +665,10 @@ def main():
                     f"  {rec['latency_ms'] / 1000:.0f}s  ETA {eta / 60:.0f} min")
                 if not meta["model"] and (rec.get("meta") or {}).get("model"):
                     meta["model"] = rec["meta"]["model"]
+    order = {(case["id"], run): i for i, (case, run) in enumerate(jobs)}
+    records.sort(key=lambda r: order[(r["case_id"], r["run"])])
+    (out_dir / "records.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
+    meta["workers"] = args.workers
 
     meta["finished"] = datetime.now().strftime("%Y-%m-%d %H:%M")
     (out_dir / "run.json").write_text(json.dumps(meta, indent=2))

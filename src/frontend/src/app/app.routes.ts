@@ -8,16 +8,16 @@ import { Welcome } from './pages/welcome/welcome';
 import { requireLogin } from './shared/auth';
 
 export const routes: Routes = [
-  { path: '', component: Welcome, title: 'CSS · Willkommen' },
-  { path: 'login', component: Login, title: 'CSS · Login' },
-  { path: 'registrieren', component: Register, title: 'CSS · Registrieren' },
-  { path: 'konto', component: Account, title: 'CSS · Mein Konto', canActivate: [requireLogin] },
-  { path: 'dokumente', component: Documents, title: 'CSS · Meine Dokumente', canActivate: [requireLogin] },
+  { path: '', component: Welcome, title: 'title.welcome' },
+  { path: 'login', component: Login, title: 'title.login' },
+  { path: 'registrieren', component: Register, title: 'title.register' },
+  { path: 'konto', component: Account, title: 'title.account', canActivate: [requireLogin] },
+  { path: 'dokumente', component: Documents, title: 'title.documents', canActivate: [requireLogin] },
   // Open to everyone from the help sheet; with a login the chat is stored (?chat=<id> reopens one).
   {
     path: 'assistent',
     component: Assistant,
-    title: 'CSS · KI-Assistent',
+    title: 'title.assistant',
     canDeactivate: [stepBackBeforeLeaving],
   },
   { path: '**', redirectTo: '' },

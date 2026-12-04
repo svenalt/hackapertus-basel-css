@@ -4,8 +4,11 @@ The whole knowledge base goes into the system prompt instead of being searched
 per question: it is small (a few thousand tokens), the gateway caches the
 unchanged prompt prefix, and nothing can be missed by a retrieval step that
 fails on a dialect transcript or a French question about German text. Apertus
-cites entries by a short label (Q1, Q2, ...), which costs fewer output tokens
-than the ids; only labels that exist become sources in the answer.
+cites entries by their id, which names the topic (selbstbehalt-hoechstbetrag);
+only ids that exist become sources in the answer. The entries had numbered
+labels before (Q1, Q2, ...), and the model then cited the first two in that
+order in 19 of 150 evaluation runs, whatever the question was about; with ids
+in 1 of 150.
 
 File format (kb/<id>.md):
 
@@ -76,17 +79,17 @@ def entries() -> dict[str, Entry]:
     return {entry.id: entry for entry in loaded}
 
 
-def labels() -> dict[str, Entry]:
-    """Q1, Q2, ... in file order: what the model cites instead of the long ids."""
-    return {f"Q{number}": entry for number, entry in enumerate(entries().values(), start=1)}
-
-
 def render() -> str:
-    """The knowledge base as prompt text, one block per entry, label in brackets."""
+    """The knowledge base as prompt text, one block per entry, its id in brackets."""
     return "\n\n".join(
-        f"[{label}] {entry.title} (Quelle: {entry.source}, Stand {entry.stand})\n{entry.text}"
-        for label, entry in labels().items()
+        f"[{entry.id}] {entry.title} (Quelle: {entry.source}, Stand {entry.stand})\n{entry.text}"
+        for entry in entries().values()
     )
+
+
+def topics() -> str:
+    """The titles of the entries, one per line: what the knowledge base covers, for the scope step."""
+    return "\n".join(f"- {entry.title}" for entry in entries().values())
 
 
 def corpus() -> str:

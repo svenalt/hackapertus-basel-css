@@ -1,54 +1,45 @@
 <header class="page-header">
-  <a mat-icon-button class="back" routerLink="/" aria-label="Zurück">
+  <a mat-icon-button class="back" routerLink="/" [attr.aria-label]="t('assistant.back')">
     <mat-icon>arrow_back_ios_new</mat-icon>
   </a>
-  <h1>Registrieren</h1>
+  <h1>{{ t('register.title') }}</h1>
 </header>
 
 <main class="page">
-  <p class="lead">Erstellen Sie Ihr Konto mit Ihrer CSS Versicherten-Nummer.</p>
+  <p class="lead">{{ t('register.lead') }}</p>
 
-  @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
+  @if (error(); as key) {
+    <p class="error" role="alert">{{ t(key) }}</p>
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()">
     <mat-form-field appearance="outline">
-      <mat-label>Vorname</mat-label>
+      <mat-label>{{ t('register.firstName') }}</mat-label>
       <input matInput formControlName="firstName" autocomplete="given-name" />
-      <mat-error>Bitte geben Sie Ihren Vornamen ein.</mat-error>
+      <mat-error>{{ t('register.firstNameRequired') }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>Nachname</mat-label>
+      <mat-label>{{ t('register.lastName') }}</mat-label>
       <input matInput formControlName="lastName" autocomplete="family-name" />
-      <mat-error>Bitte geben Sie Ihren Nachnamen ein.</mat-error>
+      <mat-error>{{ t('register.lastNameRequired') }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>E-Mail</mat-label>
+      <mat-label>{{ t('register.email') }}</mat-label>
       <input matInput type="email" formControlName="email" autocomplete="email" />
-      <mat-error>Bitte geben Sie eine gültige E-Mail-Adresse ein.</mat-error>
+      <mat-error>{{ t('register.emailInvalid') }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>Versicherten-Nummer</mat-label>
+      <mat-label>{{ t('login.insuranceNumber') }}</mat-label>
       <input matInput formControlName="insuranceNumber" autocomplete="username" />
-      <mat-hint>Auf Ihrer Versichertenkarte, z. B. 123.456.789</mat-hint>
-      <mat-error>Bitte geben Sie Ihre Versicherten-Nummer ein (Ziffern und Punkte).</mat-error>
+      <mat-hint>{{ t('register.insuranceNumberHint') }}</mat-hint>
+      <mat-error>{{ t('register.insuranceNumberInvalid') }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>Sprache</mat-label>
-      <mat-select formControlName="language">
-        @for (language of languages; track language.value) {
-          <mat-option [value]="language.value">{{ language.label }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline">
-      <mat-label>Passwort</mat-label>
+      <mat-label>{{ t('login.password') }}</mat-label>
       <input
         matInput
         formControlName="password"
@@ -59,31 +50,33 @@
         mat-icon-button
         matSuffix
         type="button"
-        [attr.aria-label]="hidePassword() ? 'Passwort anzeigen' : 'Passwort verbergen'"
+        [attr.aria-label]="t(hidePassword() ? 'login.showPassword' : 'login.hidePassword')"
         (click)="hidePassword.set(!hidePassword())"
       >
         <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
       </button>
-      <mat-hint>Mindestens {{ minPassword }} Zeichen</mat-hint>
-      <mat-error>Mindestens {{ minPassword }} Zeichen.</mat-error>
+      <mat-hint>{{ t('register.passwordHint', { min: minPassword }) }}</mat-hint>
+      <mat-error>{{ t('register.passwordTooShort', { min: minPassword }) }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>Passwort wiederholen</mat-label>
+      <mat-label>{{ t('register.repeat') }}</mat-label>
       <input
         matInput
         formControlName="repeat"
         autocomplete="new-password"
         [type]="hidePassword() ? 'password' : 'text'"
       />
-      <mat-error>Bitte wiederholen Sie das Passwort.</mat-error>
+      <mat-error>{{ t('register.repeatRequired') }}</mat-error>
     </mat-form-field>
     @if (form.hasError('mismatch')) {
-      <p class="error" role="alert">Die Passwörter stimmen nicht überein.</p>
+      <p class="error" role="alert">{{ t('register.mismatch') }}</p>
     }
 
-    <button mat-flat-button class="primary" type="submit" [disabled]="busy()">Konto erstellen</button>
+    <button mat-flat-button class="primary" type="submit" [disabled]="busy()">
+      {{ t('register.submit') }}
+    </button>
   </form>
 
-  <a class="link" routerLink="/login">Schon registriert? Zum Login</a>
+  <a class="link" routerLink="/login">{{ t('register.toLogin') }}</a>
 </main>
