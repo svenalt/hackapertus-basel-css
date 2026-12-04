@@ -47,6 +47,20 @@ LLM_BASE_URL — endpoint base URL
 LLM_API_KEY — your API key
 ```
 
+### Setting up `.env`
+
+The settings live in a git-ignored `.env` at the repo root, read by the backend and by
+`docker compose`. `scripts/setup_env.sh` creates it from `.env.example`, or updates an
+existing one, by asking only for what matters: what answers (`dummy`, `apertus` or
+`claude`) and its key, speech-to-text (`local` or `hf`, with `HF_TOKEN`), and whether
+`docker compose` opens the app to other devices on the network (`BIND_ADDRESS`). Enter
+keeps the current value; keys are not shown while you type them. It takes no options
+(`--help` prints what it does):
+
+```bash
+scripts/setup_env.sh
+```
+
 ## 📦 Submission Requirements & Deliverables
 
 The submission must:

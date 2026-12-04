@@ -30,6 +30,16 @@ host does not reach it. Without that key, the API in the container (marked by
 `CSS_APP_IN_CONTAINER`, set in the Dockerfile) uses `apertus` when `LLM_API_KEY` is set,
 else `dummy`, and logs a warning.
 
+The app is also served over HTTPS at https://localhost:8443, with a self-signed
+certificate that the frontend container creates when it starts. By default the ports 8080,
+8443 and 8000 are open only on this computer. To reach the app from other devices on the
+network, set `BIND_ADDRESS=0.0.0.0` in `.env`. On a phone on the same Wi-Fi, open
+`https://<computer's IP>:8443` and accept the certificate warning once: browsers allow the
+microphone only over HTTPS (or on `localhost`), so on plain `http://…:8080` it is blocked.
+To use your own certificate instead (for example one from `mkcert` that the phone trusts),
+mount a folder with `cert.pem` and `key.pem` at `/etc/nginx/certs` in the `frontend`
+service.
+
 This API alone as a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
 
 ```bash
