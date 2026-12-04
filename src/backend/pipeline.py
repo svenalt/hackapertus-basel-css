@@ -390,6 +390,11 @@ def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[st
     invoice, deductible = amounts.get("rechnung_chf"), amounts.get("franchise_chf")
     if not invoice or deductible is None or (deductible == 0 and not child):
         return None
+    # Only a deductible the ordinance provides. A question that names one amount ("Stimmt
+    # das, dass die Versicherung 630 Franken zahlt?") was copied as both the bill and the
+    # deductible, and the answer said the whole bill stays within a deductible of 630.
+    if deductible not in (DEDUCTIBLES_CHILD if child else DEDUCTIBLES_ADULT):
+        return None
     deductible_paid = amounts.get("franchise_bereits_angerechnet_chf", Decimal(0))
     copay_paid = amounts.get("selbstbehalt_bereits_bezahlt_chf", Decimal(0))
     assumptions = []
@@ -655,7 +660,10 @@ async def answer(
     if printed:
         # Another bill is one of another amount that this question names. A bill from an
         # earlier turn, before the statement came, is not what the person asks about now.
-        another = bill and bill[0].invoice != printed.total and bill[0].invoice in _numbers_in(question)
+        # An amount the statement prints itself ("Warum muss ich 570 Franken zahlen?") is a
+        # question about this statement, not another bill.
+        on_statement = {printed.total, printed.own_share, printed.reimbursed, printed.deductible_part, printed.copay_part}
+        another = bill and bill[0].invoice not in on_statement and bill[0].invoice in _numbers_in(question)
         if not another:
             # Nothing is assumed: the statement says what counted before and gives the cap.
             share = statement.split(printed)
@@ -768,7 +776,9 @@ async def answer(
 
     kind = prompts.ANSWER_TYPES[reply["antwortart"]]
     lang = reply.get("sprache") or language or "de"
-    text = reply["text"].strip()
+    # The model sometimes writes "null" as the text of a clarifying question, which then
+    # read "null Wie hoch ist Ihre Franchise?".
+    text = _optional(reply["text"]) or ""
     cited = [sources[label] for label in dict.fromkeys(reply["verwendete_quellen"]) if label in sources][:3]
     if steps:
         cited = _by_id(explanation.SOURCES) or cited  # the entries the sentences of the steps rest on
