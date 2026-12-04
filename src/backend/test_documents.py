@@ -1,4 +1,4 @@
-"""Documents sent with a question: reading PDFs and images, and how /ask and the pipeline use the text.
+"""Documents sent with a question: reading PDFs, Word documents and images, and how /ask and the pipeline use the text.
 Run from src/backend: uv run pytest"""
 
 from __future__ import annotations
@@ -7,6 +7,9 @@ import asyncio
 import base64
 import io
 import json
+import struct
+import zipfile
+from pathlib import Path
 
 import httpx
 import pytest
@@ -58,6 +61,71 @@ def image_bytes(size=(400, 200), image_format="PNG", **save) -> bytes:
     return buffer.getvalue()
 
 
+def dng_bytes(size=(64, 48), turned=False) -> bytes:
+    """A raw photo: one sensor value per pixel behind a colour filter, uncompressed, with the tags a DNG needs."""
+    width, height = size
+    tags = [  # (tag, struct code of one value, values), in the ascending order TIFF asks for
+        (254, "I", [0]),
+        (256, "I", [width]),
+        (257, "I", [height]),
+        (258, "H", [16]),  # bits per value
+        (259, "H", [1]),  # uncompressed
+        (262, "H", [32803]),  # colour filter array
+        (273, "I", [0]),  # where the sensor values start, filled in below
+        (274, "H", [6 if turned else 1]),  # orientation
+        (277, "H", [1]),
+        (278, "I", [height]),
+        (279, "I", [width * height * 2]),
+        (284, "H", [1]),
+        (33421, "H", [2, 2]),
+        (33422, "B", [0, 1, 1, 2]),  # the filter pattern: red, green, green, blue
+        (50706, "B", [1, 4, 0, 0]),  # DNGVersion
+        (50707, "B", [1, 1, 0, 0]),
+        (50708, "s", [b"Testkamera\0"]),
+        (50717, "I", [65535]),  # white level
+        (50721, "i", [1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1]),  # colour matrix as fractions: identity
+        (50728, "I", [1, 1, 1, 1, 1, 1]),  # white balance as fractions: neutral
+        (50778, "H", [21]),  # daylight
+    ]
+    kinds = {"B": 1, "s": 2, "H": 3, "I": 4, 50721: 10, 50728: 5}  # 10 and 5: fractions of two numbers
+    fields = []
+    for tag, code, values in tags:
+        packed = values[0] if code == "s" else struct.pack(f"<{len(values)}{code}", *values)
+        kind = kinds.get(tag, kinds.get(code))
+        fields.append((tag, kind, len(values) // 2 if kind in (5, 10) else len(packed) // struct.calcsize(code), packed))
+    after_directory = 8 + 2 + 12 * len(fields) + 4
+    values_start = after_directory + sum(len(packed) + len(packed) % 2 for *_, packed in fields if len(packed) > 4)
+    directory, long_values = b"", b""
+    for tag, kind, count, packed in fields:
+        if tag == 273:
+            packed = struct.pack("<I", values_start)
+        if len(packed) > 4:  # does not fit in the entry: the entry points to it
+            directory += struct.pack("<HHII", tag, kind, count, after_directory + len(long_values))
+            long_values += packed + b"\0" * (len(packed) % 2)
+        else:
+            directory += struct.pack("<HHI", tag, kind, count) + packed.ljust(4, b"\0")
+    header = b"II*\0" + struct.pack("<IH", 8, len(fields))
+    return header + directory + struct.pack("<I", 0) + long_values + struct.pack("<H", 40000) * (width * height)
+
+
+W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+
+
+def paragraph(text: str) -> str:
+    return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+
+def word(body: str, parts: dict[str, bytes | str] | None = None, prolog: str = "") -> bytes:
+    """A .docx with this XML as its body; parts are further files by their path below word/."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", f"{prolog}<w:document {W}><w:body>{body}</w:body></w:document>")
+        for name, content in (parts or {}).items():
+            archive.writestr("word/" + name, content)
+    return buffer.getvalue()
+
+
 @pytest.fixture
 def model_reads(monkeypatch):
     """Replaces the image-reading model call; returns the images it was given."""
@@ -96,6 +164,129 @@ def test_photo_goes_to_the_model(model_reads):
     assert (result.kind, result.pages, result.text) == ("image", 1, "Total CHF 83.40")
 
 
+def test_word_text_is_read_without_the_model(model_reads):
+    result = read(word("".join(paragraph(line) for line in BILL)), "rechnung.docx")
+    assert (result.kind, result.pages) == ("word", 1)
+    assert result.text == "\n".join(BILL)
+    assert model_reads == []
+
+
+def test_word_table_rows_are_lines():
+    row = "<w:tr><w:tc>{}</w:tc><w:tc>{}</w:tc></w:tr>"
+    table = "<w:tbl>" + row.format(paragraph("Konsultation"), paragraph("CHF 59.40")) + row.format(
+        paragraph("Labor") + paragraph("Blutbild"), paragraph("CHF 24.00")
+    ) + "</w:tbl>"
+    assert read(word(paragraph("Leistungen") + table)).text == "Leistungen\nKonsultation\tCHF 59.40\nLabor Blutbild\tCHF 24.00"
+
+
+def test_word_formatting_deleted_text_and_text_box_copies_stay_out():
+    body = (
+        "<w:p><w:pPr><w:tabs><w:tab w:val='left' w:pos='720'/></w:tabs></w:pPr>"
+        "<w:r><w:t>Total</w:t><w:tab/><w:t>CHF 83.40</w:t><w:br/><w:t>zahlbar in 30 Tagen</w:t></w:r>"
+        "<w:del><w:r><w:delText>CHF 90.00</w:delText></w:r></w:del></w:p>"
+        '<w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
+        f"<mc:Choice><w:txbxContent>{paragraph('im Kasten')}</w:txbxContent></mc:Choice>"
+        f"<mc:Fallback><w:txbxContent>{paragraph('im Kasten')}</w:txbxContent></mc:Fallback>"
+        "</mc:AlternateContent></w:r></w:p>" + "<w:p/>" * 5 + paragraph("Freundliche Grüsse")
+    )
+    assert read(word(body)).text == "Total\tCHF 83.40\nzahlbar in 30 Tagen\nim Kasten\n\nFreundliche Grüsse"
+
+
+def test_word_header_and_footer_are_read_once():
+    header = f"<w:hdr {W}>{paragraph('Praxis Dr. med. Muster')}</w:hdr>"
+    footer = f"<w:ftr {W}>{paragraph('IBAN CH00 0000')}</w:ftr>"
+    result = read(word(paragraph("Total CHF 83.40"), {"header1.xml": header, "header2.xml": header, "footer1.xml": footer}))
+    assert result.text == "Praxis Dr. med. Muster\n\nTotal CHF 83.40\n\nIBAN CH00 0000"
+
+
+def test_scan_in_a_word_document_goes_to_the_model_and_a_logo_does_not(model_reads):
+    result = read(
+        word(
+            paragraph("Hier meine Rechnung"),
+            {
+                "media/image1.png": image_bytes((300, 80)),
+                "media/image2.jpeg": image_bytes((1200, 1600), "JPEG"),
+                "media/image3.emf": b"no picture that is read",
+            },
+        )
+    )
+    assert [image.size for image in model_reads] == [(1200, 1600)]
+    assert (result.pages, result.text) == (2, "Hier meine Rechnung\n\nTotal CHF 83.40")
+
+
+def test_pictures_in_a_word_document_beyond_the_limit_are_left_out(model_reads, monkeypatch):
+    monkeypatch.setattr(documents, "MAX_PAGES", 1)
+    scan = image_bytes((600, 800))
+    result = read(word("", {"media/scan1.png": scan, "media/scan2.png": scan}))
+    assert len(model_reads) == 1
+    assert result.truncated
+
+
+def test_another_zip_is_unsupported():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("xl/workbook.xml", "<workbook/>")
+    with pytest.raises(documents.UnsupportedDocument):
+        read(buffer.getvalue())
+
+
+def test_old_word_format_is_unsupported():
+    with pytest.raises(documents.UnsupportedDocument, match="docx"):
+        read(documents.OLE + b"\x00" * 100, "brief.doc")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        word("")[:200],
+        word("<w:p><w:r><w:t>offen"),
+        word(paragraph("&a;"), prolog="<!DOCTYPE d [<!ENTITY a 'aaaa'>]>"),
+    ],
+    ids=["cut off", "damaged xml", "entity declaration"],
+)
+def test_damaged_word_document_is_invalid(data):
+    with pytest.raises(documents.InvalidDocument):
+        read(data)
+
+
+def test_word_document_with_too_much_text_is_invalid(monkeypatch):
+    monkeypatch.setattr(documents, "MAX_WORD_XML", 100)
+    with pytest.raises(documents.InvalidDocument, match="too much text"):
+        read(word(paragraph("Text " * 100)))
+
+
+def test_iphone_photo_goes_to_the_model(model_reads):
+    result = read((Path(__file__).parent / "test_files" / "total.heic").read_bytes(), "IMG_0001.HEIC")
+    assert (result.kind, result.text) == ("image", "Total CHF 83.40")
+    assert model_reads[0].size == (320, 120)
+    assert len(documents._as_jpeg(model_reads[0])) > 500  # it decodes
+
+
+def test_raw_photo_is_developed_for_the_model(model_reads):
+    result = read(dng_bytes((64, 48)), "IMG_0002.DNG")
+    assert (result.kind, result.text) == ("image", "Total CHF 83.40")
+    assert model_reads[0].mode == "RGB"
+    assert model_reads[0].size == (64, 48)
+    assert min(model_reads[0].getpixel((32, 24))) > 100  # the grey of the sensor values, not black
+
+
+def test_large_raw_photo_is_developed_at_half_size(model_reads, monkeypatch):
+    monkeypatch.setattr(documents, "IMAGE_SIDE", 32)
+    read(dng_bytes((64, 48)))
+    assert model_reads[0].size == (32, 24)
+
+
+def test_raw_photo_with_too_many_pixels_is_invalid(monkeypatch):
+    monkeypatch.setattr(documents, "MAX_PIXELS", 1000)
+    with pytest.raises(documents.InvalidDocument, match="pixels"):
+        read(dng_bytes())
+
+
+def test_damaged_raw_photo_is_invalid():
+    with pytest.raises(documents.InvalidDocument, match="DNG"):
+        read(dng_bytes()[:400])
+
+
 def test_pages_beyond_the_limit_are_left_out(model_reads, monkeypatch):
     monkeypatch.setattr(documents, "MAX_PAGES", 2)
     result = read(text_pdf(*[[f"Seite {page} mit genug Text darauf"] for page in range(1, 5)]))
@@ -113,8 +304,8 @@ def test_long_text_is_cut(model_reads, monkeypatch):
 
 @pytest.mark.parametrize(
     "data",
-    [b"Hallo, das ist Text", b"GIF89a....", image_bytes(image_format="BMP")],
-    ids=["plain text", "gif", "bmp"],
+    [b"Hallo, das ist Text", b"GIF89a....", image_bytes(image_format="BMP"), image_bytes(image_format="TIFF")],
+    ids=["plain text", "gif", "bmp", "tiff that is no dng"],
 )
 def test_other_formats_are_unsupported(data):
     with pytest.raises(documents.UnsupportedDocument):
@@ -296,6 +487,73 @@ def test_amounts_of_the_document_are_not_invented(kb, monkeypatch):  # noqa: F81
     result = asyncio.run(pipeline.answer("Was steht auf der Rechnung?", "de", None, (), "\n".join(BILL)))
     assert result.type == "answer"
     assert "24 Franken" in result.text
+
+
+# A document the question speaks of, but that did not come with it
+
+
+def document_check(monkeypatch, expected: bool | None, language="de") -> list[str]:
+    """Answers the check for a missing document (None: the call fails); returns the names of the calls made."""
+    names = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model):
+        names.append(name)
+        if name != "dokument":
+            return reply("Der Selbstbehalt beträgt 10 Prozent.")
+        if expected is None:
+            raise pipeline.LLMError("gateway down")
+        return {"dokument_erwartet": expected, "sprache": language}
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    return names
+
+
+def test_a_document_that_was_not_sent_is_asked_for(kb, monkeypatch):  # noqa: F811
+    names = document_check(monkeypatch, True, "fr")
+    result = asyncio.run(pipeline.answer("Que signifie la position sur le décompte en pièce jointe ?", "de", None))
+    assert (result.type, result.language, result.text) == ("clarify", "fr", prompts.SEND_DOCUMENT["fr"])
+    assert result.sources == [] and result.calculation is None
+    assert result.guardrails == ["missing_document"]
+    assert names == ["dokument"]  # the fixed reply needs no answer call
+
+
+@pytest.mark.parametrize("expected", [False, None], ids=["not expected", "check failed"])
+def test_a_question_that_only_mentions_sending_is_answered(kb, monkeypatch, expected):  # noqa: F811
+    names = document_check(monkeypatch, expected)
+    result = asyncio.run(pipeline.answer("Ich habe die Rechnung der CSS geschickt. Was ist der Selbstbehalt?", "de", None))
+    assert result.type == "answer"
+    assert names == ["dokument", "antwort"]
+
+
+@pytest.mark.parametrize(
+    "question, document",
+    [("Was ist der Selbstbehalt?", None), ("Was bedeutet der Selbstbehalt auf der Abrechnung im Anhang?", "\n".join(BILL))],
+    ids=["no word for sending", "document came with the question"],
+)
+def test_the_check_for_a_missing_document_is_skipped(kb, monkeypatch, question, document):  # noqa: F811
+    names = document_check(monkeypatch, True)
+    asyncio.run(pipeline.answer(question, "de", None, (), document))
+    assert "dokument" not in names
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Was bedeutet die zweite Position auf der Abrechnung im Anhang?",
+        "Ich han Ihne grad es Foti vo de Rächnig gschickt.",
+        "Pouvez-vous m'expliquer le décompte que je vous ai envoyé en pièce jointe ?",
+        "Le ho inviato in allegato il conteggio delle prestazioni.",
+        "I uploaded my statement.",
+    ],
+)
+def test_words_for_sending_a_document_are_found(question):
+    assert prompts.DOCUMENT_CUE.search(question)
+
+
+def test_official_test_questions_have_no_word_for_sending():
+    cases = json.loads((Path(__file__).parents[1] / "eval" / "test_cases.json").read_text(encoding="utf-8"))
+    cases = cases["cases"] if isinstance(cases, dict) else cases
+    assert [case["id"] for case in cases if prompts.DOCUMENT_CUE.search(case["reference_text"])] == []
 
 
 def test_number_prompt_without_a_document_is_unchanged():

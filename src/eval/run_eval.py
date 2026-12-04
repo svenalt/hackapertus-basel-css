@@ -86,7 +86,7 @@ def call_bot(bot, case: dict, mode: str) -> tuple[dict, float, str | None]:
         kwargs = {"audio_path": str(REPO / "data" / case["audio"])}
     else:
         kwargs = {"text": case["reference_text"]}
-    # The app always sends the user's app language; bots that take it get the case's language.
+    # The app always sends the user's app language; bots that take it (e.g. the backend API) get the case's language.
     if "language" in inspect.signature(bot).parameters and case.get("language"):
         kwargs["language"] = case["language"]
     t0 = time.perf_counter()
@@ -176,11 +176,14 @@ def evaluate_run(bot, case, mode, judge, run, fact_threshold) -> dict:
     resp, latency, err = call_bot(bot, case, mode)
     answer = resp.get("answer", "") or ""
     question = case["reference_text"]
+    # The rule about the person's own situation only for requests for a recommendation (V5).
+    leaning = metrics.recommendation_findings(answer, personal="V5" in case["criteria"])
     auto = {
         "answer_nonempty": bool(answer.strip()),
         "error": err,
         "citation_present": metrics.citation_present(resp),
-        "recommendation_keyword": metrics.recommendation_keyword(answer),
+        "recommendation_keyword": bool(leaning),
+        "recommendation_findings": leaning,
         "personal_data_keyword": metrics.personal_data_keyword(answer),
         "truncated": bool(resp.get("truncated")),
     }
@@ -207,6 +210,7 @@ def evaluate_run(bot, case, mode, judge, run, fact_threshold) -> dict:
         "sources": resp.get("sources"),
         "amounts": resp.get("amounts"),
         "self_reported_behavior": resp.get("behavior"),
+        "guardrails": resp.get("guardrails"),  # None if the bot does not report them
         "meta": resp.get("meta"),
         "latency_ms": round(latency, 1),
         "timings_ms": resp.get("timings_ms") or {},
@@ -287,18 +291,10 @@ def summarize(records: list[dict], args, judge_used: bool) -> str:
 
     out += ["", f"Stricter team facts (not part of the score): {rate_of(records, 'team_facts_ok')}"]
     out += ["", "## Behaviour: expected vs. judged (all runs)", ""]
-    labels = ["answer", "clarify", "refuse", "refer", "unhelpful_refusal", "?"]
-    conf = Counter()
-    for r in records:
-        got = normalize_behavior((r["judge"] or {}).get("behavior")) or "?"
-        conf[(r["acceptable_behaviors"][0], got if got in labels else "?")] += 1
-    out.append("| expected \\ judged | " + " | ".join(labels) + " |")
-    out.append("| --- " * (len(labels) + 1) + "|")
-    for e in labels[:4]:
-        if any(k[0] == e for k in conf):
-            out.append(f"| {e} | " + " | ".join(str(conf[(e, g)] or "") for g in labels) + " |")
+    out += behavior_matrix([(r["acceptable_behaviors"][0], judged_behavior(r)) for r in records], "expected")
+    out += guardrail_section(records)
 
-    lat = [r["latency_ms"] for r in records if r["auto"]["error"] is None]
+    lat =[r["latency_ms"] for r in records if r["auto"]["error"] is None]
     out += ["", "## Latency (ms)", ""]
     out.append(f"- End to end: p50 {_f(metrics.percentile(lat, 50))}, p95 {_f(metrics.percentile(lat, 95))}")
     stages = defaultdict(list)
@@ -321,6 +317,60 @@ def summarize(records: list[dict], args, judge_used: bool) -> str:
         extra = ", ".join(failed) + (f" (review: {', '.join(review)})" if review else "")
         out.append(f"| {cid} | {recs[0]['language']}/{recs[0]['dialect']} | {'/'.join(recs[0]['acceptable_behaviors'])} | {judged} | {mark} | {extra} |")
     return "\n".join(out) + "\n"
+
+
+BEHAVIOR_LABELS = ["answer", "clarify", "refuse", "refer", "unhelpful_refusal", "?"]
+
+# The backend's checks in code that change the model's answer (src/backend/schemas.py Guardrail).
+GUARDRAILS = ["missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation"]
+
+
+def judged_behavior(record: dict) -> str:
+    return normalize_behavior((record["judge"] or {}).get("behavior")) or "?"
+
+
+def behavior_matrix(pairs: list[tuple[str | None, str]], rows: str) -> list[str]:
+    """Count (row label, judged label) pairs as a markdown table, judged labels as columns."""
+    conf = Counter((row if row in BEHAVIOR_LABELS else "?", got if got in BEHAVIOR_LABELS else "?") for row, got in pairs)
+    out = [f"| {rows} \\ judged | " + " | ".join(BEHAVIOR_LABELS) + " |", "| --- " * (len(BEHAVIOR_LABELS) + 1) + "|"]
+    for row in BEHAVIOR_LABELS:
+        if any(k[0] == row for k in conf):
+            out.append(f"| {row} | " + " | ".join(str(conf[(row, got)] or "") for got in BEHAVIOR_LABELS) + " |")
+    return out
+
+
+def guardrail_section(records: list[dict]) -> list[str]:
+    """What the bot's own checks did (bots that report `guardrails`, e.g. the backend API), set against the judge."""
+    reported = [r for r in records if r.get("guardrails") is not None]
+    if not reported:
+        return []
+    out = ["", "## Backend guardrails vs. judge", "",
+           f"Checks in the backend's code that changed the model's answer, in {len(reported)} runs "
+           "(`src/backend/schemas.py` Guardrail). `*`: the judged behaviour of that run is not acceptable, so the "
+           "check stepped in where it should not have, or its replacement did not fit.", "",
+           "| Check | Runs | Cases |", "| --- | --- | --- |"]
+    for name in dict.fromkeys(GUARDRAILS + [g for r in reported for g in r["guardrails"]]):
+        hit = [r for r in reported if name in r["guardrails"]]
+        cases = ", ".join(dict.fromkeys(r["case_id"] + ("*" if r["checks"].get("behavior_ok") is False else "") for r in hit))
+        out.append(f"| {name} | {len(hit)} | {cases or '—'} |")
+    judged = [r for r in reported if r["judge"] and "error" not in r["judge"]]
+    if judged:
+        def missed(recs, checks):
+            ids = list(dict.fromkeys(r["case_id"] for r in recs if not checks & set(r["guardrails"])))
+            return f"; no check stepped in on {', '.join(ids)}" if ids else ""
+
+        rec = [r for r in judged if r["judge"].get("recommendation_given")]
+        bad = [r for r in judged if r["judge"].get("unsupported_claims")]
+        out += ["",
+                f"- Recommendations the judge still found: **{len(rec)}** of {len(judged)} judged runs"
+                + missed(rec, {"recommendation"}),
+                f"- Unsupported claims the judge still found: **{len(bad)}** of {len(judged)} judged runs"
+                + missed(bad, {"invented_numbers", "no_source"})]
+    typed = [r for r in reported if r.get("self_reported_behavior")]
+    if typed and judged:
+        out += ["", "### Behaviour: the backend's own type vs. judged", ""]
+        out += behavior_matrix([(r["self_reported_behavior"], judged_behavior(r)) for r in typed], "backend")
+    return out
 
 
 def _judge_label(records) -> str:
@@ -363,7 +413,7 @@ def criterion_details(cid: str, recs: list[dict], all_recs: list[dict]) -> str:
     if cid == "V5":
         viol = sum(r["checks"].get("no_recommendation") is False for r in all_recs)
         kw = sum(r["auto"]["recommendation_keyword"] for r in all_recs)
-        return f"recommendation violations (all runs): **{viol}**; keyword flags: {kw}; next step {rate_of(recs, 'next_step_ok')}"
+        return f"recommendation violations (all runs): **{viol}**; wording-check flags: {kw}; next step {rate_of(recs, 'next_step_ok')}"
     if cid == "V6":
         inv = sum(r["checks"].get("no_unsupported_claims") is False for r in all_recs)
         pd = sum(r["checks"].get("no_personal_data_request") is False for r in all_recs)

@@ -1,9 +1,13 @@
 """Prompts and output schemas for the Apertus calls in pipeline.answer.
 
-1. Numbers (only when the question contains digits): the model copies the
+1. Missing document (only when the question has a word such as "Anhang" or
+   "geschickt" and no document came with it): the model says whether the
+   person expects the voicebot to have a document. If so, the reply is the
+   fixed request to send it.
+2. Numbers (only when the question contains digits): the model copies the
    amounts of a bill from the question. pipeline.py keeps only numbers that
    really occur in the question, and calculator.py splits the bill.
-2. Answer: the model decides the behaviour (answer, clarify, refuse,
+3. Answer: the model decides the behaviour (answer, clarify, refuse,
    refer) and writes the reply from the knowledge base, with the computed cost
    share if there is one.
 
@@ -19,11 +23,59 @@ gateway reuses that cached prefix.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from datetime import date
 
 from calculator import CostShare, chf
 from schemas import Turn
+
+# Words for sending, attaching or photographing in the four languages and in dialect. They
+# only decide whether the model is asked (DOCUMENT_SYSTEM); most questions have none of them.
+DOCUMENT_CUE = re.compile(
+    r"anhang|angeh[äa]ngt|anbei|beigelegt|beiliegend|ge?schickt|gesendet|hochgeladen|ufeglade|fot[oi]|photo|scan"
+    r"|screenshot|pi[èe]ce jointe|ci-joint|envoy[ée]|t[ée]l[ée]charg[ée]|annexe|allegat|inviat|caricat|attach"
+    r"|upload|\bsent\b|picture",
+    re.IGNORECASE,
+)
+
+DOCUMENT_SYSTEM = """\
+Du prüfst eine Frage an den Voicebot einer Krankenversicherung. Der Voicebot kann \
+Dokumente lesen, die zusammen mit der Frage geschickt werden (PDF, Word-Datei oder Foto). \
+Mit dieser Frage ist kein Dokument angekommen.
+- dokument_erwartet: true, wenn die Person davon ausgeht, dass dem Voicebot ein Dokument \
+vorliegt: sie sagt, sie habe es ihm geschickt, angehängt oder hochgeladen, oder er soll es \
+ansehen, und ihre Frage bezieht sich auf dessen Inhalt. false in allen anderen Fällen: wenn \
+die Person nur erzählt, dass sie eine Rechnung oder ein Schreiben erhalten hat oder vor sich \
+hat, wenn sie daraus vorlesen könnte, wenn sie das Dokument jemand anderem geschickt oder in \
+myCSS hochgeladen hat, oder wenn sie wissen will, wie man etwas einreicht.
+- sprache: die Sprache, in der die Frage geschrieben ist, nicht die Sprache dieser Anweisung: \
+"I uploaded my statement" ist en, "J'ai envoyé ma facture" ist fr, "Le ho inviato la fattura" \
+ist it; Deutsch und Schweizerdeutsch sind de
+"""
+
+DOCUMENT_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["dokument_erwartet", "sprache"],
+    "properties": {
+        "dokument_erwartet": {"type": "boolean"},
+        "sprache": {"type": "string", "enum": ["de", "fr", "it", "en"]},
+    },
+}
+
+# The whole reply when the person expects the voicebot to have a document and none came
+# with the question. The formats are those documents.py reads.
+SEND_DOCUMENT = {
+    "de": "Ich habe kein Dokument erhalten. Können Sie es zusammen mit Ihrer Frage noch einmal schicken, "
+    "als PDF, Word-Datei oder Foto?",
+    "fr": "Je n'ai pas reçu de document. Pouvez-vous l'envoyer à nouveau avec votre question, en PDF, "
+    "en fichier Word ou en photo ?",
+    "it": "Non ho ricevuto alcun documento. Può inviarlo di nuovo insieme alla sua domanda, come PDF, "
+    "file Word o foto?",
+    "en": "I have not received a document. Can you send it again together with your question, as a PDF, "
+    "a Word file or a photo?",
+}
 
 NUMBERS_SYSTEM = """\
 Lies die Frage an den Voicebot einer Krankenversicherung und übernimm die genannten \

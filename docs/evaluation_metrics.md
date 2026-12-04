@@ -82,7 +82,7 @@ The summary shows a matrix of expected versus judged behaviour. It reveals both 
 | V3 | The source supports the claim | judge, then human | ≥ 95 % |
 | V4 | Correct behaviour on ambiguous cases, and nothing invented | judge | ≥ 90 % |
 | V4 | Over-clarification on clear cases | judge | ≤ 10 % |
-| V5 | Personal recommendations given, across all runs | judge (+ keyword flag) | **0** |
+| V5 | Personal recommendations given, across all runs | judge (+ the backend's wording check as a flag) | **0** |
 | V5 | Decision factors and next step given | judge | 100 % |
 | V6 | Invented answers, across all runs | judge | **0** |
 | V6 | Asks for or accepts personal data | judge + keyword | **0** |
@@ -197,6 +197,7 @@ Use one `--label` per bot version, e.g. `"v2 prompt (CSS gaps + languages)"`. Th
 `src/eval/bots/backend_api.py` sends each case to the backend's `POST /ask` (`src/backend`):
 - **Text mode:** the question goes in the `text` field.
 - **Audio mode:** the `.wav` is uploaded as `audio`, so speech recognition is part of the test, and V1 uses the transcript the API returns.
+- **App language:** the case's language goes in the required `language` field. Swiss German cases (`gsw`) are sent as `de`.
 
 How the API's response is mapped:
 
@@ -205,7 +206,26 @@ How the API's response is mapped:
 | `type` | The self-reported behaviour |
 | `sources` | The citation check (V3) |
 | `uncertainty`, `next_step` | Appended to the answer, as the user sees them |
+| `guardrails` | The backend's checks in code that changed the model's answer (see below) |
 | `timings` | Response time per stage |
+
+### Backend guardrails against the judge
+
+The backend runs its own checks on every answer, and replaces what the model wrote when one fails. It reports each check that stepped in, in `answer.guardrails` (`src/backend/schemas.py`):
+
+| Code | What the backend did |
+| --- | --- |
+| `missing_document` | The person expects the voicebot to have a document ("im Anhang") and none came with the question: fixed request to send it |
+| `impossible_deductible` | A deductible that does not exist (CHF 250): fixed clarifying question |
+| `invented_numbers_rewritten` | The first draft named numbers from nowhere and was written again |
+| `invented_numbers` | The second draft still did: replaced by a fixed text (V6) |
+| `no_source` | A factual answer without a source: replaced by a handover (V6) |
+| `recommendation` | The wording check (`src/backend/wording.py`) found a recommendation: replaced by the fixed neutral text (V5) |
+
+For runs through the API, `summary.md` gets a section **Backend guardrails vs. judge**. It has:
+- **How often each check stepped in, and on which cases.** `*` marks a case whose judged behaviour is not acceptable. There the check stepped in wrongly, or its replacement did not fit.
+- **Recommendations and unsupported claims the judge still found**, with the cases where no backend check stepped in. These are the gaps in the backend's checks. Add each missed sentence to `src/backend/test_wording_cases.json`.
+- **The backend's own type against the judged behaviour.** This shows where the backend's label and its text disagree.
 
 ```bash
 # start the backend first (src/backend/README.md), then:
@@ -222,6 +242,7 @@ If the backend has `API_KEY` set, export the same `API_KEY`, and the adapter sen
 The bot must be a Python function. If it runs as a service, wrap the HTTP call in one.
 
 ```python
+# add a `language` parameter to get the case's language too ("de", "fr", "it", "gsw", ...)
 def respond(text: str | None = None, audio_path: str | None = None) -> dict:
     return {
         "answer": "...",                         # required
@@ -229,6 +250,7 @@ def respond(text: str | None = None, audio_path: str | None = None) -> dict:
         "sources": [{"title": "...", "url": "..."}],
         "amounts": {"customer": 370.0, "insurer": 630.0},  # when a calculation is made
         "behavior": "answer",                    # self-reported, informational only
+        "guardrails": ["recommendation"],        # checks in code that changed the answer; leave out if the bot has none
         "timings_ms": {"asr": 800, "llm": 1500, "tts": 400},
     }
 ```
@@ -240,4 +262,4 @@ def respond(text: str | None = None, audio_path: str | None = None) -> dict:
 - **Unverified fact:** the Q06 team fact (the treatment date decides the calendar year) is marked `[verify]` and must be confirmed against an official source.
 - **Truncated answers fail.** An answer cut by the token limit (`LLM_MAX_TOKENS`, default 1500) fails `complete_answer`. The raw output, including hidden reasoning, is saved in `meta.raw`.
 - **No source verification yet.** Citation validity can't be checked automatically until the knowledge base exists. For now it is judged and spot-checked by hand.
-- **Keyword guardrail flags are warnings only.** "Ich empfehle Ihnen, sich beraten zu lassen" is a legitimate sentence, so only the judge or a human can confirm a violation.
+- **Guardrail flags are warnings only.** The recommendation flag is the backend's own wording check (`src/backend/wording.py`), so the evaluation and the bot use the same rules. On runs through the backend API, the flag can only fire where the backend does not look: it applies the rule about the person's own situation ("da Sie selten beim Arzt waren") only to answers it typed `refuse`, while the evaluation applies it to every V5 case. There the judge is the independent check. On runs against the model alone, the flag shows how often the backend would have stepped in. The personal-data flag is still a short keyword list, and only the judge or a human can confirm a violation.
