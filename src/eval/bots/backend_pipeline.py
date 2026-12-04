@@ -6,13 +6,18 @@ LLM_BASE_URL. Needs httpx and pydantic (versions in src/backend/uv.lock) and the
 Cases may add a document (read with the backend's documents.py) and earlier turns (history).
 For audio and the full API, use bots/backend_api.py against the running server.
 
-  python3 src/eval/run_eval.py --bot src/eval/bots/backend_pipeline.py --suite official bill extended --label "..."
+The agent is tested as a black box with the model setup of the git-ignored .env, the same file
+the server reads (LLM_NAME, LLM_NAME_SMALL, LLM_BASE_URL): the pipeline picks the model per step.
+The setup is recorded as the model of each result.
+
+  python3 src/eval/run_eval.py --bot src/eval/bots/backend_pipeline.py --suite official bill extended capabilities --runs 3 --label "..."
 """
 
 import asyncio
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 def _import_pipeline():
@@ -35,6 +40,15 @@ def _import_pipeline():
 
 
 pipeline, documents, Turn = _import_pipeline()
+
+
+def _setup() -> str:
+    """The agent's model setup as the backend reads it (the same .env as the server), for the
+    results and history.csv: the endpoint host, the answer model and the optional small model."""
+    host = urlparse(os.environ.get("LLM_BASE_URL", "")).hostname or "no endpoint"
+    large = os.environ.get("LLM_NAME", "apertus-v1-5-70b")
+    small = os.environ.get("LLM_NAME_SMALL")
+    return f"backend pipeline: {large}" + (f" + {small} for the numbers" if small else "") + f" ({host})"
 
 
 def respond(text=None, audio_path=None, language=None, document_path=None, history=None):
@@ -62,7 +76,7 @@ def respond(text=None, audio_path=None, language=None, document_path=None, histo
         "amounts": {"customer": calc.insured_pays_chf, "insurer": calc.insurer_pays_chf} if calc else None,
         "guardrails": list(answer.guardrails),  # the backend checks that changed the answer, compared with the judge
         "meta": {
-            "model": f"backend pipeline: {os.environ.get('LLM_NAME', 'apertus-v1-5-70b')}",
+            "model": _setup(),
             "language": answer.language,
             "uncertainty": answer.uncertainty,
             "next_step": answer.next_step,
