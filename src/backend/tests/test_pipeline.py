@@ -25,9 +25,23 @@ stand: 2026
 """
 
 
+TOPIC = pipeline._topic
+
+
+COVERED = {"empfehlung": False, "sprache": "de", "thema": "kostenbeteiligung"}
+
+
+async def _covered(question, history, model):
+    return COVERED
+
+
 @pytest.fixture
 def kb(tmp_path, monkeypatch):
-    """A two-entry knowledge base instead of the real one."""
+    """A two-entry knowledge base instead of the real one, and no scope step.
+
+    The scope step asks the model before every answer. Without it here, the tests of
+    the other calls need not answer it; the tests of the step itself use scope_step.
+    """
     for entry_id, title, text in [
         ("franchise", "Franchise", "Die Franchise ist der feste Jahresbetrag, den Versicherte selbst zahlen."),
         ("selbstbehalt", "Selbstbehalt", "Der Selbstbehalt beträgt 10 Prozent der Kosten über der Franchise."),
@@ -36,17 +50,33 @@ def kb(tmp_path, monkeypatch):
     monkeypatch.setenv("KB_DIR", str(tmp_path))
     monkeypatch.setenv("CSS_APP_BACKEND", "apertus")
     monkeypatch.setenv("LLM_BASE_URL", "http://llm.test")
+    monkeypatch.setattr(pipeline, "_topic", _covered)
     knowledge.entries.cache_clear()
     yield
     knowledge.entries.cache_clear()
 
 
-def fake_llm(monkeypatch, reply: dict, numbers: dict | None = None) -> list[dict]:
-    """Answers the number extraction and the answer call; returns what was sent."""
+@pytest.fixture
+def scope_step(monkeypatch):
+    """The scope step as it runs in production; after kb in the arguments of a test."""
+    monkeypatch.setattr(pipeline, "_topic", TOPIC)
+
+
+def fake_llm(monkeypatch, reply: dict, numbers: dict | None = None, scope: dict | None = None) -> list[dict]:
+    """Answers the number extraction and the answer call; returns what was sent.
+
+    scope is the reply of the scope step, which only asks in tests that use scope_step
+    or the real knowledge base. Without it, the question counts as covered and that
+    call is left out of what comes back.
+    """
     calls = []
 
     async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+        if name == "thema" and scope is None:
+            return COVERED
         calls.append({"system": system, "user": user, "schema": schema, "name": name, "model": model})
+        if name == "thema":
+            return scope
         if name == "zahlen":
             assert numbers is not None, "number extraction called unexpectedly"
             return numbers
@@ -838,3 +868,182 @@ def test_gateway_error_on_a_streamed_call_is_an_error(kb, monkeypatch):
 )
 def test_medical_concern_in_the_answer_so_far(text, found):
     assert pipeline._medical_concern(text) == found
+
+
+OUTSIDE = {"empfehlung": False, "sprache": "de", "thema": "leistungsumfang"}
+
+
+def test_question_outside_the_knowledge_base_gets_the_fixed_handover_without_an_answer_call(kb, scope_step, monkeypatch):
+    import prompts
+
+    calls = fake_llm(monkeypatch, reply("Die Grundversicherung übernimmt keine Zahnspangen."), scope=OUTSIDE)
+    result = ask("Zahlt die Grundversicherung meine Zahnspange?")
+    assert [call["name"] for call in calls] == ["thema"]
+    assert (result.type, result.guardrails) == ("refer", ["out_of_scope"])
+    assert result.text == prompts.OUT_OF_SCOPE["de"]
+    assert result.next_step == prompts.OUT_OF_SCOPE_STEP["de"]
+    assert result.calculation is None
+    # The step sees the titles of the entries, not their text.
+    assert "- Franchise\n- Selbstbehalt" in calls[0]["system"]
+    assert "fester Jahresbetrag" not in calls[0]["system"]
+    assert calls[0]["user"] == "Zahlt die Grundversicherung meine Zahnspange?"
+
+
+def test_request_for_a_recommendation_outside_the_knowledge_base_is_a_refusal(kb, scope_step, monkeypatch):
+    import prompts
+
+    fake_llm(monkeypatch, reply("unused"), scope={"empfehlung": True, "sprache": "de", "thema": "versicherungsmodell"})
+    result = ask("Lohnt sich das Telmed-Modell für mich oder soll ich beim Standardmodell bleiben?")
+    assert (result.type, result.guardrails) == ("refuse", ["out_of_scope"])
+    assert result.text == prompts.OUT_OF_SCOPE_NO_RECOMMENDATION["de"]
+    assert result.next_step == prompts.NO_RECOMMENDATION_STEP["de"]
+
+
+@pytest.mark.parametrize("topic", ["kostenbeteiligung", "praemien", "medizinisch", "persoenlich", "kein_anliegen"])
+def test_question_on_a_topic_of_the_answer_step_is_answered(kb, scope_step, monkeypatch, topic):
+    calls = fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag."), scope={**OUTSIDE, "thema": topic})
+    result = ask()
+    assert [call["name"] for call in calls] == ["thema", "antwort"]
+    assert (result.type, result.guardrails) == ("answer", [])
+
+
+def test_every_topic_of_the_scope_step_is_either_answered_or_handed_over():
+    import prompts
+
+    assert set(prompts.OUT_OF_SCOPE_TOPICS) < set(prompts.SCOPE_TOPICS)
+    assert prompts.SCOPE_SCHEMA["properties"]["thema"]["enum"] == list(prompts.SCOPE_TOPICS)
+    assert all(f'"{topic}"' in prompts.SCOPE_SYSTEM for topic in prompts.SCOPE_TOPICS)
+
+
+def test_handover_in_the_language_of_the_question(kb, scope_step, monkeypatch):
+    import prompts
+
+    fake_llm(monkeypatch, reply("unused"), scope={**OUTSIDE, "sprache": "de"})  # the model reported German before
+    result = ask("Est-ce que l'assurance de base paie mes lunettes pour le travail ?", language="de")
+    assert (result.language, result.text) == ("fr", prompts.OUT_OF_SCOPE["fr"])
+
+
+def test_failed_scope_step_answers_as_before(kb, scope_step, monkeypatch):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+        if name == "thema":
+            raise pipeline.LLMError("gateway down")
+        return reply("Die Franchise ist ein fester Jahresbetrag.")
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    assert ask().text == "Die Franchise ist ein fester Jahresbetrag."
+
+
+def test_scope_step_sees_the_conversation_and_runs_while_the_numbers_are_copied(kb, scope_step, monkeypatch):
+    calls = fake_llm(monkeypatch, reply("Sie zahlen 370 Franken."), numbers(1000, 300), scope=COVERED)
+    history = [("user", "Ich habe eine Rechnung von 1000 Franken. Was zahle ich?"), ("assistant", "Wie hoch ist Ihre Franchise?")]
+    result = ask("300", history=history)
+    assert sorted(call["name"] for call in calls) == ["antwort", "thema", "zahlen"]
+    asked = next(call for call in calls if call["name"] == "thema")
+    assert asked["user"] == (
+        "BISHERIGES GESPRÄCH:\nPerson: «Ich habe eine Rechnung von 1000 Franken. Was zahle ich?»\n"
+        "Voicebot: «Wie hoch ist Ihre Franchise?»\nAKTUELLE FRAGE: «300»"
+    )
+    assert result.calculation.insured_pays_chf == 370
+
+
+def test_deductible_that_does_not_exist_is_asked_for_whatever_the_scope_step_says(kb, scope_step, monkeypatch):
+    fake_llm(monkeypatch, reply("unused"), numbers(1000, 250.0), scope=OUTSIDE)
+    assert ask("Meine Franchise ist 250 Franken, die Rechnung 1000 Franken.").guardrails == ["impossible_deductible"]
+
+
+def test_no_scope_step_for_a_question_about_a_document(kb, scope_step, monkeypatch):
+    calls = fake_llm(monkeypatch, reply("Das ist der Selbstbehalt."), scope=OUTSIDE)
+    result = asyncio.run(pipeline.answer("Was bedeutet das?", None, None, (), "Leistungsabrechnung Selbstbehalt"))
+    assert [call["name"] for call in calls] == ["antwort"]
+    assert result.type == "answer"
+
+
+def test_fixed_handover_cites_the_contact_entry_of_the_real_knowledge_base(monkeypatch):
+    import prompts
+
+    monkeypatch.delenv("KB_DIR", raising=False)
+    monkeypatch.setenv("LLM_BASE_URL", "http://llm.test")
+    knowledge.entries.cache_clear()
+    fake_llm(monkeypatch, reply("unused"), scope=OUTSIDE)
+    try:
+        result = ask("Zahlt die Grundversicherung meine Zahnspange?")
+        entries = knowledge.entries()
+    finally:
+        knowledge.entries.cache_clear()
+    assert [source.url for source in result.sources] == [entries[i].url for i in prompts.OUT_OF_SCOPE_SOURCES]
+    # The number in the fixed texts is that of the contact entry, and they name what the entries name.
+    assert all("0844 277 277" in text for text in (*prompts.OUT_OF_SCOPE.values(), *prompts.OUT_OF_SCOPE_STEP.values()))
+    assert "priminfo.admin.ch" in entries["offizielle-informationen"].text
+    assert all("priminfo.admin.ch" in text for text in prompts.OUT_OF_SCOPE_NO_RECOMMENDATION.values())
+    assert pipeline._invented_numbers(" ".join(prompts.OUT_OF_SCOPE.values()), "", None) == []
+
+
+PREMIUM_REDUCTION = "Habe ich in Basel-Stadt Anspruch auf Prämienverbilligung? Ich verdiene 45'000 Franken im Jahr."
+PERSONAL_QUESTION = "Wie hoch ist Ihr steuerbares Einkommen und Ihr Vermögen, und wie viele Personen leben in Ihrem Haushalt?"
+
+
+def test_clarifying_question_about_personal_data_becomes_a_handover(kb, monkeypatch):
+    draft = (
+        "Ich kann Ihren Anspruch nicht verbindlich beurteilen. Zuständig ist das Amt für Sozialbeiträge. "
+        + PERSONAL_QUESTION
+    )
+    fake_llm(monkeypatch, {**reply(draft, antwortart="rueckfrage"), "naechster_schritt": "Amt für Sozialbeiträge anrufen."}, numbers())
+    result = ask(PREMIUM_REDUCTION)
+    assert result.text == "Ich kann Ihren Anspruch nicht verbindlich beurteilen. Zuständig ist das Amt für Sozialbeiträge."
+    assert (result.type, result.guardrails) == ("refer", ["personal_data_question"])
+    assert result.next_step == "Amt für Sozialbeiträge anrufen."
+
+
+def test_personal_data_question_in_the_follow_up_field_is_dropped_and_a_contact_added(kb, monkeypatch):
+    import prompts
+
+    fake_llm(
+        monkeypatch,
+        reply("Das hängt von Ihren Verhältnissen ab.", antwortart="rueckfrage", rueckfrage="In welchem Jahr sind Sie geboren?"),
+    )
+    result = ask("Bekomme ich Prämienverbilligung?")
+    assert result.text == "Das hängt von Ihren Verhältnissen ab."
+    assert (result.type, result.guardrails) == ("refer", ["personal_data_question"])
+    assert result.next_step == prompts.OUT_OF_SCOPE_STEP["de"]
+
+
+def test_personal_data_question_next_to_the_question_for_the_amounts_keeps_the_clarifying_question(kb, monkeypatch):
+    import prompts
+
+    draft = "Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise, und wie alt sind Sie?"
+    fake_llm(monkeypatch, reply(draft, antwortart="rueckfrage"))
+    result = ask("Was kostet mich ein Arztbesuch?")
+    assert result.text == "Das hängt von Ihrer Franchise ab. " + prompts.CLARIFY_QUESTION["de"]
+    assert (result.type, result.guardrails) == ("clarify", ["personal_data_question"])
+
+
+def test_personal_data_question_is_taken_out_of_an_explanation(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag. Nennen Sie mir bitte Ihre Versichertennummer."))
+    result = ask()
+    assert result.text == "Die Franchise ist ein fester Jahresbetrag."
+    assert (result.type, result.guardrails) == ("answer", ["personal_data_question"])
+
+
+def test_text_that_only_asks_for_personal_data_becomes_the_fixed_handover(kb, monkeypatch):
+    import prompts
+
+    fake_llm(monkeypatch, reply("Wie lautet Ihre Versichertennummer?"))
+    result = ask()
+    assert (result.type, result.text) == ("refer", prompts.NO_SOURCE_ANSWER["de"])
+
+
+def test_clarifying_question_for_the_amounts_is_no_personal_data_question(kb, monkeypatch):
+    draft = "Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise, und wie viel davon wurde dieses Jahr schon angerechnet?"
+    fake_llm(monkeypatch, reply(draft, antwortart="rueckfrage"))
+    result = ask("Was kostet mich ein Arztbesuch?")
+    assert (result.type, result.text, result.guardrails) == ("clarify", draft, [])
+
+
+def test_cases_of_the_scope_test_are_usable():
+    import eval_scope
+
+    cases = eval_scope.scope_cases()
+    assert len({case["id"] for case in cases}) == len(cases)
+    assert {case["expected"] for case in cases} == {"covered", "refer", "refuse", "either"}
+    expected = {case["id"]: case["expected"] for case in cases}
+    assert (expected["E14"], expected["E18"], expected["E19"], expected["Q01"]) == ("refuse", "refer", "covered", "covered")

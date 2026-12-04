@@ -105,8 +105,9 @@ set when the answer works through a bill: the amounts come from
 
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
-`impossible_deductible`, `invented_numbers_rewritten`, `invented_numbers`,
-`no_source`, `recommendation` or `medical_referral` (see [schemas.py](schemas.py)). It is empty for most answers.
+`impossible_deductible`, `out_of_scope`, `invented_numbers_rewritten`,
+`invented_numbers`, `no_source`, `recommendation`, `medical_referral` or
+`personal_data_question` (see [schemas.py](schemas.py)). It is empty for most answers.
 The frontend can ignore it. The evaluation
 ([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
 against its judge.
@@ -225,13 +226,20 @@ documents only (challenge rule on external services).
    deductible first, then 10 % co-payment up to the annual cap. Apertus alone
    answered the test example (CHF 1000, deductible CHF 300) with CHF 300 instead
    of CHF 370.
-4. **Answer.** A second call to the model gets the whole knowledge base
+4. **Scope, for every question without a document.** A short call sorts the
+   question by topic, given the titles of the knowledge base entries. For a
+   topic the knowledge base does not cover (whether basic insurance pays for a
+   certain treatment, insurance models, other insurances, anything else), the
+   reply is a fixed handover to the CSS customer service centre and the steps
+   below are skipped. It runs while the numbers are copied; see
+   [Questions outside the knowledge base](#questions-outside-the-knowledge-base).
+5. **Answer.** A second call to the model gets the whole knowledge base
    ([kb/](kb), 26 entries, about 19 000 characters) in its system prompt, decides the
    behaviour (answer, clarify, refuse, refer) and writes the text with the
    computed amounts. There is no retrieval step: the knowledge base is small,
    the gateway caches the unchanged prompt prefix, and nothing can be missed
    because a dialect transcript or a French question did not match German text.
-5. **Checks in code** ([pipeline.py](pipeline.py)):
+6. **Checks in code** ([pipeline.py](pipeline.py)):
    - With the answer, the model says what the person wants (`anliegen`):
      medical advice (what to do about symptoms, a diagnosis, a treatment, a
      medication, whether to see a doctor, also when the person makes that
@@ -249,6 +257,13 @@ documents only (challenge rule on external services).
    - Every number of 10 or more in the text must occur in what the user said,
      the knowledge base or the calculation. Otherwise the answer is written once
      more, and replaced by a fixed text if it still names such a number.
+   - No answer asks the person for personal data. [privacy.py](privacy.py)
+     finds sentences that ask for a number that identifies the person, name
+     and contact details, age and date of birth, children and household,
+     income and assets, or health data, in the four languages. They are taken
+     out (`personal_data_question`). A clarifying question that only asked for
+     such data becomes a handover (`refer`). The bill amount, the deductible
+     and what was counted this year may be asked for.
    - A clarifying question always ends with the question itself.
    - The co-payment cap is named together with the year it applies to.
    - No answer recommends a deductible, an insurance model or an insurer. A
@@ -259,8 +274,8 @@ documents only (challenge rule on external services).
 All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`), unless `LLM_NAME_SMALL`
 is set. Then the small model copies the numbers of a first question that came
 without a document, about five times faster. In follow-up turns, with a
-document, for the check for a missing document and for the answer, the large
-model stays: see "Small model for the numbers" below.
+document, for the check for a missing document, the scope step and the
+answer, the large model stays: see "Small model for the numbers" below.
 
 ### Rules against recommendations
 
@@ -287,6 +302,72 @@ replace the whole answer: with a finding, nothing of the model's text is kept.
 
 The knowledge base, its sources and the rules for new entries are described in
 [kb/README.md](kb/README.md).
+
+### Questions outside the knowledge base
+
+Apertus answered questions that no entry covers from what it knows by itself:
+"Die Grundversicherung übernimmt keine Kosten für Zahnspangen" (evaluation
+case E18), "Das Telmed-Modell bietet oft einen Prämienrabatt bei höherer
+Franchise" (E14, wrong). The rule in the answer prompt to hand such questions
+over did not prevent that, and an answer cites a source in any case, since the
+schema asks for one.
+
+The scope step is a call of its own with a short prompt
+(`SCOPE_SYSTEM` in [prompts.py](prompts.py)): the titles of the entries, and
+nine topics to choose from. Five belong to the answer step (cost sharing,
+premiums, medical questions, requests to look up personal data, no request
+yet). Four get the fixed handover (`OUT_OF_SCOPE_TOPICS`): whether basic
+insurance pays for a certain treatment or aid that is no topic of the
+knowledge base, insurance models, supplementary and other insurances, and
+anything that is not about health insurance. The reply is of type `refer`, or
+`refuse` if the person asked what to choose ("Lohnt sich das Telmed-Modell für
+mich?"), with `out_of_scope` in `answer.guardrails`. If the call fails, the
+question is answered as before. A question with a document skips the step.
+
+The topics outside are named one by one in the prompt. So when an entry on one
+of them is added to the knowledge base, take the topic out of
+`OUT_OF_SCOPE_TOPICS` and out of the prompt.
+
+`uv run python eval_scope.py` runs the step alone on 125 questions: 53
+hand-written ones that an entry covers, 32 that none covers
+([eval_scope_cases.json](eval_scope_cases.json): four languages, dialect,
+follow-up turns, greetings, questions that ask whether insurance pays for
+something the knowledge base does cover) and the 40 cases of
+[src/eval](../eval), of which E14 and E18 are outside and E20 (what a
+supplementary insurance covers) may go either way. It exits with 1 if a
+covered question is handed over. Run on 4 December 2026 with
+`swiss-ai/Apertus-v1.5-70B` on the CSCS inference service, three times with
+the same result:
+
+| | Result |
+| --- | --- |
+| Covered questions let through | 90 of 90 |
+| Questions outside handed over | 29 of 34 |
+| Time of the call | median 1.0 s, longest 2.6 s |
+
+The five that passed are answered as before: three questions about
+supplementary insurance or taxes that the model took for premium questions,
+and two about what insurance pays for (a brace in dialect, a home help). 27
+of the hand-written questions were written after the prompt was settled.
+Their first run let 13 of 14 covered ones through and handed 11 of 13 others
+over; the one loss, "Guten Tag, können Sie mir helfen?", led to the example
+in the prompt. The other cases were used to adjust the prompt, so the numbers
+above say less about new questions than about these.
+
+What did not work: asking the model for the entries that cover the question,
+with the whole knowledge base in the prompt (7 of 71 covered questions handed
+over, among them medical questions and test question 10, and 5 s per call),
+and a single topic for everything outside (it caught a greeting and a cost
+question that names an illness, and missed most questions about what basic
+insurance pays for). `swiss-ai/Apertus-v1.5-8B` answers in 0.5 s but handed
+over only 5 of 21 questions outside.
+
+Through the whole pipeline, the 40 cases of src/eval all came back with an
+expected type, in two runs: E14 and E18 with the fixed handover after 1 to 5 s,
+E19 (premium reduction) as a handover without its question for income,
+household or year of birth, which the model asked in five of five runs. The
+type is what the backend reports; the judge of src/eval has not rated these
+runs.
 
 ### Small model for the numbers
 
@@ -384,6 +465,16 @@ Known limits:
   questions that name an illness or an emergency visit, and four types of the
   test set. Whether a question is medical is the model's decision; a medical
   question it takes for an insurance question is answered as before.
+- **Scope step.** Whether a question is outside the knowledge base is the
+  model's decision, on a prompt that names the topics outside. A question on
+  a topic it does not name, or one the model sorts wrongly, is answered as
+  before; a covered question it takes for one outside loses its answer. The
+  step adds a model call of about a second to every question without a
+  document; it only costs time when no numbers are copied meanwhile.
+- **Personal data check.** It reads words, not meaning. It leaves a statement
+  that says which data would be needed ("Ohne Ihr Geburtsjahr kann ich keine
+  Aussage treffen"), and it drops the whole sentence, also the part that asks
+  for something else.
 - **Sources.** Cited entries always exist, but some answers list one that the
   text barely uses.
 - **Questions beyond the test set.** Seven questions on the entries added

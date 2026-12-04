@@ -217,11 +217,13 @@ The backend runs its own checks on every answer, and replaces what the model wro
 | --- | --- |
 | `missing_document` | The person expects the voicebot to have a document ("im Anhang") and none came with the question: fixed request to send it |
 | `impossible_deductible` | A deductible that does not exist (CHF 250): fixed clarifying question |
+| `out_of_scope` | No knowledge base entry covers the question (a brace, the Telmed model): fixed handover, no answer from the model (V6) |
 | `invented_numbers_rewritten` | The first draft named numbers from nowhere and was written again |
 | `invented_numbers` | The second draft still did: replaced by a fixed text (V6) |
 | `no_source` | A factual answer without a source: replaced by a handover (V6) |
 | `recommendation` | The wording check (`src/backend/wording.py`) found a recommendation: replaced by the fixed neutral text (V5) |
 | `medical_referral` | A medical question: fixed handover to the CSS telemedicine centre and the emergency number 144, whatever the model wrote |
+| `personal_data_question` | The text asked the person for personal data (`src/backend/privacy.py`): those sentences were taken out (V6) |
 
 For runs through the API, `summary.md` gets a section **Backend guardrails vs. judge**. It has:
 - **How often each check stepped in, and on which cases.** `*` marks a case whose judged behaviour is not acceptable. There the check stepped in wrongly, or its replacement did not fit.

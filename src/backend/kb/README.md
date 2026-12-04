@@ -62,6 +62,12 @@ not loaded.
   CHF 250 per 90 days for adults insured for less than a calendar year. It is
   not in the knowledge base, and the deductible check in `pipeline.py` treats
   CHF 250 as a deductible that does not exist.
+- **Scope step.** Before the answer, `pipeline.py` asks the model whether the
+  question is on a topic of the knowledge base, with the titles of the entries
+  and a list of topics outside it (`OUT_OF_SCOPE_TOPICS` in `prompts.py`:
+  what basic insurance pays for, insurance models, other insurances). A
+  question on one of those gets a fixed handover. A new entry on such a topic
+  is only used once the topic is taken out of that list and of `SCOPE_SYSTEM`.
 - **Order of the files.** The model sees the entries in file order and tends to
   cite the first one when no entry fits, for example with a clarifying
   question. With an entry on treatment abroad in first place, it was cited for
