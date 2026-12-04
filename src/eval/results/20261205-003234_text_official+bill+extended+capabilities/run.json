@@ -1,0 +1,15 @@
+{
+ "run_datetime": "2026-12-05 00:32",
+ "label": "main c0e330d (baseline for reworked pr19/c-documents)",
+ "bot": "src/eval/bots/backend_pipeline.py",
+ "mode": "text",
+ "suites": "official+bill+extended+capabilities",
+ "runs": 3,
+ "run_dir": "20261205-003234_text_official+bill+extended+capabilities",
+ "commit": "c0e330d",
+ "max_tokens": "default",
+ "model": "backend pipeline: swiss-ai/Apertus-v1.5-70B + swiss-ai/Apertus-v1.5-8B for the numbers (api.inference.cscs.ch)",
+ "workers": 8,
+ "finished": "2026-12-05 00:35",
+ "note": "Held-out cases (suite heldout) were run as well and removed from these files; their results are kept outside the repo."
+}
