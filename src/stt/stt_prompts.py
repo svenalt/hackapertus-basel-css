@@ -12,23 +12,23 @@ from __future__ import annotations
 PROMPTS = {
     "de": (
         "Anruf beim Kundendienst der Krankenversicherung CSS. Themen: Franchise, Selbstbehalt, "
-        "Kostenbeteiligung, Prämie, Grundversicherung, Zusatzversicherung, Arztrechnung, "
-        "Leistungsabrechnung, Hausarztmodell, Spital, Franken."
+        "Kostenbeteiligung, Spitalbeitrag, Prämie, Police, Grundversicherung, Zusatzversicherung, "
+        "Arztrechnung, Leistungsabrechnung, Hausarztmodell, Spital, myCSS, Franken."
     ),
     "fr": (
         "Appel au service clientèle de l'assurance-maladie CSS. Sujets : franchise, quote-part, "
-        "participation aux coûts, prime, assurance de base, assurance complémentaire, facture du "
+        "participation aux coûts, LAMal, prime, police, assurance de base, assurance complémentaire, facture du "
         "médecin, décompte de prestations, modèle médecin de famille, hôpital, francs."
     ),
     "it": (
         "Chiamata al servizio clienti dell'assicurazione malattia CSS. Temi: franchigia, aliquota "
-        "percentuale, partecipazione ai costi, premio, assicurazione di base, assicurazione "
+        "percentuale, partecipazione ai costi, LAMal, premio, polizza, assicurazione di base, assicurazione "
         "complementare, fattura del medico, conteggio delle prestazioni, modello medico di "
         "famiglia, ospedale, franchi."
     ),
     "en": (
         "Call to the customer service of the health insurer CSS. Topics: deductible, retention "
-        "fee, cost sharing, premium, basic insurance, supplementary insurance, doctor's bill, "
+        "fee, cost sharing, premium, policy, basic insurance, supplementary insurance, doctor's bill, "
         "benefit statement, family doctor model, hospital, Swiss francs."
     ),
 }
