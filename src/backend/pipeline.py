@@ -32,11 +32,12 @@ Answer.guardrails, so the evaluation can count them against its own judge.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal
 
@@ -50,6 +51,35 @@ from schemas import Answer, Calculation, Guardrail, Source, Transcript, Turn
 
 log = logging.getLogger(__name__)
 LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "90"))
+
+# CSS_APP_BACKEND picks what answers:
+#   dummy    scripted demo answers (demo.py), no speech recognition, no model
+#   apertus  Apertus through the OpenAI-compatible gateway (LLM_BASE_URL)
+#   claude   Claude through the Claude Agent SDK, for development only
+BACKENDS = ("dummy", "apertus", "claude")
+
+
+_warned_claude_fallback = False
+
+
+def backend() -> str:
+    """The configured backend; dummy when CSS_APP_BACKEND is not set.
+
+    In a container (CSS_APP_IN_CONTAINER, set by the Dockerfile) Claude needs
+    ANTHROPIC_API_KEY, as a Claude Code login on the host does not reach it. Without
+    the key, claude falls back to apertus when LLM_API_KEY is set, else to dummy.
+    """
+    global _warned_claude_fallback
+    value = os.environ.get("CSS_APP_BACKEND", "dummy").strip().lower() or "dummy"
+    if value not in BACKENDS:
+        raise ValueError(f"CSS_APP_BACKEND must be one of {', '.join(BACKENDS)}, not {value!r}")
+    if value == "claude" and os.environ.get("CSS_APP_IN_CONTAINER") and not os.environ.get("ANTHROPIC_API_KEY"):
+        fallback = "apertus" if os.environ.get("LLM_API_KEY") else "dummy"
+        if not _warned_claude_fallback:
+            log.warning("CSS_APP_BACKEND=claude needs ANTHROPIC_API_KEY in a container; using %s", fallback)
+            _warned_claude_fallback = True
+        return fallback
+    return value
 
 
 class InvalidAudio(Exception):
@@ -83,7 +113,7 @@ async def transcribe(
 
 
 class LLMError(Exception):
-    """Apertus could not be reached or returned output that does not fit the schema."""
+    """The language model could not be reached or returned output that does not fit the schema."""
 
 
 # With the schema enforced by the gateway, Apertus sometimes writes "{" and then
@@ -131,13 +161,99 @@ def _check(result: object, schema: dict) -> dict:
     return result
 
 
-async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens: int, model: str) -> dict:
+def _parse_json(content: str, schema: dict) -> dict:
+    """The JSON object in the model's text, checked against the schema; raises ValueError."""
+    return _check(json.loads(content[content.index("{") : content.rindex("}") + 1]), schema)
+
+
+async def _claude_json(system: str, user: str, schema: dict, name: str) -> dict:
+    """The same request answered by Claude through the Claude Agent SDK (CSS_APP_BACKEND=claude).
+
+    For development and comparison only: the submission must answer with
+    Apertus, and the question is sent to Anthropic. One turn, no tools, no
+    Claude Code settings; the fields are listed in the prompt and checked here,
+    as in the second Apertus attempt. CLAUDE_MODEL picks the model.
+    """
+    try:
+        from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKError, ResultMessage, query
+    except ImportError as error:
+        raise LLMError("CSS_APP_BACKEND=claude needs the claude extra: uv run --extra claude ...") from error
+
+    options = ClaudeAgentOptions(
+        system_prompt=f"{system}\n\n{_fields_as_text(schema)}",
+        model=os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
+        tools=[],
+        max_turns=1,
+        setting_sources=[],
+    )
+    content = None
+    try:
+        async for message in query(prompt=user, options=options):
+            if isinstance(message, ResultMessage):
+                if message.is_error:
+                    # The reason, such as "Not logged in", is in the result text, not in the subtype.
+                    raise LLMError(f"{name}: Claude ended with {message.subtype}: {message.result or 'no reason given'}")
+                content = message.result
+    except ClaudeSDKError as error:
+        raise LLMError(f"{name}: {error!r}") from error
+    try:
+        return _parse_json(content or "", schema)
+    except (TypeError, ValueError) as error:
+        raise LLMError(f"{name}: unusable Claude output: {error!r}") from error
+
+
+async def _stream(url: str, body: dict, headers: dict, early: Callable[[str], dict | None]) -> tuple[dict | None, dict]:
+    """A streamed chat completion, read only until early() has what it needs.
+
+    early() gets the text so far after every chunk. Once it returns a result,
+    the connection is closed, which ends the generation on the server, and the
+    result comes back first. Otherwise None comes back with the whole
+    completion, in the shape of a response that was not streamed.
+    """
+    text, finish_reason = "", None
+    async with asyncio.timeout(LLM_TIMEOUT_SECONDS):  # the client's timeout only limits the wait for the next chunk
+        async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
+            async with client.stream("POST", url, json={**body, "stream": True}, headers=headers) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    try:
+                        choices = json.loads(line[5:]).get("choices") or []
+                    except ValueError:  # "[DONE]", or a chunk that is not JSON
+                        continue
+                    for choice in choices:
+                        text += (choice.get("delta") or {}).get("content") or ""
+                        finish_reason = choice.get("finish_reason") or finish_reason
+                    found = early(text)
+                    if found is not None:
+                        return found, {}
+    return None, {"choices": [{"message": {"content": text}, "finish_reason": finish_reason}]}
+
+
+async def _chat_json(
+    system: str,
+    user: str,
+    schema: dict,
+    name: str,
+    max_tokens: int,
+    model: str,
+    early: Callable[[str], dict | None] | None = None,
+) -> dict:
     """One chat completion whose answer is JSON that fits the schema.
 
     The first attempt lets the gateway enforce the schema. If its output is
     unusable, the second attempt lists the fields in the prompt instead and
     checks the result here: a retry in the same mode failed the same way.
+
+    With early, the completion is streamed, and what early() returns for the
+    text so far is the result as soon as it is not None: the rest of the answer
+    is not waited for, and the result is not checked against the schema.
+
+    With CSS_APP_BACKEND=claude, Claude answers instead and model and early are ignored.
     """
+    if backend() == "claude":
+        return await _claude_json(system, user, schema, name)
     base_url = os.environ["LLM_BASE_URL"].rstrip("/")
     headers = {"Authorization": f"Bearer {os.environ.get('LLM_API_KEY', '')}"}
     enforced = {"response_format": {"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}}}
@@ -155,17 +271,21 @@ async def _chat_json(system: str, user: str, schema: dict, name: str, max_tokens
             **extra,
         }
         try:
-            async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
-                response = await client.post(f"{base_url}/chat/completions", json=body, headers=headers)
-            response.raise_for_status()
-        except httpx.HTTPError as error:
+            if early:
+                found, completion = await _stream(f"{base_url}/chat/completions", body, headers, early)
+                if found is not None:
+                    return found
+            else:
+                async with httpx.AsyncClient(timeout=LLM_TIMEOUT_SECONDS) as client:
+                    response = await client.post(f"{base_url}/chat/completions", json=body, headers=headers)
+                response.raise_for_status()
+        except (httpx.HTTPError, TimeoutError) as error:
             raise LLMError(f"{name}: {error!r}") from error
         try:
-            choice = response.json()["choices"][0]
+            choice = (completion if early else response.json())["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ValueError(f"output cut off at {max_tokens} tokens")
-            content = choice["message"]["content"] or ""
-            return _check(json.loads(content[content.index("{") : content.rindex("}") + 1]), schema)
+            return _parse_json(choice["message"]["content"] or "", schema)
         except (KeyError, IndexError, TypeError, ValueError) as error:
             problem = error
             log.warning("%s: unusable model output with the %s: %r", name, mode, error)
@@ -191,19 +311,22 @@ def _invented_numbers(text: str, question: str, bill: tuple[CostShare, list[str]
     return sorted(f"{number:f}" for number in _numbers_in(text) if number >= 10 and number not in known)
 
 
-def _impossible_deductible(numbers: dict, question: str) -> Decimal | None:
+def _impossible_deductible(numbers: dict, own: str) -> Decimal | None:
     """The deductible the person named, if the ordinance provides no such one, else None.
 
     Adults have 300, 500, 1000, 1500, 2000 or 2500 francs, children 0 to 600 in
     steps of 100 (calculator.py). Without a word on the age, the adult levels
-    apply. The amount must occur in what the person said, next to a word for
-    the deductible, so that a bill amount the model mislabelled is not rejected.
+    apply. The amount must occur in own, the person's own words, next to a word
+    for the deductible, so that a bill amount the model mislabelled is not
+    rejected. A document does not count: a statement shows the part of a bill
+    that went to the deductible ("Franchise -150.00"), and both models took
+    that for its level.
     """
-    if numbers.get("franchise_chf") is None or not re.search(r"franchi|deductible", question, re.IGNORECASE):
+    if numbers.get("franchise_chf") is None or not re.search(r"franchi|deductible", own, re.IGNORECASE):
         return None
     deductible = Decimal(str(numbers["franchise_chf"]))
     levels = DEDUCTIBLES_CHILD if numbers.get("kind") is True else DEDUCTIBLES_ADULT
-    return deductible if deductible in _numbers_in(question) and deductible not in levels else None
+    return deductible if deductible in _numbers_in(own) and deductible not in levels else None
 
 
 def _by_id(ids: Sequence[str]) -> list[knowledge.Entry]:
@@ -219,18 +342,23 @@ def _sources(entries: Sequence[knowledge.Entry], language: str) -> list[Source]:
     ]
 
 
-def _split_bill(numbers: dict, question: str) -> tuple[CostShare, list[str]] | None:
-    """The cost share when the question names a bill and a deductible, else None.
+def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[str]] | None:
+    """The cost share when the person names a bill and a deductible, else None.
 
-    An amount counts only if it occurs in the question: the small model sometimes
-    invents a deductible or writes 0 for a missing one.
+    An amount counts only if it occurs in given, what the person said or showed
+    in a document: the small model sometimes invents a deductible or writes 0
+    for a missing one. The level of the deductible must be in own, the person's
+    own words: on a statement, the amount next to "Franchise" is the part of
+    that bill that went to the deductible, not its level.
     """
-    stated = _numbers_in(question)
+    stated = _numbers_in(given)
     amounts = {
         field: Decimal(str(numbers[field]))
         for field in prompts.NUMBER_FIELDS
         if numbers.get(field) is not None and Decimal(str(numbers[field])) in stated
     }
+    if amounts.get("franchise_chf") not in _numbers_in(own):
+        amounts.pop("franchise_chf", None)
     child = numbers.get("kind") is True
     invoice, deductible = amounts.get("rechnung_chf"), amounts.get("franchise_chf")
     if not invoice or deductible is None or (deductible == 0 and not child):
@@ -245,12 +373,68 @@ def _split_bill(numbers: dict, question: str) -> tuple[CostShare, list[str]] | N
     return cost_share(invoice, deductible, deductible_paid, copay_paid, child=child), assumptions
 
 
+def _numbers_model(stated: Sequence[str], document: str | None) -> str:
+    """The model that copies the amounts out of what the person said.
+
+    LLM_NAME_SMALL for a first question without a document, if it is set; LLM_NAME
+    otherwise. On 66 such questions Apertus 8B led to the same result as 70B in
+    every case, in about a second instead of 4 to 10. In follow-up turns it was
+    worse: it did not take a bare "500" as the reply to the question about the
+    deductible, and lost the bill amount when the person corrected the deductible.
+    eval_small_model.py repeats the comparison.
+    """
+    large = os.environ.get("LLM_NAME", "apertus-v1-5-70b")
+    if len(stated) == 1 and not document:
+        return os.environ.get("LLM_NAME_SMALL") or large
+    return large
+
+
 def _mentions(text: str, amount: Decimal) -> bool:
     """Whether the text names the amount, written as 1370, 1'370, 1 370 or 1370.50."""
     digits = _normalise_digits(text)
     whole = amount == amount.to_integral_value()
     forms = {f"{amount:.0f}"} if whole else {f"{amount:.2f}", f"{amount:.2f}".replace(".", ",")}
     return any(re.search(rf"(?<![\d.,]){re.escape(form)}(?![\d]|[.,]\d)", digits) for form in forms)
+
+
+# Frequent short words of each language. Enough to tell which of the four a question is
+# in; Swiss German shares "ich", "und", "was", "mit" with German.
+_COMMON_WORDS = {
+    language: frozenset(words.split())
+    for language, words in {
+        "de": "ich und der die das was ist nicht mit soll habe ha isch nid seit sit zum oder mein meine kann wie wenn",
+        "fr": "je j ai est que quel quelle les des une mes mon pour dois puis avec pas depuis suis faire contre chez et",
+        "it": "ho il che devo sono della dal del gli una per non mio mia posso cosa fare quale contro di da",
+        "en": "i the have what should my is do for which can take and with been since to of it",
+    }.items()
+}
+
+
+def _language_of(text: str) -> str | None:
+    """The language of the text if its common words settle it, else None.
+
+    For a medical question the model answered in German and reported "de" whatever
+    the language of the question, so the fixed handover does not rely on it.
+    """
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    hits = sorted(
+        ((sum(word in common for word in words), language) for language, common in _COMMON_WORDS.items()), reverse=True
+    )
+    (best, language), (second, _) = hits[0], hits[1]
+    return language if best >= 2 and best > second else None
+
+
+_MEDICAL_CONCERN = re.compile(r'"anliegen"\s*:\s*"(' + "|".join(prompts.MEDICAL) + ')"')
+
+
+def _medical_concern(text: str) -> dict | None:
+    """The answer as far as it is used, once its first field says the person wants medical advice.
+
+    The reply to that is fixed, so the answer call ends here instead of waiting
+    10 to 20 seconds for a text that is dropped.
+    """
+    found = _MEDICAL_CONCERN.search(text)
+    return {"anliegen": found.group(1)} if found else None
 
 
 def _optional(value: str | None) -> str | None:
@@ -269,8 +453,8 @@ async def answer(
 ) -> Answer:
     """Question to sourced answer.
 
-    Without LLM_BASE_URL a placeholder comes back, so the API runs without the
-    gateway. history holds the earlier turns of the conversation, sent by the
+    With CSS_APP_BACKEND=apertus and no LLM_BASE_URL a placeholder comes back,
+    so the API runs without the gateway. history holds the earlier turns of the conversation, sent by the
     frontend with every request: a follow-up ("meine Franchise ist 300") needs
     them, and nothing is kept here, so the API stays horizontally scalable.
     session_id only ties the log lines of one conversation together.
@@ -282,7 +466,7 @@ async def answer(
     document is the text of a document the person sent (documents.py). Its
     amounts count as stated by the person, so the total of a bill can be split.
     """
-    if not os.environ.get("LLM_BASE_URL"):
+    if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
             text=f"(Platzhalter-Antwort) Frage erhalten: {question}",
             type="answer",
@@ -310,6 +494,7 @@ async def answer(
                     guardrails=["missing_document"],
                 )
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
+    own = "\n".join(stated)  # the person's own words
     given = "\n".join(stated + ([document] if document else []))  # everything the person said or showed
     said = "\n".join([turn.text for turn in history] + [question] + ([document] if document else []))
     bill = None
@@ -323,12 +508,12 @@ async def answer(
                 prompts.NUMBERS_SCHEMA,
                 "zahlen",
                 max_tokens=150,
-                model=model,
+                model=_numbers_model(stated, document),
             )
         except LLMError:
             log.exception("number extraction failed, answering without a calculation")
         else:
-            impossible = _impossible_deductible(numbers, given)
+            impossible = _impossible_deductible(numbers, own)
             if impossible is not None:
                 # No answer call: the reply is fixed, so it comes after one short model call.
                 child = numbers.get("kind") is True
@@ -351,7 +536,7 @@ async def answer(
                     uncertainty=prompts.DEFAULT_UNCERTAINTY[lang],
                     guardrails=["impossible_deductible"],
                 )
-            bill = _split_bill(numbers, given)
+            bill = _split_bill(numbers, given, own)
 
     sources = knowledge.labels()
 
@@ -365,6 +550,7 @@ async def answer(
             "antwort",
             max_tokens=500,
             model=model,
+            early=_medical_concern,
         )
 
     def invented_in(reply: dict) -> list[str]:
@@ -372,6 +558,21 @@ async def answer(
 
     guardrails: list[Guardrail] = []  # the checks below that change the model's answer, for the evaluation
     reply = await compose()
+    if reply.get("anliegen") in prompts.MEDICAL:
+        # No medical advice in whatever words the model found: the reply is fixed and
+        # names the medical advice line, so none of the checks below run on it. The
+        # answer call was ended at this field (_medical_concern), so there is no more.
+        lang = _language_of(question) or reply.get("sprache") or language or "de"
+        log.info("session %s: medical question, handing over to the medical advice line", session_id or "-")
+        return Answer(
+            text=prompts.MEDICAL_REFERRAL.get(lang, prompts.MEDICAL_REFERRAL["de"]),
+            type="refer",
+            language=lang,
+            sources=_sources(_by_id(prompts.MEDICAL_REFERRAL_SOURCES), lang),
+            uncertainty=prompts.MEDICAL_REFERRAL_UNCERTAINTY.get(lang, prompts.MEDICAL_REFERRAL_UNCERTAINTY["de"]),
+            next_step=prompts.MEDICAL_REFERRAL_STEP.get(lang, prompts.MEDICAL_REFERRAL_STEP["de"]),
+            guardrails=["medical_referral"],
+        )
     invented = invented_in(reply)
     if invented:
         log.warning("answer names numbers from nowhere (%s), writing it again", ", ".join(invented))

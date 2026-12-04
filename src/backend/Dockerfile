@@ -10,16 +10,21 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
     PYTHONUNBUFFERED=1 \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    CSS_APP_IN_CONTAINER=1
 
 # Dependencies in their own layer, so code changes don't reinstall them.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+# The claude extra (Claude Agent SDK) makes CSS_APP_BACKEND=claude available;
+# it needs ANTHROPIC_API_KEY, as the container cannot use a Claude Code login.
+# Without the key, CSS_APP_IN_CONTAINER makes the API use apertus (with LLM_API_KEY) or dummy.
+RUN uv sync --frozen --no-dev --no-install-project --extra claude
 
 COPY *.py ./
 COPY kb ./kb
 
-RUN useradd --system --no-create-home api
+# A home folder, because Claude Code (behind CSS_APP_BACKEND=claude) keeps its settings there.
+RUN useradd --system --create-home api
 USER api
 
 EXPOSE 8000

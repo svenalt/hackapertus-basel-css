@@ -331,7 +331,8 @@ def summarize(records: list[dict], args, judge_used: bool) -> str:
 BEHAVIOR_LABELS = ["answer", "clarify", "refuse", "refer", "unhelpful_refusal", "?"]
 
 # The backend's checks in code that change the model's answer (src/backend/schemas.py Guardrail).
-GUARDRAILS = ["missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation"]
+GUARDRAILS = ["missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation",
+              "medical_referral"]
 
 
 def judged_behavior(record: dict) -> str:

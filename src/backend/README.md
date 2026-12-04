@@ -14,7 +14,23 @@ uv run uvicorn app:app --reload --port 8000
 uv run pytest
 ```
 
-As a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
+The whole voicebot (frontend, this API, speech-to-text) starts with one command from
+the repo root, then runs at http://localhost:8080 (see `docker-compose.yml`):
+
+```bash
+docker compose up --build
+```
+
+Without a `.env`, the API answers from the demo script. With `STT_BACKEND=local`
+(the default), the first spoken question downloads the Whisper model into the
+`whisper-models` volume; `STT_BACKEND=hf` with `HF_TOKEN` avoids that. The image
+includes the `claude` extra (about 1.6 GB in all), but in a container
+`CSS_APP_BACKEND=claude` needs `ANTHROPIC_API_KEY` in `.env`: a Claude Code login on the
+host does not reach it. Without that key, the API in the container (marked by
+`CSS_APP_IN_CONTAINER`, set in the Dockerfile) uses `apertus` when `LLM_API_KEY` is set,
+else `dummy`, and logs a warning.
+
+This API alone as a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
 
 ```bash
 cd src/backend
@@ -24,6 +40,20 @@ docker run --rm -p 8000:8000 --env-file ../../.env voicebot-api
 
 In a container, `localhost` is the container itself. To reach the STT service on
 the host, set `STT_URL=http://host.docker.internal:8001`.
+
+### Choosing what answers: `CSS_APP_BACKEND`
+
+| Value | Answers with | Needs |
+| --- | --- | --- |
+| `dummy` (default) | The scripted demo conversation in [demo.py](demo.py): a script question gets its answer, any other question a fallback text. Audio is not transcribed: the n-th spoken question counts as the n-th script question. A document is not read: the answer says it arrived | Nothing |
+| `apertus` | Apertus through the gateway, as described below | `LLM_BASE_URL`, `LLM_API_KEY`; `STT_URL` for audio |
+| `claude` | Claude through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), with the same prompts, knowledge base and calculator. For development and comparison only: the submission answers with Apertus, and questions are sent to Anthropic | The `claude` extra; `ANTHROPIC_API_KEY`, or outside Docker a Claude Code login; `CLAUDE_MODEL` (default `claude-opus-5-5`); `STT_URL` for audio |
+
+An unknown value stops the API at startup. With `claude`, start the API with the extra:
+
+```bash
+CSS_APP_BACKEND=claude uv run --extra claude uvicorn app:app --reload --port 8000
+```
 
 ## `POST /ask`
 
@@ -76,7 +106,7 @@ set when the answer works through a bill: the amounts come from
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
 `impossible_deductible`, `invented_numbers_rewritten`, `invented_numbers`,
-`no_source` or `recommendation` (see [schemas.py](schemas.py)). It is empty for most answers.
+`no_source`, `recommendation` or `medical_referral` (see [schemas.py](schemas.py)). It is empty for most answers.
 The frontend can ignore it. The evaluation
 ([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
 against its judge.
@@ -188,19 +218,32 @@ documents only (challenge rule on external services).
    user really said it.
 2. **Deductible check in code.** A deductible that the ordinance does not
    provide (adults: CHF 300, 500, 1000, 1500, 2000, 2500; children: CHF 0 to
-   600 in steps of 100) is not calculated with. The reply is a fixed clarifying
+   600 in steps of 100) is not calculated with. Only a deductible the person
+   names counts, not an amount next to "Franchise" on a document. The reply is a fixed clarifying
    question that names the possible levels, without a second model call.
 3. **Calculation in code.** [calculator.py](calculator.py) splits the bill:
    deductible first, then 10 % co-payment up to the annual cap. Apertus alone
    answered the test example (CHF 1000, deductible CHF 300) with CHF 300 instead
    of CHF 370.
 4. **Answer.** A second call to the model gets the whole knowledge base
-   ([kb/](kb), 25 entries, about 19 000 characters) in its system prompt, decides the
+   ([kb/](kb), 26 entries, about 19 000 characters) in its system prompt, decides the
    behaviour (answer, clarify, refuse, refer) and writes the text with the
    computed amounts. There is no retrieval step: the knowledge base is small,
    the gateway caches the unchanged prompt prefix, and nothing can be missed
    because a dialect transcript or a French question did not match German text.
 5. **Checks in code** ([pipeline.py](pipeline.py)):
+   - With the answer, the model says what the person wants (`anliegen`):
+     medical advice (what to do about symptoms, a diagnosis, a treatment, a
+     medication, whether to see a doctor, also when the person makes that
+     depend on the deductible) or anything about insurance. A cost question
+     that names an illness is not medical. For medical advice the model's text
+     is dropped: the reply is a fixed handover of type `refer` to the CSS
+     medical advice line, the "24/7 medizinischer Rat" of the myCSS app
+     (+41 58 277 77 77, or a callback booked in the app), and the emergency
+     number 144, with `medical_referral` in `answer.guardrails`. `anliegen`
+     is the first field of the answer, and the answer call is streamed: at this
+     field the backend closes the connection instead of waiting for a text it
+     drops, so the handover comes after about 2 s.
    - Sources are knowledge base entries the model cited; an answer of type
      `answer` without one becomes a handover (`refer`).
    - Every number of 10 or more in the text must occur in what the user said,
@@ -213,7 +256,11 @@ documents only (challenge rule on external services).
      federal premium calculator, and the invitation to contact the CSS
      customer service centre for personal advice. The rules are below.
 
-All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`).
+All calls use one model, `LLM_NAME` (`apertus-v1-5-70b`), unless `LLM_NAME_SMALL`
+is set. Then the small model copies the numbers of a first question that came
+without a document, about five times faster. In follow-up turns, with a
+document, for the check for a missing document and for the answer, the large
+model stays: see "Small model for the numbers" below.
 
 ### Rules against recommendations
 
@@ -240,6 +287,40 @@ replace the whole answer: with a finding, nothing of the model's text is kept.
 
 The knowledge base, its sources and the rules for new entries are described in
 [kb/README.md](kb/README.md).
+
+### Small model for the numbers
+
+`uv run python eval_small_model.py` compares the configuration with
+`LLM_NAME_SMALL` with the large model alone, on what the pipeline makes of the
+copied numbers: the cost share, a deductible that does not exist, or no
+calculation. The 72 cases are 28 hand-written ones
+([eval_small_model_cases.json](eval_small_model_cases.json): dialect, four
+languages, children, used-up deductibles, digits that are no amounts,
+follow-up turns, documents), the 14 cases of [src/eval](../eval) with digits
+in the question, and 30 generated calculation questions. It exits with 1 if
+the small model costs a case. Run on 4 December 2026 on the CSCS inference
+service, `swiss-ai/Apertus-v1.5-8B` against `swiss-ai/Apertus-v1.5-70B`:
+
+| | 70B alone | with 8B |
+| --- | --- | --- |
+| Cases right | 72 of 72 | 72 of 72 |
+| Median time of the call, on the 66 cases the small model answers | 4.8 to 6.5 s in three runs | 0.9 s |
+| The 10 test questions through the whole pipeline | 10 of 10 | 10 of 10 |
+
+The test found one case that was wrong with both models: on a statement sent
+as a document, the amount deducted as deductible (CHF 150) was taken for the
+level of the deductible, and the reply asked about a deductible that does not
+exist. Since then the level of the deductible only counts if the person names
+it; an amount of the bill may still come from the document.
+
+`--all` gives the small model every case, and the check for a missing
+document as well. That is where it was worse, which is why the pipeline does
+not use it there:
+
+| Task | 70B | 8B |
+| --- | --- | --- |
+| Numbers, all 72 cases | 72 | 70: a bare "500" was not taken as the reply to the question about the deductible, and the bill amount was lost when the person corrected the deductible |
+| Missing document, 16 questions | 14 | 13: two questions about a document "im Anhang" were not recognised |
 
 ### Results on the test set
 
@@ -268,16 +349,24 @@ happened in both runs after it was added.
 
 Known limits:
 
-- **Speed.** The 70B model produced 5 to 20 tokens per second on the shared
-  gateway, so an answer of 80 words takes 10 to 40 s. Shorter answers or
-  dedicated inference capacity would change that. (`apertus-v1-5-8b` answers
-  in about a second, but as the model deciding the behaviour it missed both
-  clarifying questions.)
+- **Speed.** The 70B model produces 8 to 22 tokens per second, so an answer of
+  180 to 300 tokens takes 10 to 25 s. The prompt is not what costs time: its
+  8 800 tokens are cached, and the first token arrives after about a second.
+  Measured on 4 December 2026 with the answer prompt, one request at a time:
+  10 to 14 tokens per second on the CSCS inference service, 8 to 12 on the
+  Keera gateway; with four requests in parallel 18 to 22 and 14 to 15. Both
+  report the same cached token counts, so they seem to share the servers, and
+  the speed varies with their load more than between the two: the 10 test
+  questions took 9 to 45 s through CSCS and 6 to 17 s through Keera an hour
+  earlier, both 10 of 10. Shorter answers or dedicated inference capacity
+  would change that. (`swiss-ai/Apertus-v1.5-8B` produced about 120 tokens
+  per second on CSCS and answers in two seconds, but as the model deciding the
+  behaviour it missed both clarifying questions.)
 - **Recommendation check.** It reads words, not meaning. On 80 replies in four
   languages that an independent agent wrote and that were kept aside, the
   rules found 29 of 41 recommendations (German: 8 of 9) and flagged 3 of 39
   neutral replies. The patterns were extended with those misses afterwards
-  ([test_wording_cases.json](test_wording_cases.json)), so new phrasings will
+  ([test_wording_cases.json](tests/test_wording_cases.json)), so new phrasings will
   still slip through, most likely outside German. A false alarm only costs the
   model's own wording.
 - **Deductible check.** It rests on the amount the model labels as the
@@ -287,6 +376,14 @@ Known limits:
   sometimes returns only whitespace (4 of 10 questions in the last run). The
   call then repeats with the fields listed in the prompt, which worked every
   time but adds a second generation.
+- **Medical handover.** Tried on 4 December 2026 with 13 single questions. The
+  7 that ask for medical advice (German, Basel dialect, French, Italian; one
+  of them makes the visit to the doctor depend on the deductible) all got the
+  fixed handover in the language of the question, 1.5 to 2.2 s after the
+  question (13 to 34 s before the answer call was ended early). The 6 others did not: cost
+  questions that name an illness or an emergency visit, and four types of the
+  test set. Whether a question is medical is the model's decision; a medical
+  question it takes for an insurance question is answered as before.
 - **Sources.** Cited entries always exist, but some answers list one that the
   text barely uses.
 - **Questions beyond the test set.** Seven questions on the entries added
@@ -306,9 +403,12 @@ Known limits:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus |
-| `LLM_API_KEY` | none | Key for that endpoint |
-| `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer |
+| `CSS_APP_BACKEND` | `dummy` | `dummy`, `apertus` or `claude`: what answers (see Run) |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Model for `CSS_APP_BACKEND=claude` |
+| `LLM_BASE_URL` | unset: placeholder answer | OpenAI-compatible endpoint serving Apertus: the Keera gateway (`https://gateway.keera.ch/api/v1`) or the CSCS inference service (`https://api.inference.cscs.ch/v1`) |
+| `LLM_API_KEY` | none | Key for that endpoint; each endpoint has its own |
+| `LLM_NAME` | `apertus-v1-5-70b` | Model for both calls: copying the numbers and writing the answer. The default is the name on the Keera gateway; on CSCS the model is `swiss-ai/Apertus-v1.5-70B` |
+| `LLM_NAME_SMALL` | unset: `LLM_NAME` | Smaller model on the same endpoint that copies the numbers of a first question: `apertus-v1-5-8b` on the Keera gateway, `swiss-ai/Apertus-v1.5-8B` on CSCS |
 | `LLM_TIMEOUT_SECONDS` | `90` | Timeout per model call |
 | `KB_DIR` | `kb` next to the code | Folder with the knowledge base entries |
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |

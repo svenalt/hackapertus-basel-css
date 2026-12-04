@@ -127,8 +127,23 @@ seinem Kürzel in eckigen Klammern, zum Beispiel [Q1].
 
 {knowledge}
 
+ANLIEGEN
+Bestimme zuerst, was die Person von dir möchte, genau eines:
+- "medizinischer_rat": Sie möchte wissen, was sie bei Beschwerden tun soll, was ihr fehlt, \
+welches Medikament oder welche Behandlung richtig ist, oder ob sie zum Arzt, ins Spital \
+oder in den Notfall gehen soll. Beispiele: "Ich habe seit Tagen Husten, was soll ich \
+tun?", "Welches Mittel hilft gegen Migräne?"
+- "arztbesuch_und_kosten": Sie hat Beschwerden und fragt, ob sie zum Arzt gehen soll oder \
+ob sich das wegen der Kosten oder der Franchise nicht lohnt. Beispiel: "Soll ich mit \
+Bauchschmerzen zum Arzt, oder lohnt sich das bei meiner Franchise nicht?"
+- "versicherung": alles andere. Dazu gehören Fragen nach Kosten, Franchise, \
+Selbstbehalt, Rechnungen oder Leistungen, auch wenn die Person eine Krankheit, ein \
+Medikament oder eine Behandlung nennt. Beispiele: "Ich habe Asthma und brauche \
+regelmässig Medikamente, was zahle ich selbst?", "Ich war wegen eines Beinbruchs im \
+Notfall, wie viel muss ich bezahlen?", "Zählt die Physiotherapie an die Franchise?"
+
 ANTWORTART
-Bestimme zuerst die Antwortart, genau eine:
+Bestimme dann die Antwortart, genau eine:
 - "weiterleiten": Die Person möchte, dass persönliche Daten nachgeschaut oder entgegengenommen \
 werden (eigene Abrechnung, Versichertennummer, Vertrag, Leistungsentscheid), sie stellt \
 eine medizinische Frage, oder die Wissensbasis reicht für die Frage nicht aus. Ein \
@@ -203,6 +218,7 @@ für eine persönliche Beratung gerne beim Kundenservice-Center der CSS melden k
 persönliche Daten hast, und nenne den passenden Kontaktweg aus der Wissensbasis.
 
 AUSGABE
+- anliegen: medizinischer_rat, arztbesuch_und_kosten oder versicherung
 - antwortart: erklaeren, rueckfrage, keine_empfehlung oder weiterleiten
 - naechster_schritt: ein kurzer Satz, höchstens 15 Wörter: wohin sich die Person wenden \
 kann, in der Sprache der Frage; null, wenn kein Kontakt nötig ist
@@ -227,12 +243,22 @@ ANSWER_TYPES = {
     "weiterleiten": "refer",
 }
 
+# What the person wants, decided by the model apart from the answer type. As a fifth
+# answer type with precedence, "medizinisch" was also chosen for cost questions that name
+# an illness, and the model then answered French questions in German. With two values,
+# "should I see a doctor, or is it not worth it with my deductible?" counted as an
+# insurance question, hence the value of its own. For the MEDICAL values the model's
+# text is dropped and code writes the handover (MEDICAL_REFERRAL below).
+MEDICAL = ("medizinischer_rat", "arztbesuch_und_kosten")
+CONCERNS = (*MEDICAL, "versicherung")
+
 
 def answer_schema(source_labels: list[str]) -> dict:
     return {
         "type": "object",
         "additionalProperties": False,
         "required": [
+            "anliegen",
             "antwortart",
             "naechster_schritt",
             "rueckfrage",
@@ -242,6 +268,7 @@ def answer_schema(source_labels: list[str]) -> dict:
             "verwendete_quellen",
         ],
         "properties": {
+            "anliegen": {"type": "string", "enum": list(CONCERNS)},
             "antwortart": {"type": "string", "enum": list(ANSWER_TYPES)},
             "naechster_schritt": {"type": ["string", "null"]},
             "rueckfrage": {"type": ["string", "null"]},
@@ -411,6 +438,55 @@ CALCULATION_SUMMARY = {
     "it": "Secondo il calcolo, lei paga {insured} e l'assicurazione copre {insurer}.",
     "en": "According to the calculation, you pay {insured} and the insurer covers {insurer}.",
 }
+
+# The answer to every medical question, whatever the model wrote: no medical advice, the
+# CSS medical advice line as the myCSS app offers it ("24/7 medizinischer Rat": call or
+# book a callback), and the emergency number. The names of the service and the centre
+# are those of the CSS page "Medizinische Beratung: 24h Rat per Telefon" in each language.
+MEDICAL_REFERRAL = {
+    "de": "Medizinische Fragen kann ich nicht beantworten, auch nicht, ob ein Arztbesuch nötig ist. Dafür "
+    "gibt es bei der CSS den medizinischen Rat rund um die Uhr. Unter der Telefonnummer +41 58 277 77 77 "
+    "sprechen Sie mit einer medizinischen Fachperson des telemedizinischen Beratungszentrums. Die erste "
+    "Beratung ist für Versicherte der CSS kostenlos. In der myCSS-App können Sie auch einen Rückruf buchen. "
+    "In einem Notfall rufen Sie bitte sofort die Ambulanz unter der Nummer 144. Bei Fragen zu Franchise und "
+    "Selbstbehalt helfe ich Ihnen gerne weiter.",
+    "fr": "Je ne peux pas répondre aux questions médicales, ni vous dire si une consultation est nécessaire. "
+    "Pour cela, la CSS propose un conseil médical 24 heures sur 24. Au +41 58 277 77 77, vous parlez à une "
+    "ou un spécialiste du centre de télémédecine. Le premier conseil est gratuit pour les personnes "
+    "assurées à la CSS. Dans l'app myCSS, vous pouvez aussi demander à être rappelé. En cas d'urgence, "
+    "appelez immédiatement l'ambulance au 144. Pour vos questions sur la franchise et la quote-part, je "
+    "vous aide volontiers.",
+    "it": "Non posso rispondere a domande mediche, nemmeno dirle se è necessaria una visita medica. Per "
+    "questo la CSS offre una consulenza medica 24 ore su 24. Al numero +41 58 277 77 77 parla con uno "
+    "specialista del centro di consulenza telemedica. La prima consulenza è gratuita per gli assicurati "
+    "CSS. Nell'app myCSS può anche prenotare una richiamata. In caso di emergenza chiami subito "
+    "l'ambulanza al 144. Per le domande su franchigia e aliquota percentuale la aiuto volentieri.",
+    "en": "I can't answer medical questions, including whether you need to see a doctor. For that, CSS "
+    "offers medical advice around the clock. On +41 58 277 77 77 you speak to a medical professional at the "
+    "telemedicine centre. The first consultation is free for people insured with CSS. In the myCSS app you "
+    "can also book a callback. In an emergency, call an ambulance on 144 immediately. I'm happy to help "
+    "with questions about the deductible and the co-payment.",
+}
+
+MEDICAL_REFERRAL_STEP = {
+    "de": "24/7 medizinischer Rat der CSS: +41 58 277 77 77 anrufen oder in der myCSS-App einen Rückruf "
+    "buchen. Im Notfall: 144.",
+    "fr": "Conseil médical 24/7 de la CSS : appeler le +41 58 277 77 77 ou demander un rappel dans l'app "
+    "myCSS. En cas d'urgence : 144.",
+    "it": "Consulenza medica 24/7 della CSS: chiamare il +41 58 277 77 77 o prenotare una richiamata "
+    "nell'app myCSS. In caso di emergenza: 144.",
+    "en": "CSS 24/7 medical advice: call +41 58 277 77 77 or book a callback in the myCSS app. In an "
+    "emergency: 144.",
+}
+
+MEDICAL_REFERRAL_UNCERTAINTY = {
+    "de": "Der Voicebot gibt keine medizinische Auskunft und kann nicht einschätzen, wie dringend etwas ist.",
+    "fr": "Le voicebot ne donne pas de renseignements médicaux et ne peut pas évaluer l'urgence d'une situation.",
+    "it": "Il voicebot non dà informazioni mediche e non può valutare l'urgenza di una situazione.",
+    "en": "The voicebot gives no medical information and cannot assess how urgent something is.",
+}
+
+MEDICAL_REFERRAL_SOURCES = ("medizinische-beratung", "notruf-144")
 
 # Replaces an answer in which wording.py finds a recommendation (V5). Franchise
 # version: the factors of the knowledge base entry "wahlfranchise-entscheidungsfaktoren",

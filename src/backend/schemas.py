@@ -27,8 +27,15 @@ ResponseType = Literal["answer", "clarify", "refuse", "refer"]
 #   invented_numbers             the second draft still did: replaced by a fixed text (V6)
 #   no_source                    a factual answer without a source: replaced by a handover (V6)
 #   recommendation               wording.py found a recommendation: replaced by the fixed neutral text (V5)
+#   medical_referral             a medical question: fixed handover to the CSS telemedicine centre and 144, type refer
 Guardrail = Literal[
-    "missing_document", "impossible_deductible", "invented_numbers_rewritten", "invented_numbers", "no_source", "recommendation"
+    "missing_document",
+    "impossible_deductible",
+    "invented_numbers_rewritten",
+    "invented_numbers",
+    "no_source",
+    "recommendation",
+    "medical_referral",
 ]
 
 

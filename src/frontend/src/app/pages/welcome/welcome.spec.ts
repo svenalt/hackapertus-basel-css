@@ -1,33 +1,46 @@
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { provideRouter, Router } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
-import { ContactSheet } from '../../shared/contact-sheet/contact-sheet';
+import { HelpSheet } from '../../shared/help-sheet/help-sheet';
 
 describe('Welcome', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
   });
 
-  it('shows the welcome title and a login button', async () => {
+  it('shows the CSS logo, the welcome title and a login button', async () => {
     const harness = await RouterTestingHarness.create('/');
     const el = harness.routeNativeElement as HTMLElement;
+    expect(el.querySelector('img.logo')?.getAttribute('alt')).toBe('CSS');
     expect(el.querySelector('h1')?.textContent).toContain('Willkommen zurück');
     expect(el.querySelector('button.login')?.textContent).toContain('Login');
   });
 
-  it('goes to the home page when Login is clicked, without credentials', async () => {
+  it('says that login is not part of the prototype', async () => {
     const harness = await RouterTestingHarness.create('/');
-    (harness.routeNativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.login')!.click();
-    await harness.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/home');
+    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    (harness.routeNativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button.login')!
+      .click();
+    expect(open).toHaveBeenCalledWith(
+      'Login ist im Prototyp nicht verfügbar',
+      undefined,
+      expect.objectContaining({ panelClass: 'ka-toast' }),
+    );
   });
 
-  it('opens the contact sheet from the help button', async () => {
+  it('opens the help sheet from the help button', async () => {
     const harness = await RouterTestingHarness.create('/');
     const open = vi.spyOn(TestBed.inject(MatBottomSheet), 'open');
-    (harness.routeNativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.help')!.click();
-    expect(open).toHaveBeenCalledWith(ContactSheet);
+    (harness.routeNativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button.help')!
+      .click();
+    expect(open).toHaveBeenCalledWith(
+      HelpSheet,
+      expect.objectContaining({ panelClass: 'ka-sheet-panel' }),
+    );
   });
 });

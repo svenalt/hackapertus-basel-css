@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>CSS App · KI-Assistent Prototyp</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/4200f0ffb123ad407ac7890aee4afc5b.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,300;6..12,400;6..12,500;6..12,700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFFFFF; font-family: MuseoSans, 'Nunito Sans', helvetica, arial, sans-serif; color: #00327D; -webkit-font-smoothing: antialiased">
+
+<!-- ============ HINTERGRUND: LOGIN + SHEET ============ -->
+<div class="{{bgClass}}" style="position: absolute; inset: 0">
+  <div style="position: absolute; inset: 0; background: #FFFFFF">
+    <button class="ka-btn" aria-label="Hilfe und Kontakt" onClick="{{openSheet}}" style="position: absolute; top: 57px; right: 18px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #00327D">
+      <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="11"></circle><path d="M9.2 9.2a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1-1.3 1.9v.8"></path><circle cx="12" cy="17.6" r=".6" fill="currentColor"></circle></svg>
+    </button>
+    <img src="./assets/985a6ceb593fb2ddc345fda1c04b3c82.png" alt="CSS" style="position: absolute; top: 95px; left: 125px; width: 140px; height: 59px">
+    <h1 style="position: absolute; top: 180px; left: 0; right: 0; margin: 0; text-align: center; font-size: 33px; line-height: 40px; font-weight: 300; color: #00327D">Willkommen zurück</h1>
+    <button class="ka-btn" style="position: absolute; top: 576px; left: 24px; width: 342px; height: 48px; border-radius: 6px; background: linear-gradient(90deg, #2E3A94 0%, #1A4FA0 50%, #0567AB 100%); color: #FFFFFF; font-size: 17px; font-weight: 500">Login</button>
+    <a href="#" style="position: absolute; top: 644px; left: 0; right: 0; text-align: center; font-size: 16px; line-height: 28px; font-weight: 500; color: #00327D; text-decoration: none">Noch nicht registriert?</a>
+    <div style="position: absolute; top: 746px; left: 0; right: 0; display: flex; justify-content: center; gap: 32px">
+      <a href="#" style="font-size: 15px; line-height: 24px; font-weight: 400; color: #4D70A4; text-decoration: none">Datenschutz</a>
+      <a href="#" style="font-size: 15px; line-height: 24px; font-weight: 400; color: #4D70A4; text-decoration: none">Cookie Policy</a>
+    </div>
+  </div>
+
+  <sc-if value="{{showSheet}}" hint-placeholder-val="{{ false }}">
+    <div class="{{overlayClass}}" onClick="{{closeSheet}}" style="position: absolute; inset: 0; background: rgba(0, 0, 0, 0.25)"></div>
+    <div class="{{sheetClass}}" role="dialog" aria-label="Wir sind für Sie da" style="position: absolute; left: 17px; width: 356px; bottom: 59px; background: #FFFFFF; border-radius: 10px; border: 1px solid #E6E6E3; overflow: hidden; box-shadow: 0 16px 64px rgba(98,104,116,.08), 0 8px 16px rgba(98,104,116,.04)">
+      <div class="ka-row0" style="height: 74px; display: flex; align-items: center; padding: 0 33px; border-bottom: 1px solid #ECECEA">
+        <h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 500; color: #00327D">Wir sind für Sie da</h2>
+      </div>
+      <div class="ka-row1">
+        <button class="ka-btn ka-row {{kiRowClass}}" onClick="{{openAssistant}}" style="width: 100%; height: 81px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px 0 33px; text-align: left; border-bottom: 1px solid #ECECEA; box-sizing: border-box">
+          <span style="display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 17px; line-height: 22px; font-weight: 500; color: #00327D">KI-Assistent</span>
+            <span style="font-size: 15px; line-height: 20px; font-weight: 300; color: #4D70A4">Für generelle Gesundheitsfragen</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#00327D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"></path></svg>
+        </button>
+      </div>
+      <div class="ka-row2">
+        <button class="ka-btn ka-row" style="width: 100%; height: 81px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px 0 33px; text-align: left; border-bottom: 1px solid #ECECEA; box-sizing: border-box">
+          <span style="display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 17px; line-height: 22px; font-weight: 500; color: #00327D">Kundenservice-Center <span style="font-weight: 300; font-size: 15px">(Mo–Fr 8 bis 18 Uhr)</span></span>
+            <span style="font-size: 15px; line-height: 20px; font-weight: 300; color: #4D70A4">0844 277 277</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#00327D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"></path></svg>
+        </button>
+      </div>
+      <div class="ka-row3">
+        <button class="ka-btn ka-row" style="width: 100%; height: 81px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px 0 33px; text-align: left; box-sizing: border-box">
+          <span style="display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 17px; line-height: 22px; font-weight: 500; color: #00327D">24/7 medizinischer Rat</span>
+            <span style="font-size: 15px; line-height: 20px; font-weight: 300; color: #4D70A4">+41 58 277 77 77</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#00327D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"></path></svg>
+        </button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+
+<!-- ============ KI-ASSISTENT ============ -->
+<sc-if value="{{showAssistant}}" hint-placeholder-val="{{ false }}">
+<div class="{{assistantClass}}" style="position: absolute; inset: 0; background: #F7F7F4; display: flex; flex-direction: column">
+
+  <!-- Header (105 px inkl. Statusleisten-Bereich) -->
+  <div style="flex: none; height: 105px; box-sizing: border-box; padding: 50px 12px 10px; background: #FFFFFF; border-bottom: 1px solid #ECECE6; display: flex; align-items: center; gap: 4px">
+    <button class="ka-btn ka-drop1" aria-label="Zurück" onClick="{{goBack}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #00327D">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <div style="flex: 1; text-align: center">
+      <h1 class="ka-drop2" style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 500; color: #00327D">KI-Assistent</h1>
+      <p class="ka-drop3" style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 300; color: #4D70A4">Für generelle Gesundheitsfragen</p>
+    </div>
+    <div style="width: 44px; height: 44px"></div>
+  </div>
+
+  <!-- Body -->
+  <div style="flex: 1; position: relative; min-height: 0">
+
+    <!-- Leer + Texteingabe -->
+    <sc-if value="{{emptyText}}" hint-placeholder-val="{{ false }}">
+      <div class="ka-fade" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 40px; text-align: center">
+        <h2 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 300; color: #00327D">Wie kann ich helfen?</h2>
+        <p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 300; color: #4D70A4">Schreiben Sie Ihre Frage. Mit dem Mikrofon links sprechen Sie jederzeit wieder.</p>
+      </div>
+    </sc-if>
+
+    <!-- Chat -->
+    <sc-if value="{{hasMsgs}}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column-reverse">
+        <div style="display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 18px">
+          <p class="ka-fade" style="margin: 0 0 2px; text-align: center; font-size: 13px; line-height: 16px; font-weight: 300; color: #4D70A4">Heute</p>
+          <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3">
+
+            <!-- Nutzer: Sprachnachricht -->
+            <sc-if value="{{m.isVoice}}" hint-placeholder-val="{{ true }}">
+              <div class="{{m.inClass}}" style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+                <div style="max-width: 292px; background: #00327D; color: #FFFFFF; border-radius: 20px 20px 6px 20px; padding: 10px 16px 9px 10px; box-sizing: border-box">
+                  <div style="display: flex; align-items: center; gap: 10px">
+                    <button class="ka-btn" aria-label="{{m.playLabel}}" onClick="{{m.togglePlay}}" style="width: 40px; height: 40px; flex: none; border-radius: 50%; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; color: #FFFFFF">
+                      <sc-if value="{{m.playing}}" hint-placeholder-val="{{ false }}">
+                        <svg class="ka-pop" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1"></rect><rect x="9.5" y="2" width="3.5" height="12" rx="1"></rect></svg>
+                      </sc-if>
+                      <sc-if value="{{m.paused}}" hint-placeholder-val="{{ true }}">
+                        <svg class="ka-pop" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11a.8.8 0 0 0 1.2.7l9-5.5a.8.8 0 0 0 0-1.4l-9-5.5A.8.8 0 0 0 4 2.5z"></path></svg>
+                      </sc-if>
+                    </button>
+                    <div style="position: relative; width: 168px; height: 32px; display: flex; align-items: center; gap: 2px">
+                      <sc-for list="{{m.bars}}" as="b" hint-placeholder-count="30">
+                        <span class="{{b.cls}}" style="width: 3px; border-radius: 2px; flex: none; height: {{b.h}}px; background: {{b.c}}; animation-delay: {{b.d}}ms"></span>
+                      </sc-for>
+                      <span style="position: absolute; top: 10px; left: {{m.dotLeft}}px; width: 12px; height: 12px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .1s linear"></span>
+                    </div>
+                  </div>
+                  <div style="margin: 2px 0 0 50px; font-size: 12px; line-height: 16px; font-weight: 400; color: rgba(255,255,255,.78)">{{m.durLabel}}</div>
+                  <sc-if value="{{m.open}}" hint-placeholder-val="{{ true }}">
+                    <div class="ka-grow-y" style="margin: 9px 0 1px 6px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,.2)">
+                      <sc-if value="{{m.transcribing}}" hint-placeholder-val="{{ false }}">
+                        <div style="display: flex; flex-direction: column; gap: 6px; padding: 3px 0">
+                          <span class="ka-shimmer" style="display: block; height: 10px; width: 200px; border-radius: 5px"></span>
+                          <span class="ka-shimmer" style="display: block; height: 10px; width: 140px; border-radius: 5px"></span>
+                        </div>
+                      </sc-if>
+                      <sc-if value="{{m.hasText}}" hint-placeholder-val="{{ true }}">
+                        <p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 300; color: #FFFFFF">{{m.tText}}<sc-if value="{{m.tStreaming}}" hint-placeholder-val="{{ false }}"><span class="ka-blink" style="display: inline-block; width: 2px; height: 16px; margin-left: 2px; vertical-align: -2px; background: #00A4E0"></span></sc-if></p>
+                      </sc-if>
+                    </div>
+                  </sc-if>
+                </div>
+                <button class="ka-btn" aria-expanded="{{m.open}}" onClick="{{m.toggleOpen}}" style="height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E1E6EF; font-size: 13px; line-height: 16px; font-weight: 700; color: #4D70A4">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7"></path></svg>
+                  {{m.chipLabel}}
+                </button>
+              </div>
+            </sc-if>
+
+            <!-- Nutzer: Textnachricht -->
+            <sc-if value="{{m.isUserText}}" hint-placeholder-val="{{ false }}">
+              <div class="{{m.inClass}}" style="display: flex; justify-content: flex-end">
+                <div style="max-width: 292px; background: #00327D; color: #FFFFFF; border-radius: 20px 20px 6px 20px; padding: 11px 16px; box-sizing: border-box; font-size: 15px; line-height: 22px; font-weight: 300">{{m.text}}</div>
+              </div>
+            </sc-if>
+
+            <!-- KI: tippt -->
+            <sc-if value="{{m.isTyping}}" hint-placeholder-val="{{ false }}">
+              <div class="ka-ai-in" style="display: flex; align-items: flex-end; gap: 8px">
+                <div class="ka-glow" aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: linear-gradient(to bottom right, #00327D 20%, #0078BB 70%, #00A4E0 100%); display: flex; align-items: center; justify-content: center">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"><path d="M3 7v2M5.7 5v6M8.3 3v10M11 5v6M13.6 7v2"></path></svg>
+                </div>
+                <div aria-label="Assistent schreibt" style="background: #FFFFFF; border-radius: 20px 20px 20px 6px; padding: 14px 16px; display: flex; gap: 5px; box-shadow: 0 8px 16px rgba(98,104,116,.06), 0 2px 2px rgba(98,104,116,.03)">
+                  <span class="ka-d1" style="width: 7px; height: 7px; border-radius: 50%; background: #4D70A4"></span>
+                  <span class="ka-d2" style="width: 7px; height: 7px; border-radius: 50%; background: #0078BB"></span>
+                  <span class="ka-d3" style="width: 7px; height: 7px; border-radius: 50%; background: #00A4E0"></span>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- KI: Antwort (streamt Wort für Wort) -->
+            <sc-if value="{{m.isAi}}" hint-placeholder-val="{{ false }}">
+              <div class="ka-ai-in" style="display: flex; align-items: flex-end; gap: 8px">
+                <div class="{{m.avatarClass}}" aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: linear-gradient(to bottom right, #00327D 20%, #0078BB 70%, #00A4E0 100%); display: flex; align-items: center; justify-content: center">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"><path d="M3 7v2M5.7 5v6M8.3 3v10M11 5v6M13.6 7v2"></path></svg>
+                </div>
+                <div style="max-width: 288px; background: #FFFFFF; border-radius: 20px 20px 20px 6px; padding: 12px 16px 13px; box-sizing: border-box; box-shadow: 0 16px 64px rgba(98,104,116,.08), 0 8px 16px rgba(98,104,116,.04), 0 2px 2px rgba(98,104,116,.02)">
+                  <p style="margin: 0; white-space: pre-line; font-size: 15px; line-height: 22px; font-weight: 400; color: #4D70A4">{{m.aiText}}<sc-if value="{{m.streaming}}" hint-placeholder-val="{{ false }}"><span class="ka-blink" style="display: inline-block; width: 2px; height: 16px; margin-left: 2px; vertical-align: -2px; background: #0078BB"></span></sc-if></p>
+                  <sc-if value="{{m.showCta}}" hint-placeholder-val="{{ false }}">
+                    <a class="ka-pop" href="tel:+41582777777" style="margin-top: 12px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 20px; border: 1px solid #4D70A4; font-size: 14px; font-weight: 500; color: #00327D; text-decoration: none">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"></path></svg>
+                      24/7 medizinischer Rat
+                    </a>
+                  </sc-if>
+                </div>
+              </div>
+            </sc-if>
+
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <!-- Composer (Chat / Text) -->
+  <sc-if value="{{showComposer}}" hint-placeholder-val="{{ false }}">
+  <div class="{{composerClass}}" style="flex: none; background: #FFFFFF; border-top: 1px solid #ECECE6; padding: 12px 16px {{composerPadBottom}}px; display: flex; align-items: center; gap: 10px">
+
+    <!-- Sprache, bereit -->
+    <sc-if value="{{cVoice}}" hint-placeholder-val="{{ true }}">
+      <button class="ka-btn ka-pop" aria-label="Zur Texteingabe wechseln" onClick="{{toText}}" style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: #F2F2ED; display: flex; align-items: center; justify-content: center; color: #00327D">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"></rect><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"></path></svg>
+      </button>
+      <p class="ka-fade" style="flex: 1; margin: 0; text-align: center; font-size: 13px; line-height: 18px; font-weight: 300; color: #4D70A4">Halten zum Sprechen<br>oder tippen für freihändig</p>
+      <div style="position: relative; width: 56px; height: 56px; flex: none">
+        <sc-if value="{{isPressing}}" hint-placeholder-val="{{ false }}">
+          <div class="ka-ring" style="position: absolute; inset: 0; border-radius: 50%; background: #00A4E0"></div>
+        </sc-if>
+        <button class="ka-btn ka-mic ka-smallmic ka-pop {{smallMicClass}}" aria-label="Zum Sprechen gedrückt halten oder tippen" onPointerDown="{{onDown}}" onPointerUp="{{onUp}}" onPointerMove="{{onMove}}" onPointerCancel="{{onCancelPtr}}" onContextMenu="{{noMenu}}" style="position: relative; width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(to bottom right, #00327D 20%, #0078BB 70%, #00A4E0 100%); display: flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: 0 8px 16px rgba(0,50,125,.18)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"></rect><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M9 21h6"></path></svg>
+        </button>
+      </div>
+    </sc-if>
+
+    <!-- Text: Feld öffnet sich zur Seite, dann kommt die Tastatur -->
+    <sc-if value="{{cText}}" hint-placeholder-val="{{ false }}">
+      <button class="ka-btn ka-pop-d" aria-label="Zur Spracheingabe wechseln" onClick="{{toVoice}}" style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: #F2F2ED; display: flex; align-items: center; justify-content: center; color: #00327D">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"></rect><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M9 21h6"></path></svg>
+      </button>
+      <div class="{{inputClass}}" style="flex: 1; min-width: 0; height: 44px; border-radius: 22px; background: #F2F2ED; overflow: hidden">
+        <label for="ka-draft" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Nachricht</label>
+        <input id="ka-draft" class="ka-input" type="text" value="{{draft}}" onChange="{{onDraft}}" onKeyDown="{{onDraftKey}}" placeholder="Frage eingeben …" style="width: 100%; height: 44px; border: 0; border-radius: 22px; background: transparent; padding: 0 16px; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 300; color: #00327D">
+      </div>
+      <button class="ka-btn ka-pop-d" aria-label="Nachricht senden" onClick="{{sendText}}" style="width: 56px; height: 56px; flex: none; border-radius: 50%; background: linear-gradient(to bottom right, #00327D 20%, #0078BB 70%, #00A4E0 100%); display: flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: 0 8px 16px rgba(0,50,125,.18); opacity: {{sendOpacity}}; transition: opacity .2s">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
+      </button>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <!-- Tastatur (Mockup, tippt wirklich) -->
+  <sc-if value="{{showKeyboard}}" hint-placeholder-val="{{ false }}">
+    <div class="{{kbClass}}" style="flex: none; overflow: hidden; background: #D3D5DB">
+      <div style="height: 262px; box-sizing: border-box; padding: 8px 3px 0; display: flex; flex-direction: column; gap: 11px; font-family: -apple-system, system-ui, 'Helvetica Neue', sans-serif">
+        <sc-for list="{{kbRows}}" as="row" hint-placeholder-count="4">
+          <div style="display: flex; gap: 5px; padding: 0 {{row.pad}}px">
+            <sc-for list="{{row.keys}}" as="k" hint-placeholder-count="10">
+              <button class="ka-btn ka-key" aria-label="{{k.aria}}" onClick="{{k.press}}" style="flex: {{k.flex}}; min-width: 0; height: 42px; border-radius: 5px; background: {{k.bg}}; color: {{k.color}}; font-size: {{k.fs}}px; font-weight: 400; box-shadow: 0 1px 0 rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center">{{k.label}}</button>
+            </sc-for>
+          </div>
+        </sc-for>
+        <div style="display: flex; justify-content: space-between; padding: 0 22px; margin-top: -2px">
+          <span aria-hidden="true" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #3C3C43">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg>
+          </span>
+          <button class="ka-btn" aria-label="Diktieren: zur Spracheingabe" onClick="{{toVoice}}" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #3C3C43">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"></rect><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4"></path></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ BÜHNE: zentriertes Mikrofon (Start-Screen oder Overlay) ============ -->
+  <sc-if value="{{showStage}}" hint-placeholder-val="{{ true }}">
+  <div style="position: absolute; top: 105px; left: 0; right: 0; bottom: 0">
+    <div class="{{stageBgClass}}" onClick="{{closeStage}}" style="position: absolute; inset: 0; background: {{stageBg}}"></div>
+
+    <sc-if value="{{showClose}}" hint-placeholder-val="{{ false }}">
+      <button class="ka-btn ka-pop {{ctrlClass}}" aria-label="Schliessen" onClick="{{closeStage}}" style="position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #00327D; box-shadow: 0 8px 16px rgba(98,104,116,.08)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+    </sc-if>
+
+    <!-- Mikrofon -->
+    <div class="{{micWrapClass}}" style="position: absolute; top: 96px; left: 77px; width: 236px; height: 236px; display: flex; align-items: center; justify-content: center">
+      <sc-if value="{{showBurst}}" hint-placeholder-val="{{ false }}">
+        <div class="ka-burst" style="position: absolute; inset: 18px; border-radius: 50%; border: 2px solid #00A4E0"></div>
+      </sc-if>
+      <sc-if value="{{isRecording}}" hint-placeholder-val="{{ false }}">
+        <div class="ka-ring" style="position: absolute; inset: 18px; border-radius: 50%; background: #00A4E0; opacity: .5"></div>
+        <div class="ka-ring2" style="position: absolute; inset: 18px; border-radius: 50%; background: #0078BB; opacity: .5"></div>
+      </sc-if>
+      <button class="ka-btn ka-mic {{bigMicClass}}" aria-label="{{micLabel}}" onPointerDown="{{onDown}}" onPointerUp="{{onUp}}" onPointerMove="{{onMove}}" onPointerCancel="{{onCancelPtr}}" onContextMenu="{{noMenu}}" style="position: relative; width: 200px; height: 200px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 16px 64px rgba(98,104,116,.14), 0 8px 16px rgba(98,104,116,.06), 0 2px 2px rgba(98,104,116,.04); border: 1px solid #ECECE6">
+        <svg width="96" height="128" viewBox="0 0 120 160" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="34" y="8" width="52" height="88" rx="26" fill="#FFFFFF" stroke="#00327D" stroke-width="7"></rect>
+          <path d="M48 22v20M60 18v24M72 22v20" stroke="#00A4E0" stroke-width="6"></path>
+          <path d="M37 56h46M37 68h46" stroke="#00327D" stroke-width="6"></path>
+          <path d="M16 60v16a44 44 0 0 0 88 0V60" stroke="#00327D" stroke-width="7"></path>
+          <path d="M60 120v24M40 148h40" stroke="#00327D" stroke-width="7"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Status -->
+    <div class="{{statusClass}}" style="position: absolute; top: 350px; left: 24px; right: 24px; text-align: center; display: flex; flex-direction: column; gap: 8px; pointer-events: none">
+      <h2 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 300; color: #00327D; font-variant-numeric: tabular-nums">{{statusTitle}}</h2>
+      <p style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 300; color: #4D70A4">{{statusText}}</p>
+    </div>
+
+    <!-- Live-Wellenform (aufnehmen) -->
+    <sc-if value="{{isRecording}}" hint-placeholder-val="{{ false }}">
+      <div class="ka-fade {{ctrlClass}}" style="position: absolute; top: 444px; left: 75px; width: 240px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 3px">
+        <sc-for list="{{live}}" as="b" hint-placeholder-count="26">
+          <span class="ka-bar" style="width: 4px; flex: none; border-radius: 2px; background: {{b.c}}; height: {{b.h}}px"></span>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <!-- Halten: wischen zum Löschen -->
+    <sc-if value="{{cPress}}" hint-placeholder-val="{{ false }}">
+      <div class="ka-fade {{ctrlClass}}" style="position: absolute; top: 512px; left: 0; right: 0; display: flex; justify-content: center">
+        <span class="ka-nudge" style="display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 400; color: #4D70A4; transform: translateX({{dx}}px); opacity: {{cancelOpacity}}">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"></path></svg>
+          Zum Löschen nach links wischen
+        </span>
+      </div>
+    </sc-if>
+
+    <!-- Freihand: Löschen · Stopp · Senden -->
+    <sc-if value="{{cLocked}}" hint-placeholder-val="{{ false }}">
+      <div class="{{ctrlInClass}}" style="position: absolute; top: 504px; left: 0; right: 0; display: flex; justify-content: center; align-items: flex-start; gap: 36px">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <button class="ka-btn" aria-label="Aufnahme löschen" onClick="{{trash}}" style="width: 56px; height: 56px; border-radius: 50%; background: #FFFFFF; border: 1px solid #E1E6EF; display: flex; align-items: center; justify-content: center; color: #4D70A4">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>
+          </button>
+          <span style="font-size: 13px; font-weight: 300; color: #4D70A4">Löschen</span>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <button class="ka-btn" aria-label="Aufnahme beenden" onClick="{{stopRec}}" style="width: 56px; height: 56px; border-radius: 50%; background: #FFFFFF; border: 1px solid #E1E6EF; display: flex; align-items: center; justify-content: center; color: #00327D">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="14" height="14" rx="3"></rect></svg>
+          </button>
+          <span style="font-size: 13px; font-weight: 300; color: #4D70A4">Stopp</span>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <button class="ka-btn" aria-label="Sofort senden" onClick="{{sendVoice}}" style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(to bottom right, #00327D 20%, #0078BB 70%, #00A4E0 100%); display: flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: 0 8px 16px rgba(0,50,125,.18)">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
+          </button>
+          <span style="font-size: 13px; font-weight: 300; color: #4D70A4">Senden</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- Prüfen: Clip + Löschen / Senden -->
+    <sc-if value="{{showClip}}" hint-placeholder-val="{{ false }}">
+      <div class="{{clipClass}}" style="position: absolute; top: 444px; left: 45px; width: 300px; height: 52px; box-sizing: border-box; border-radius: 26px; background: #00327D; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 6px; box-shadow: 0 8px 16px rgba(0,50,125,.16)">
+        <button class="ka-btn" aria-label="{{prevLabel}}" onClick="{{togglePreview}}" style="width: 40px; height: 40px; flex: none; border-radius: 50%; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; color: #FFFFFF">
+          <sc-if value="{{prevPlaying}}" hint-placeholder-val="{{ false }}">
+            <svg class="ka-pop" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1"></rect><rect x="9.5" y="2" width="3.5" height="12" rx="1"></rect></svg>
+          </sc-if>
+          <sc-if value="{{prevPaused}}" hint-placeholder-val="{{ true }}">
+            <svg class="ka-pop" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11a.8.8 0 0 0 1.2.7l9-5.5a.8.8 0 0 0 0-1.4l-9-5.5A.8.8 0 0 0 4 2.5z"></path></svg>
+          </sc-if>
+        </button>
+        <div style="flex: 1; display: flex; align-items: center; gap: 2px; height: 30px; overflow: hidden">
+          <sc-for list="{{prevBars}}" as="b" hint-placeholder-count="34">
+            <span style="width: 3px; flex: none; border-radius: 2px; height: {{b.h}}px; background: {{b.c}}"></span>
+          </sc-for>
+        </div>
+        <span style="font-size: 13px; font-weight: 400; color: rgba(255,255,255,.8); font-variant-numeric: tabular-nums">{{recLabel}}</span>
+      </div>
+    </sc-if>
+    <sc-if value="{{cReview}}" hint-placeholder-val="{{ false }}">
+      <div class="{{ctrlInClass}}" style="position: absolute; top: 528px; left: 0; right: 0; display: flex; justify-content: center; align-items: flex-start; gap: 56px">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <button class="ka-btn" aria-label="Aufnahme löschen" onClick="{{trash}}" style="width: 56px; height: 56px; border-radius: 50%; background: #FFFFFF; border: 1px solid #E1E6EF; display: flex; align-items: center; justify-content: center; color: #4D70A4">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>
+          </button>
+          <span style="font-size: 13px; font-weight: 300; color: #4D70A4">Löschen</span>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <button class="ka-btn" aria-label="Sprachnachricht senden" onClick="{{sendVoice}}" style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(to bottom right, #00327D 20%, #0078BB 70%, #00A4E0 100%); display: flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: 0 8px 16px rgba(0,50,125,.18)">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
+          </button>
+          <span style="font-size: 13px; font-weight: 300; color: #4D70A4">Senden</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- Papierkorb-Animation: Deckel geht auf, Datei fliegt hinein -->
+    <sc-if value="{{showBin}}" hint-placeholder-val="{{ false }}">
+      <div class="{{binOutClass}}" style="position: absolute; inset: 0; pointer-events: none">
+      <div class="ka-file" aria-hidden="true" style="position: absolute; top: 450px; left: 135px; width: 120px; height: 44px; border-radius: 12px; background: #00327D; display: flex; align-items: center; justify-content: center; gap: 3px; box-shadow: 0 8px 16px rgba(0,50,125,.2)">
+        <sc-for list="{{fileBars}}" as="b" hint-placeholder-count="14">
+          <span style="width: 3px; border-radius: 2px; background: #FFFFFF; height: {{b.h}}px"></span>
+        </sc-for>
+      </div>
+      <div class="ka-bin" role="img" aria-label="Aufnahme wird gelöscht" style="position: absolute; top: 120px; left: 155px; width: 80px; height: 108px">
+        <div class="ka-bin-shake" style="position: absolute; inset: 0">
+          <div style="position: absolute; top: 24px; left: 8px; width: 64px; height: 84px; box-sizing: border-box; border: 6px solid #00327D; border-top-width: 0; border-radius: 4px 4px 14px 14px; background: #FFFFFF; display: flex; justify-content: center; gap: 10px; padding-top: 14px">
+            <span style="width: 5px; height: 46px; border-radius: 3px; background: #00A4E0"></span>
+            <span style="width: 5px; height: 46px; border-radius: 3px; background: #00A4E0"></span>
+            <span style="width: 5px; height: 46px; border-radius: 3px; background: #00A4E0"></span>
+          </div>
+          <div class="ka-lid" style="position: absolute; top: 6px; left: 0; width: 80px; height: 20px">
+            <div style="position: absolute; bottom: 0; left: 0; width: 80px; height: 8px; border-radius: 4px; background: #00327D"></div>
+            <div style="position: absolute; top: 0; left: 28px; width: 24px; height: 12px; box-sizing: border-box; border: 6px solid #00327D; border-bottom: 0; border-radius: 8px 8px 0 0"></div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </sc-if>
+
+    <!-- Start: Text-Option + Hinweis -->
+    <sc-if value="{{showStageFoot}}" hint-placeholder-val="{{ true }}">
+      <div class="ka-rise3 {{ctrlClass}}" style="position: absolute; left: 0; right: 0; bottom: 18px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+        <button class="ka-btn" onClick="{{toText}}" style="height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 22px; border-radius: 22px; border: 1px solid #4D70A4; background: #FFFFFF; font-size: 14px; font-weight: 500; color: #00327D">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"></rect><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"></path></svg>
+          Lieber schreiben
+        </button>
+        <p style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 300; color: #4D70A4">Allgemeine Informationen, keine Diagnose. Im Notfall: 144.</p>
+      </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <!-- Toast -->
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+    <div class="ka-pop" role="status" style="position: absolute; top: 119px; left: 50%; margin-left: -80px; width: 160px; display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; border-radius: 18px; background: #00327D; color: #FFFFFF; font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: 0 8px 16px rgba(98,104,116,.12)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
+      {{toast}}
+    </div>
+  </sc-if>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["login","sheet","assistant","hold","locked","review","chat","text"],"default":"login"},"releaseSends":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+var KA_SCRIPT = [
+  { t: 'Ich habe seit gestern Halsschmerzen und leichtes Fieber. Was kann ich selbst tun?', a: 'Das klingt nach einem typischen Infekt der oberen Atemwege. Was oft hilft:\n• viel trinken, zum Beispiel warmen Tee\n• Ruhe und genügend Schlaf\n• Lutschtabletten gegen das Kratzen im Hals\n\nLassen Sie sich ärztlich beraten, wenn das Fieber länger als drei Tage dauert, über 39 °C steigt oder Sie Mühe beim Atmen oder Schlucken haben.', cta: true },
+  { t: 'Darf ich dazu Ibuprofen nehmen?', a: 'Für viele Erwachsene ist Ibuprofen bei Fieber und Schmerzen geeignet. Halten Sie sich an die Dosierung in der Packungsbeilage. Bei Magenproblemen, Asthma, in der Schwangerschaft oder wenn Sie weitere Medikamente nehmen, fragen Sie vorher in der Apotheke nach.' },
+  { t: 'Wie lange bin ich ansteckend?', a: 'Bei einer gewöhnlichen Erkältung sind Sie in den ersten Tagen am ansteckendsten. Häufiges Händewaschen und Abstand zu Risikopersonen helfen, andere zu schützen.' }
+];
+var KA_ROWS = [['q','w','e','r','t','z','u','i','o','p','ü'], ['a','s','d','f','g','h','j','k','l','ö','ä'], ['y','x','c','v','b','n','m']];
+function kaBars(n, seed, min, max) {
+  var out = [], s = seed * 9301 + 49297;
+  for (var i = 0; i < n; i++) {
+    s = (s * 9301 + 49297) % 233280;
+    var r = s / 233280;
+    var env = 0.55 + 0.45 * Math.sin((i / n) * Math.PI);
+    out.push(Math.round(min + (max - min) * r * env));
+  }
+  return out;
+}
+function kaFmt(ms) {
+  var s = Math.floor(ms / 1000);
+  return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+}
+class Component extends DCLogic {
+  seed(scene) {
+    var base = { ready: true, screen: 'login', sheetOut: false, leaving: false, pressedRow: false,
+      msgs: [], rec: 'idle', anim: '', recMs: 0, dx: 0, live: kaBars(26, 7, 4, 32), inputMode: 'voice', kbOut: false, caps: false, draft: '',
+      playingId: null, playPct: 0, prevPlaying: false, prevPct: 0, toast: '', scriptIdx: 0, nextId: 20, fromChat: false };
+    var chat = [
+      { id: 1, role: 'user', kind: 'voice', dur: 9, transcript: KA_SCRIPT[0].t, open: true },
+      { id: 2, role: 'ai', text: KA_SCRIPT[0].a, cta: true },
+      { id: 3, role: 'user', kind: 'voice', dur: 4, transcript: KA_SCRIPT[1].t, open: false },
+      { id: 4, role: 'ai', text: KA_SCRIPT[1].a }
+    ];
+    if (scene === 'sheet') base.screen = 'sheet';
+    if (['assistant', 'hold', 'locked', 'review', 'chat', 'text'].indexOf(scene) >= 0) base.screen = 'assistant';
+    if (scene === 'hold') { base.rec = 'press'; base.recMs = 4200; base.dx = -14; }
+    if (scene === 'locked') { base.rec = 'locked'; base.recMs = 8300; }
+    if (scene === 'review') { base.rec = 'review'; base.recMs = 9000; base.prevPct = 35; }
+    if (scene === 'chat') { base.msgs = chat; base.scriptIdx = 2; }
+    if (scene === 'text') {
+      base.msgs = [chat[0], chat[1], { id: 3, role: 'user', kind: 'text', text: KA_SCRIPT[1].t }, chat[3]];
+      base.inputMode = 'text'; base.draft = KA_SCRIPT[2].t; base.scriptIdx = 2;
+    }
+    return base;
+  }
+  componentDidMount() { this.timers = []; this.setState(this.seed(this.props.scene || 'login')); }
+  componentDidUpdate(prev) { if (prev.scene !== this.props.scene) { this.clearAll(); this.setState(this.seed(this.props.scene || 'login')); } }
+  componentWillUnmount() { this.clearAll(); }
+  clearAll() { (this.timers || []).forEach(clearTimeout); this.timers = []; clearInterval(this.tick); clearInterval(this.playTick); clearInterval(this.prevTick); clearInterval(this.streamTick); this.streamTick = null; }
+  later(fn, ms) { if (!this.timers) this.timers = []; this.timers.push(setTimeout(fn, ms)); }
+  st() { return this.state && this.state.ready ? this.state : this.seed(this.props.scene || 'login'); }
+  showToast(t) { this.setState({ toast: t }); clearTimeout(this.toastT); this.toastT = setTimeout(() => this.setState({ toast: '' }), 1700); }
+
+  /* --- Aufnahme --- */
+  startTick() {
+    clearInterval(this.tick);
+    this.tick = setInterval(() => {
+      this.setState((s) => ({ recMs: s.recMs + 100, live: s.live.slice(1).concat([4 + Math.round(Math.random() * 30)]) }));
+    }, 100);
+  }
+  stopTick() { clearInterval(this.tick); }
+  stopRec() {
+    this.stopTick();
+    if (this.props.releaseSends) { this.sendVoice(); } else { this.setState({ rec: 'review', dx: 0, prevPct: 0, prevPlaying: false }); }
+  }
+  onDown(e) {
+    var s = this.st();
+    if (s.anim) return;
+    if (s.rec === 'locked') { this.ignoreUp = true; this.stopRec(); return; }
+    if (s.rec === 'review') return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+    this.ignoreUp = false; this.downAt = Date.now(); this.startX = e.clientX;
+    this.setState({ rec: 'press', recMs: 0, dx: 0, inputMode: 'voice' });
+    this.startTick();
+  }
+  onUp() {
+    if (this.ignoreUp) { this.ignoreUp = false; return; }
+    if (this.st().rec !== 'press') return;
+    if (Date.now() - this.downAt < 350) { this.setState({ rec: 'locked', dx: 0 }); } else { this.stopRec(); }
+  }
+  onMove(e) {
+    if (this.st().rec !== 'press' || this.startX == null) return;
+    var dx = Math.min(0, e.clientX - this.startX);
+    if (dx < -110) { this.startX = null; this.ignoreUp = true; this.trash(); } else { this.setState({ dx: dx }); }
+  }
+  trash() {
+    var s = this.st(); if (s.anim) return;
+    this.stopTick(); clearInterval(this.prevTick);
+    this.setState({ anim: 'trash', prevPlaying: false });
+    var chatMode = s.msgs.length > 0;
+    if (chatMode) {
+      this.later(() => this.setState({ anim: 'out' }), 1450);
+      this.later(() => { this.setState({ anim: '', rec: 'idle', recMs: 0, dx: 0, prevPct: 0 }); this.showToast('Aufnahme gelöscht'); }, 1800);
+    } else {
+      this.later(() => { this.setState({ anim: '', rec: 'idle', recMs: 0, dx: 0, prevPct: 0 }); this.showToast('Aufnahme gelöscht'); }, 1500);
+    }
+  }
+  closeStage() {
+    var s = this.st();
+    if (s.anim || s.msgs.length === 0 || s.rec !== 'ready') return;
+    this.setState({ anim: 'close' });
+    this.later(() => this.setState({ anim: '', rec: 'idle' }), 520);
+  }
+
+  /* --- Senden --- */
+  sendVoice() {
+    var s = this.st(); if (s.anim) return;
+    clearInterval(this.prevTick); this.stopTick();
+    var item = KA_SCRIPT[s.scriptIdx % KA_SCRIPT.length];
+    var id = s.nextId, dur = Math.max(1, Math.round(s.recMs / 1000));
+    var msg = { id: id, role: 'user', kind: 'voice', dur: dur, transcript: '', transcribing: true, open: true, fresh: true };
+    this.setState({ msgs: s.msgs.concat([msg]), anim: 'send', prevPlaying: false, scriptIdx: s.scriptIdx + 1, nextId: id + 2 });
+    this.later(() => this.setState({ anim: '', rec: 'idle', recMs: 0, dx: 0, prevPct: 0 }), 650);
+    this.later(() => { this.setState((p) => ({ msgs: p.msgs.map((m) => m.id === id ? Object.assign({}, m, { transcribing: false, transcript: item.t, tShown: 0 }) : m) })); this.ensureStream(); }, 1300);
+    this.reply(id + 1, item, 1500 + item.t.length * 12);
+  }
+  reply(id, item, delay) {
+    this.later(() => this.setState((p) => ({ msgs: p.msgs.concat([{ id: id, role: 'ai', typing: true }]) })), delay);
+    this.later(() => { this.setState((p) => ({ msgs: p.msgs.map((m) => m.id === id ? { id: id, role: 'ai', text: item.a, cta: !!item.cta, shown: 0 } : m) })); this.ensureStream(); }, delay + 1400);
+  }
+  ensureStream() {
+    if (this.streamTick) return;
+    this.streamTick = setInterval(() => {
+      var changed = false;
+      var next = this.state.msgs.map((m) => {
+        if (m.role === 'ai' && m.text && m.shown != null && m.shown < m.text.length) { changed = true; return Object.assign({}, m, { shown: m.shown + 3 }); }
+        if (m.kind === 'voice' && m.transcript && m.tShown != null && m.tShown < m.transcript.length) { changed = true; return Object.assign({}, m, { tShown: m.tShown + 2 }); }
+        return m;
+      });
+      if (!changed) { clearInterval(this.streamTick); this.streamTick = null; return; }
+      this.setState({ msgs: next });
+    }, 28);
+  }
+  sendText() {
+    var s = this.st(); var t = (s.draft || '').trim(); if (!t) return;
+    var match = KA_SCRIPT.filter((x) => x.t.toLowerCase() === t.toLowerCase())[0];
+    var item = match || { a: 'Danke für Ihre Frage. In diesem Prototyp steht hier eine Beispielantwort. Im fertigen Assistenten erscheint an dieser Stelle die Antwort auf Ihre Frage.' };
+    var id = s.nextId;
+    this.setState({ msgs: s.msgs.concat([{ id: id, role: 'user', kind: 'text', text: t, freshNow: true }]), draft: '', nextId: id + 2 });
+    this.reply(id + 1, item, 500);
+  }
+
+  /* --- Text <-> Sprache --- */
+  toText() { var s = this.st(); if (s.anim) return; this.setState({ inputMode: 'text', kbOut: false, rec: 'idle' }); }
+  toVoice() {
+    var s = this.st(); if (s.kbOut) return;
+    this.setState({ kbOut: true });
+    this.later(() => this.setState((p) => ({ inputMode: 'voice', kbOut: false, rec: p.msgs.length ? 'ready' : 'idle' })), 320);
+  }
+  typeKey(k) {
+    var s = this.st();
+    if (k === 'shift') { this.setState({ caps: !s.caps }); return; }
+    if (k === 'back') { this.setState({ draft: (s.draft || '').slice(0, -1) }); return; }
+    if (k === 'space') { this.setState({ draft: (s.draft || '') + ' ' }); return; }
+    if (k === 'send') { this.sendText(); return; }
+    if (k === '123') return;
+    var c = s.caps || !(s.draft || '').length ? k.toUpperCase() : k;
+    this.setState({ draft: (s.draft || '') + c, caps: false });
+  }
+
+  /* --- Wiedergabe --- */
+  togglePlay(m) {
+    var s = this.st();
+    clearInterval(this.playTick);
+    if (s.playingId === m.id) { this.setState({ playingId: null }); return; }
+    this.setState({ playingId: m.id, playPct: 0 });
+    var step = 100 / (m.dur * 10);
+    this.playTick = setInterval(() => {
+      this.setState((p) => {
+        var n = p.playPct + step;
+        if (n >= 100) { clearInterval(this.playTick); return { playingId: null, playPct: 0 }; }
+        return { playPct: n };
+      });
+    }, 100);
+  }
+  togglePreview() {
+    var s = this.st();
+    clearInterval(this.prevTick);
+    if (s.prevPlaying) { this.setState({ prevPlaying: false }); return; }
+    var step = 100 / Math.max(10, s.recMs / 100);
+    this.setState({ prevPlaying: true, prevPct: s.prevPct >= 100 ? 0 : s.prevPct });
+    this.prevTick = setInterval(() => {
+      this.setState((p) => {
+        var n = p.prevPct + step;
+        if (n >= 100) { clearInterval(this.prevTick); return { prevPlaying: false, prevPct: 0 }; }
+        return { prevPct: n };
+      });
+    }, 100);
+  }
+
+  renderVals() {
+    var s = this.st();
+    var self = this;
+    var inAssistant = s.screen === 'assistant';
+    var empty = s.msgs.length === 0;
+    var voice = s.inputMode === 'voice';
+    var recording = s.rec === 'press' || s.rec === 'locked';
+    var anim = s.anim;
+
+    var msgs = s.msgs.map(function (m) {
+      var isVoice = m.role === 'user' && m.kind === 'voice';
+      var playing = s.playingId === m.id;
+      var pct = playing ? s.playPct : 0;
+      var heights = kaBars(30, m.id + 3, 5, 30);
+      var bars = heights.map(function (h, i) {
+        return { h: h, c: (i / 30) * 100 < pct ? '#FFFFFF' : 'rgba(255,255,255,.45)', cls: m.fresh ? 'ka-bar-in' : '', d: m.fresh ? 520 + i * 18 : 0 };
+      });
+      var aiStreaming = m.role === 'ai' && m.shown != null && m.text && m.shown < m.text.length;
+      var tStreaming = isVoice && m.tShown != null && m.transcript && m.tShown < m.transcript.length;
+      return {
+        id: m.id, text: m.text,
+        inClass: m.fresh ? 'ka-bubble-in' : (m.freshNow ? 'ka-bubble-now' : 'ka-msg'),
+        isVoice: isVoice, isUserText: m.role === 'user' && m.kind === 'text',
+        isTyping: m.role === 'ai' && !!m.typing, isAi: m.role === 'ai' && !m.typing,
+        aiText: m.role === 'ai' && m.text ? (m.shown == null ? m.text : m.text.slice(0, m.shown)) : '',
+        streaming: !!aiStreaming, showCta: !!m.cta && !aiStreaming,
+        avatarClass: aiStreaming ? 'ka-glow' : '',
+        bars: bars, playing: playing, paused: !playing, playLabel: playing ? 'Pause' : 'Abspielen',
+        dotLeft: Math.round((pct / 100) * 150),
+        durLabel: playing ? kaFmt(pct / 100 * m.dur * 1000) : kaFmt(m.dur * 1000),
+        open: !!m.open, transcribing: !!m.transcribing, hasText: !m.transcribing,
+        tText: m.transcript ? (m.tShown == null ? m.transcript : m.transcript.slice(0, m.tShown)) : '',
+        tStreaming: !!tStreaming,
+        chipLabel: m.open ? 'Text ausblenden' : 'Text anzeigen',
+        togglePlay: function () { self.togglePlay(m); },
+        toggleOpen: function () { self.setState(function (p) { return { msgs: p.msgs.map(function (x) { return x.id === m.id ? Object.assign({}, x, { open: !x.open, fresh: false }) : x; }) }; }); }
+      };
+    });
+
+    var titles = {
+      idle: ['Wie kann ich helfen?', 'Halten Sie das Mikrofon gedrückt und sprechen Sie. Oder tippen Sie einmal, um freihändig zu sprechen.'],
+      ready: ['Ich höre gleich zu', 'Mikrofon gedrückt halten oder einmal tippen.'],
+      press: [kaFmt(s.recMs), 'Ich höre zu. Loslassen, wenn Sie fertig sind.'],
+      locked: [kaFmt(s.recMs), 'Ich höre zu. Tippen Sie zum Beenden.'],
+      review: ['Aufnahme bereit', 'Anhören, löschen oder senden.']
+    };
+    var t = titles[s.rec] || titles.idle;
+    if (anim === 'trash' || anim === 'out') t = ['Gelöscht', 'Die Aufnahme ist im Papierkorb.'];
+
+    var showStage = inAssistant && ((empty && voice) || s.rec !== 'idle' || !!anim);
+    var micWrapClass = anim === 'trash' || anim === 'out' ? 'ka-mic-away'
+      : (anim === 'send' || anim === 'close') && !empty ? 'ka-mic-dock'
+      : empty ? 'ka-rise' : 'ka-mic-undock';
+    if (anim === 'send' && s.msgs.length === 1) micWrapClass = 'ka-mic-dock';
+
+    var kbRows = KA_ROWS.map(function (r, ri) {
+      var keys = r.map(function (k) {
+        var label = s.caps || !(s.draft || '').length ? k.toUpperCase() : k;
+        return { label: label, aria: label, flex: '1', bg: '#FFFFFF', color: '#000000', fs: 22, press: function () { self.typeKey(k); } };
+      });
+      if (ri === 2) {
+        keys.unshift({ label: '⇧', aria: 'Umschalt', flex: '1.5', bg: s.caps ? '#FFFFFF' : '#ABB0BA', color: '#000000', fs: 20, press: function () { self.typeKey('shift'); } });
+        keys.push({ label: '⌫', aria: 'Löschen', flex: '1.5', bg: '#ABB0BA', color: '#000000', fs: 20, press: function () { self.typeKey('back'); } });
+      }
+      return { pad: ri === 2 ? 0 : 0, keys: keys };
+    });
+    kbRows.push({ pad: 0, keys: [
+      { label: '123', aria: 'Zahlen', flex: '1.3', bg: '#ABB0BA', color: '#000000', fs: 16, press: function () { self.typeKey('123'); } },
+      { label: 'Leerzeichen', aria: 'Leerzeichen', flex: '5', bg: '#FFFFFF', color: '#000000', fs: 16, press: function () { self.typeKey('space'); } },
+      { label: 'Senden', aria: 'Senden', flex: '2', bg: '#0078BB', color: '#FFFFFF', fs: 16, press: function () { self.typeKey('send'); } }
+    ] });
+
+    var prevHeights = kaBars(34, 11, 4, 26);
+
+    return {
+      bgClass: inAssistant ? (s.leaving ? 'ka-return' : 'ka-recede') : '',
+      showSheet: s.screen === 'sheet' || inAssistant,
+      overlayClass: s.sheetOut ? 'ka-fade-out' : 'ka-fade',
+      sheetClass: s.sheetOut ? 'ka-sheet-out' : 'ka-sheet',
+      kiRowClass: s.pressedRow ? 'is-pressed' : '',
+      showAssistant: inAssistant,
+      assistantClass: s.leaving ? 'ka-conceal' : 'ka-reveal',
+      emptyText: empty && !voice, hasMsgs: !empty, msgs: msgs,
+
+      showComposer: !empty || !voice,
+      composerClass: empty && voice ? '' : 'ka-up',
+      composerPadBottom: voice ? 30 : 8,
+      cVoice: voice, cText: !voice,
+      inputClass: s.kbOut ? 'ka-collapse-x' : 'ka-expand-x',
+      showKeyboard: !voice,
+      kbClass: s.kbOut ? 'ka-kb-out' : 'ka-kb-in',
+      kbRows: kbRows,
+      isPressing: s.rec === 'press',
+      smallMicClass: s.rec === 'press' ? 'is-rec' : '',
+
+      showStage: showStage,
+      stageBg: empty && anim !== 'send' ? '#F7F7F4' : 'rgba(247,247,244,.86)',
+      stageBgClass: (anim === 'send' || anim === 'close' || anim === 'out') ? 'ka-stage-out' : (empty ? '' : 'ka-ovl-in ka-blur'),
+      showClose: !empty && s.rec === 'ready',
+      micWrapClass: micWrapClass,
+      showBurst: empty && !anim && s.rec === 'idle',
+      isRecording: recording && !anim,
+      bigMicClass: recording ? 'is-rec' : '',
+      micLabel: s.rec === 'locked' ? 'Aufnahme beenden' : 'Zum Sprechen gedrückt halten oder tippen',
+      statusTitle: t[0], statusText: t[1],
+      statusClass: anim === 'send' || anim === 'close' || anim === 'out' ? 'ka-out' : (empty && s.rec === 'idle' && !anim ? 'ka-rise2' : ''),
+      ctrlClass: anim ? 'ka-out' : '',
+      ctrlInClass: anim ? 'ka-out' : 'ka-pop',
+      cPress: s.rec === 'press', cLocked: s.rec === 'locked', cReview: s.rec === 'review',
+      showClip: s.rec === 'review' && (anim === '' || anim === 'send'),
+      clipClass: anim === 'send' ? 'ka-clip-fly' : 'ka-pop',
+      showBin: anim === 'trash' || anim === 'out',
+      binOutClass: anim === 'out' ? 'ka-fade-out' : '',
+      fileBars: kaBars(14, 5, 6, 24).map(function (h) { return { h: h }; }),
+      showStageFoot: empty && voice && s.rec === 'idle',
+      live: s.live.map(function (h, i) { return { h: h, c: i > 18 ? '#00A4E0' : (i > 9 ? '#0078BB' : '#00327D') }; }),
+      recLabel: kaFmt(s.recMs), dx: Math.round(s.dx * 0.6), cancelOpacity: Math.max(0.25, 1 + s.dx / 140).toFixed(2),
+      prevBars: prevHeights.map(function (h, i) { return { h: h, c: (i / 34) * 100 < s.prevPct ? '#FFFFFF' : 'rgba(255,255,255,.45)' }; }),
+      prevPlaying: s.prevPlaying, prevPaused: !s.prevPlaying, prevLabel: s.prevPlaying ? 'Pause' : 'Aufnahme anhören',
+      draft: s.draft, sendOpacity: (s.draft || '').trim() ? '1' : '0.4',
+      hasToast: !!s.toast, toast: s.toast,
+
+      openSheet: function () { self.setState({ screen: 'sheet', sheetOut: false }); },
+      closeSheet: function () { self.setState({ sheetOut: true }); self.later(function () { self.setState({ screen: 'login', sheetOut: false }); }, 260); },
+      openAssistant: function () { self.setState({ pressedRow: true }); self.later(function () { self.setState({ screen: 'assistant', leaving: false, pressedRow: false }); }, 160); },
+      goBack: function () { self.clearAll(); self.setState({ leaving: true, rec: 'idle', anim: '', recMs: 0 }); self.later(function () { self.setState({ screen: 'sheet', leaving: false, sheetOut: false }); }, 440); },
+      onDown: function (e) { self.onDown(e); },
+      onUp: function (e) { self.onUp(e); },
+      onMove: function (e) { self.onMove(e); },
+      onCancelPtr: function () { if (self.st().rec === 'press') { self.ignoreUp = true; self.trash(); } },
+      noMenu: function (e) { e.preventDefault(); },
+      trash: function () { self.trash(); },
+      stopRec: function () { self.stopRec(); },
+      sendVoice: function () { self.sendVoice(); },
+      togglePreview: function () { self.togglePreview(); },
+      closeStage: function () { self.closeStage(); },
+      toText: function () { self.toText(); },
+      toVoice: function () { self.toVoice(); },
+      onDraft: function (e) { self.setState({ draft: e.target.value }); },
+      onDraftKey: function (e) { if (e.key === 'Enter') { e.preventDefault(); self.sendText(); } },
+      sendText: function () { self.sendText(); }
+    };
+  }
+}
+</script>
+</body>
+</html>
