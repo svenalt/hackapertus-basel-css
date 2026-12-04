@@ -12,6 +12,7 @@ import pytest
 import explanation
 import knowledge
 import pipeline
+import prompts
 from schemas import Turn
 
 ENTRY = """---
@@ -72,7 +73,7 @@ def fake_llm(monkeypatch, reply: dict, numbers: dict | None = None, scope: dict 
     """
     calls = []
 
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
         if name == "thema" and scope is None:
             return COVERED
         calls.append({"system": system, "user": user, "schema": schema, "name": name, "model": model})
@@ -81,7 +82,7 @@ def fake_llm(monkeypatch, reply: dict, numbers: dict | None = None, scope: dict 
         if name == "zahlen":
             assert numbers is not None, "number extraction called unexpectedly"
             return numbers
-        return reply
+        return parse(reply) if parse and reply is not None else reply
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     return calls
@@ -231,8 +232,8 @@ def test_second_draft_after_an_invented_number_gets_the_steps_too(kb, monkeypatc
         ]
     )
 
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
-        return numbers(1000, 300) if name == "zahlen" else next(drafts)
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        return numbers(1000, 300) if name == "zahlen" else parse(next(drafts))
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     result = ask(QUESTION_2)
@@ -372,7 +373,7 @@ def test_answer_language_is_that_of_the_question_and_the_app_language_is_a_hint(
 
 
 def test_sources_come_from_the_knowledge_base_in_the_question_language(kb, monkeypatch):
-    fake_llm(monkeypatch, reply("La quote-part…", ["Q2", "Q2", "Q9"], sprache="fr"))
+    fake_llm(monkeypatch, reply("La quote-part…", ["Q2", "Q2"], sprache="fr"))
     result = ask()
     assert [source.url for source in result.sources] == ["https://example.org/fr/selbstbehalt"]
     assert result.sources[0].title == "Selbstbehalt (KVV Art. 103)"
@@ -409,7 +410,7 @@ def test_invented_number_is_corrected_in_a_second_draft(kb, monkeypatch):
 
     async def chat_json(*args, **kwargs):
         await real(*args, **kwargs)
-        return next(drafts)
+        return kwargs["parse"](next(drafts))
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     result = ask()
@@ -537,6 +538,69 @@ def test_unusable_model_output_is_retried_with_the_fields_in_the_prompt(kb, monk
     assert bodies[1]["messages"][0]["content"].endswith(
         'mit genau diesen Feldern: "text" (Text); "art" (einer von: a, b, None).'
     )
+
+
+def test_answer_reply_takes_a_clarifying_question_without_text():
+    found = prompts.AnswerReply.model_validate(
+        reply(None, antwortart="rueckfrage", rueckfrage="Wie hoch ist Ihre Franchise?"), context={"labels": {"Q1"}}
+    )
+    assert (found.text, found.rueckfrage, found.kind) == ("", "Wie hoch ist Ihre Franchise?", "clarify")
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        reply(None),  # an explanation needs its text
+        reply(None, antwortart="rueckfrage"),  # and a clarifying question its question
+        reply(None, antwortart="rueckfrage", rueckfrage=" "),
+        reply(42),  # strict: a number is not taken for a text
+        reply("ok", quellen=["Q7"]),  # not in the knowledge base
+        reply("ok", antwortart="medizinisch"),
+        {**reply("ok"), "extra": "field"},
+    ],
+    ids=["no text", "no text, no question", "blank question", "number", "unknown source", "unknown type", "extra field"],
+)
+def test_answer_reply_rejects_output_that_does_not_fit(fields):
+    with pytest.raises(ValueError):
+        prompts.AnswerReply.model_validate(fields, context={"labels": {"Q1"}})
+
+
+def test_clarifying_question_with_its_text_null_is_answered(kb, monkeypatch):
+    """Test case E12: the gateway's JSON was cut at a blank line, and the retry left "text" null."""
+    import httpx
+
+    label = next(iter(knowledge.labels()))
+    contents = iter(
+        [
+            '{ "anliegen": "versicherung", "antwortart": "rueckfrage", "naechster_schritt": null, '
+            '"rueckfrage": "Quel est le montant ?", "sprache": "fr", "text": "Cela dépend.", "unsicherheit": null, ',
+            json.dumps(
+                {
+                    "anliegen": "versicherung",
+                    "antwortart": "rueckfrage",
+                    "naechster_schritt": None,
+                    "rueckfrage": "Quel est le montant de la facture ?",
+                    "sprache": "fr",
+                    "text": None,
+                    "unsicherheit": None,
+                    "verwendete_quellen": [label],
+                }
+            ),
+        ]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        event = {"choices": [{"delta": {"content": next(contents)}, "finish_reason": "stop"}]}
+        return httpx.Response(200, content=f"data: {json.dumps(event)}\n\ndata: [DONE]\n\n".encode())
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs)
+    )
+    result = ask("Combien l'assurance va-t-elle me rembourser ?", language="fr")
+    assert result.type == "clarify"
+    assert result.text.endswith("Quel est le montant de la facture ?")
+    assert result.text != "Quel est le montant de la facture ?"  # the fixed explanation comes first
 
 
 @pytest.mark.parametrize(
@@ -822,7 +886,7 @@ def test_large_model_checks_for_a_missing_document(kb, monkeypatch):
     monkeypatch.setenv("LLM_NAME_SMALL", "apertus-small")
     models = []
 
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
         models.append((name, model))
         return {"dokument_erwartet": True, "sprache": "de"}
 
@@ -1044,8 +1108,8 @@ def test_gateway_error_on_a_streamed_call_is_an_error(kb, monkeypatch):
 @pytest.mark.parametrize(
     ("text", "found"),
     [
-        ('{ "anliegen": "medizinischer_rat"', {"anliegen": "medizinischer_rat"}),
-        ('{\n  "anliegen" : "arztbesuch_und_kosten",', {"anliegen": "arztbesuch_und_kosten"}),
+        ('{ "anliegen": "medizinischer_rat"', prompts.MedicalConcern(anliegen="medizinischer_rat")),
+        ('{\n  "anliegen" : "arztbesuch_und_kosten",', prompts.MedicalConcern(anliegen="arztbesuch_und_kosten")),
         ('{ "anliegen": "medizinischer', None),
         ('{ "anliegen": "versicherung", "text": "Zu \\"medizinischer_rat\\" sage ich nichts."}', None),
     ],
@@ -1108,10 +1172,10 @@ def test_handover_in_the_language_of_the_question(kb, scope_step, monkeypatch):
 
 
 def test_failed_scope_step_answers_as_before(kb, scope_step, monkeypatch):
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
         if name == "thema":
             raise pipeline.LLMError("gateway down")
-        return reply("Die Franchise ist ein fester Jahresbetrag.")
+        return parse(reply("Die Franchise ist ein fester Jahresbetrag."))
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
     assert ask().text == "Die Franchise ist ein fester Jahresbetrag."

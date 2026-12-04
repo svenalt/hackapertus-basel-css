@@ -531,10 +531,11 @@ def document_check(monkeypatch, expected: bool | None, language="de") -> list[st
     """Answers the check for a missing document (None: the call fails); returns the names of the calls made."""
     names = []
 
-    async def chat_json(system, user, schema, name, max_tokens, model, early=None):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
         names.append(name)
         if name != "dokument":
-            return reply("Der Selbstbehalt beträgt 10 Prozent.")
+            answer = reply("Der Selbstbehalt beträgt 10 Prozent.")
+            return parse(answer) if parse else answer
         if expected is None:
             raise pipeline.LLMError("gateway down")
         return {"dokument_erwartet": expected, "sprache": language}

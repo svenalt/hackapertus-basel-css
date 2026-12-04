@@ -32,6 +32,9 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from datetime import date
+from typing import Literal, get_args
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from calculator import CostShare, chf
 from schemas import DocumentPart, DocumentText, Turn
@@ -577,7 +580,8 @@ EMERGENCY_NUMBERS = "144, 118, 117, 112"  # commas: digits split by spaces read 
 
 # German labels for the model: "refuse" read to it like refusing to look up personal
 # data, so a request for one's own bill came back as "refuse" instead of "refer".
-ANSWER_TYPES = {
+AnswerType = Literal["erklaeren", "rueckfrage", "keine_empfehlung", "weiterleiten"]
+ANSWER_TYPES: dict[AnswerType, Literal["answer", "clarify", "refuse", "refer"]] = {
     "erklaeren": "answer",
     "rueckfrage": "clarify",
     "keine_empfehlung": "refuse",
@@ -590,8 +594,10 @@ ANSWER_TYPES = {
 # "should I see a doctor, or is it not worth it with my deductible?" counted as an
 # insurance question, hence the value of its own. For the MEDICAL values the model's
 # text is dropped and code writes the handover (MEDICAL_REFERRAL below).
-MEDICAL = ("medizinischer_rat", "arztbesuch_und_kosten")
-CONCERNS = (*MEDICAL, "versicherung")
+MedicalConcernType = Literal["medizinischer_rat", "arztbesuch_und_kosten"]
+Concern = Literal[MedicalConcernType, "versicherung"]
+MEDICAL: tuple[str, ...] = get_args(MedicalConcernType)
+CONCERNS: tuple[str, ...] = get_args(Concern)
 
 
 def answer_schema(source_labels: list[str]) -> dict:
@@ -624,6 +630,69 @@ def answer_schema(source_labels: list[str]) -> dict:
             },
         },
     }
+
+
+class AnswerReply(BaseModel):
+    """The JSON of the answer call (answer_schema) as a type: the pipeline reads these fields.
+
+    Checked in pipeline._chat_json in place of the generic schema check, so an
+    output that does not fit gets the second attempt there. Strict: a number is not
+    taken for a text, nor a text for a list. Pass the labels of the knowledge base
+    as the validation context "labels" to reject sources that do not exist.
+    """
+
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+
+    anliegen: Concern
+    antwortart: AnswerType
+    naechster_schritt: str | None
+    rueckfrage: str | None
+    sprache: Literal["de", "fr", "it", "en"]
+    text: str
+    unsicherheit: str | None
+    verwendete_quellen: list[str] = Field(max_length=3)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _question_only(cls, data: object) -> object:
+        """A clarifying question may come with "text": null and the question in "rueckfrage" alone.
+
+        Apertus does this when the fields are listed in the prompt instead of
+        enforced (test case E12). The pipeline appends the
+        question to the text and puts a fixed explanation before it when the text
+        is empty, so the reply is usable. Every other answer type needs its text.
+        """
+        if (
+            isinstance(data, dict)
+            and data.get("text") is None
+            and data.get("antwortart") == "rueckfrage"
+            and isinstance(data.get("rueckfrage"), str)
+            and data["rueckfrage"].strip()
+        ):
+            return {**data, "text": ""}
+        return data
+
+    @field_validator("verwendete_quellen")
+    @classmethod
+    def _known_sources(cls, labels: list[str], info: ValidationInfo) -> list[str]:
+        known = (info.context or {}).get("labels")
+        unknown = [label for label in labels if known is not None and label not in known]
+        if unknown:
+            raise ValueError(f"unknown sources {unknown}")
+        return labels
+
+    @property
+    def kind(self) -> Literal["answer", "clarify", "refuse", "refer"]:
+        """The answer type as the API names it."""
+        return ANSWER_TYPES[self.antwortart]
+
+
+class MedicalConcern(BaseModel):
+    """The answer call ended at its first field: the person wants medical advice (pipeline._medical_concern)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    anliegen: MedicalConcernType
 
 
 def calculation_block(share: CostShare, assumptions: list[str]) -> str:

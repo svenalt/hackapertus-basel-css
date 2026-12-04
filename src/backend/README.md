@@ -568,8 +568,13 @@ Known limits:
   Franchise, franchigia or deductible.
 - **Blank-line output.** With the schema enforced by the gateway, Apertus
   sometimes returns only whitespace (4 of 10 questions in the last run). The
-  call then repeats with the fields listed in the prompt, which worked every
-  time but adds a second generation.
+  call then repeats with the fields listed in the prompt, which adds a second
+  generation. The blank-line stop also ends a JSON answer whose fields have a
+  blank line between them, before its last field (test case E12, about 1 in 12
+  runs); the repeat then gives the answer. In the repeat, nothing enforces the
+  types: the answer is checked as `prompts.AnswerReply` (pydantic, strict), and
+  the only gap it accepts is a clarifying question with `"text": null` and the
+  question in `rueckfrage`, which code completes with its fixed explanation.
 - **Medical handover.** Tried on 4 December 2026 with 13 single questions. The
   7 that ask for medical advice (German, Basel dialect, French, Italian; one
   of them makes the visit to the doctor depend on the deductible) all got the
