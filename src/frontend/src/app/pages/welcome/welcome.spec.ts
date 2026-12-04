@@ -4,11 +4,13 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
+import { I18n } from '../../i18n/i18n';
 import { HelpSheet } from '../../shared/help-sheet/help-sheet';
 
 describe('Welcome', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.inject(I18n).lang.set('de');
   });
 
   it('shows the CSS logo, the welcome title and a login button', async () => {

@@ -1,7 +1,8 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
+import { I18n, Lang } from '../../i18n/i18n';
 
-/** A question, typed or spoken. */
-export type Question = { text: string } | { audio: Blob };
+/** A question, typed (optionally with documents or photos) or spoken. */
+export type Question = ({ text: string } | { audio: Blob }) & { files?: File[] };
 
 /** The parts of the backend's POST /ask response the chat shows. */
 export interface Reply {
@@ -13,55 +14,29 @@ export interface Reply {
 }
 
 /**
- * Demo answers from the design prototype, until the frontend calls the backend's
- * POST /ask (src/backend/README.md). Spoken questions get the script in order.
+ * Demo reply, until the frontend calls the backend's POST /ask (src/backend/README.md):
+ * every question, typed or spoken, gets the same example answer. Answers come in the
+ * interface language; the backend call should send it along.
  */
 @Injectable({ providedIn: 'root' })
 export class AssistantApi {
-  private next = 0;
+  private readonly i18n = inject(I18n);
 
   async ask(question: Question): Promise<Reply> {
-    await new Promise((resolve) => setTimeout(resolve, 'audio' in question ? 1300 : 1400));
-    if ('text' in question) {
-      const match = DEMO_SCRIPT.find(
-        (item) => item.q.toLowerCase() === question.text.toLowerCase(),
-      );
-      return match
-        ? { transcript: question.text, answer: match.a, offerHotline: !!match.hotline }
-        : { transcript: question.text, answer: FALLBACK_ANSWER, offerHotline: false };
-    }
-    const item = DEMO_SCRIPT[this.next++ % DEMO_SCRIPT.length];
-    return { transcript: item.q, answer: item.a, offerHotline: !!item.hotline };
+    await new Promise((resolve) => setTimeout(resolve, 'audio' in question ? 3000 : 2400));
+    const transcript = 'text' in question ? question.text : '';
+    return { transcript, answer: EXAMPLE_REPLY[this.i18n.lang()], offerHotline: false };
   }
 }
 
-const DEMO_SCRIPT: { q: string; a: string; hotline?: boolean }[] = [
-  {
-    q: 'Ich habe seit gestern Halsschmerzen und leichtes Fieber. Was kann ich selbst tun?',
-    a:
-      'Das klingt nach einem typischen Infekt der oberen Atemwege. Was oft hilft:\n' +
-      '• viel trinken, zum Beispiel warmen Tee\n' +
-      '• Ruhe und genügend Schlaf\n' +
-      '• Lutschtabletten gegen das Kratzen im Hals\n\n' +
-      'Lassen Sie sich ärztlich beraten, wenn das Fieber länger als drei Tage dauert, über 39 °C ' +
-      'steigt oder Sie Mühe beim Atmen oder Schlucken haben.',
-    hotline: true,
-  },
-  {
-    q: 'Darf ich dazu Ibuprofen nehmen?',
-    a:
-      'Für viele Erwachsene ist Ibuprofen bei Fieber und Schmerzen geeignet. Halten Sie sich an ' +
-      'die Dosierung in der Packungsbeilage. Bei Magenproblemen, Asthma, in der Schwangerschaft ' +
-      'oder wenn Sie weitere Medikamente nehmen, fragen Sie vorher in der Apotheke nach.',
-  },
-  {
-    q: 'Wie lange bin ich ansteckend?',
-    a:
-      'Bei einer gewöhnlichen Erkältung sind Sie in den ersten Tagen am ansteckendsten. ' +
-      'Häufiges Händewaschen und Abstand zu Risikopersonen helfen, andere zu schützen.',
-  },
-];
-
-const FALLBACK_ANSWER =
-  'Danke für Ihre Frage. In diesem Prototyp steht hier eine Beispielantwort. Im fertigen ' +
-  'Assistenten erscheint an dieser Stelle die Antwort auf Ihre Frage.';
+const EXAMPLE_REPLY: Record<Lang, string> = {
+  de:
+    'Ich bin Salus, die Göttin der Gesundheit, der Sicherheit und des Wohlergehens. Der ' +
+    'Schweizer Gruss «Salü» kommt vom französischen salut, und dieses vom lateinischen salus.',
+  fr:
+    'Je suis Salus, déesse de la santé, de la sécurité et du bien-être. Le salut suisse ' +
+    'alémanique « Salü » vient du français salut, qui vient lui-même du latin salus.',
+  en:
+    'I’m Salus; Goddess of health, safety and wellbeing. The Swiss German greeting “Salü” ' +
+    'comes from French salut, which comes from Latin salus.',
+};

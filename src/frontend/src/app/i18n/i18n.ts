@@ -1,0 +1,56 @@
+import { DestroyRef, DOCUMENT, effect, inject, Injectable, signal } from '@angular/core';
+import { de, Messages } from './messages/de';
+import { en } from './messages/en';
+import { fr } from './messages/fr';
+
+export const LANGS = ['de', 'fr', 'en'] as const;
+export type Lang = (typeof LANGS)[number];
+export type MessageKey = keyof Messages;
+
+const MESSAGES: Record<Lang, Messages> = { de, en, fr };
+
+/**
+ * The interface language: German, French or English.
+ *
+ * The phone's language settings decide: the first language in the device's list that
+ * the app has (navigator.languages; Swiss German counts as German), else German. A
+ * change in the settings while the app is open applies at once. There is no picker
+ * in the app. Templates call t('key'); it reads the language signal, so they
+ * update on a switch.
+ */
+@Injectable({ providedIn: 'root' })
+export class I18n {
+  private readonly document = inject(DOCUMENT);
+  readonly lang = signal<Lang>(deviceLang());
+
+  constructor() {
+    effect(() => {
+      this.document.documentElement.lang = this.lang();
+    });
+    // Fired when the language in the phone (or browser) settings changes.
+    const view = this.document.defaultView;
+    const follow = () => this.lang.set(deviceLang());
+    view?.addEventListener('languagechange', follow);
+    inject(DestroyRef).onDestroy(() => view?.removeEventListener('languagechange', follow));
+  }
+
+  /** The message for key in the current language; {name} placeholders are filled from params. */
+  readonly t = (key: MessageKey, params?: Record<string, string | number>): string => {
+    const text = MESSAGES[this.lang()][key];
+    return params
+      ? text.replace(/\{(\w+)\}/g, (match, name: string) => `${params[name] ?? match}`)
+      : text;
+  };
+}
+
+const isLang = (value: string | null | undefined): value is Lang => LANGS.includes(value as Lang);
+
+/** The first of the device's preferred languages the app supports, else German. */
+export function deviceLang(languages = globalThis.navigator?.languages ?? []): Lang {
+  for (const tag of languages) {
+    const base = tag.split('-')[0].toLowerCase();
+    const lang = base === 'gsw' ? 'de' : base;
+    if (isLang(lang)) return lang;
+  }
+  return 'de';
+}

@@ -48,6 +48,29 @@ network settings) and accept the certificate warning: the certificate is self-si
   WiFi may isolate devices from each other (common on event and guest networks). A phone
   hotspot usually works.
 
+## Languages
+
+The interface is in German, French and English. The language set in the phone's
+settings decides: the first language in the device's list that the app has (Swiss
+German counts as German), else German. A change in the settings applies at once.
+There is no language picker in the app.
+
+All texts are in `src/app/i18n/messages/`: `de.ts` is the source, `fr.ts` and `en.ts`
+must have the same keys (the build fails otherwise). In a template, inject the
+service and call it:
+
+```ts
+protected readonly t = inject(I18n).t;
+```
+
+```html
+<h1>{{ t('welcome.title') }}</h1>
+<button [attr.aria-label]="t('files.remove', { name: file.name })">…</button>
+```
+
+To add a text, add its key to all three files. Route titles in `app.routes.ts` are
+keys too. The demo answers of the assistant are in `assistant-api.ts`, per language.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
@@ -97,6 +120,73 @@ This keeps watching for changes. To run the tests once and exit:
 ```bash
 npx ng test --watch=false
 ```
+
+## Mobile app (iOS and Android)
+
+The same Angular app also runs as the native app "myCSS", wrapped with
+[Capacitor](https://capacitorjs.com/). The native projects are in `ios/` and `android/`;
+`capacitor.config.ts` holds the app ID, the name and the plugin settings.
+
+Requires Xcode (iOS) or Android Studio (Android). After every change to the Angular
+code, build it and copy it into the native projects; the app runs this copy, not the
+development server:
+
+```bash
+npm run cap:sync      # both platforms
+npm run ios           # build, copy, and open the project in Xcode
+npm run android       # build, copy, and open the project in Android Studio
+```
+
+In Xcode, pick a simulator or a connected iPhone next to the Run button, then press ⌘R.
+A real iPhone also needs your Apple developer team under *Signing & Capabilities*.
+
+To have the iOS simulator follow your changes without Xcode, run:
+
+```bash
+npm run ios:live
+```
+
+It builds everything once and starts the app in the simulator. After that, every saved
+change in `src/`, `public/`, `angular.json`, `capacitor.config.ts` or the native code in
+`ios/App/App/` builds the Angular app, copies it into the iOS project, builds the iOS app
+and restarts it, in a few seconds. Stop it with Ctrl+C. It uses the booted iPhone
+simulator, else boots the first one; pick another with
+`IOS_SIMULATOR="iPhone 17 Pro" npm run ios:live` (a name or a UDID).
+
+What is different in the app (only there, the browser is unchanged):
+
+- The keyboard: the assistant page ends above it, so the text row stays visible
+  (`src/app/native.ts`, `@capacitor/keyboard`).
+- When the microphone is blocked, the hint points to the phone's settings
+  (`mic.howTo.iosApp`, `mic.howTo.androidApp`).
+- A sent file opens in the app's own viewer instead of a new browser tab.
+- iOS shows its own dialogs (file picker, microphone prompt) in German, French or
+  English: the languages are declared in `ios/App/App/Info.plist`, the microphone text
+  is in `ios/App/App/*.lproj/InfoPlist.strings`.
+- App icon: `ios/App/App/Assets.xcassets/AppIcon.appiconset/` and
+  `android/app/src/main/res/mipmap-*`; launch screen: `Splash.imageset` and
+  `android/app/src/main/res/drawable*/splash.png`.
+
+The iOS simulator treats the Mac's keyboard as a connected hardware keyboard and then
+hides the on-screen keyboard. To see it, press ⌘K in the simulator (*Device → Keyboard
+→ Toggle Software Keyboard*).
+
+### UI tests in Xcode
+
+`ios/App/AppUITests/` taps through the app as a user would, in German: welcome screen,
+help sheet, typing and sending, the keyboard, recording, attaching and opening a photo.
+Run them with ⌘U in Xcode, or:
+
+```bash
+cd ios/App
+xcrun simctl addmedia booted photo.jpg   # once: a photo for the attachment test
+xcodebuild test -project App.xcodeproj -scheme App \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
+```
+
+Without `OS=`, xcodebuild takes the newest installed iOS, which may not have that
+simulator. `xcodebuild -project App.xcodeproj -scheme App -showdestinations` lists the
+ones there are.
 
 ## Running end-to-end tests
 
