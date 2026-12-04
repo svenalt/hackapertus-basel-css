@@ -25,3 +25,9 @@ build/
 .DS_Store
 .idea/
 .vscode/
+
+# Evaluation output (commit final runs with git add -f)
+src/eval/results/
+
+# Converted Apertus models (several GB; recreate with src/apertus/convert_v15_to_mlx.py)
+models/
