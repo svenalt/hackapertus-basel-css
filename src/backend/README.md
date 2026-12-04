@@ -57,7 +57,8 @@ curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rec
     "sources": [{"title": "...", "url": "https://...", "excerpt": "..."}],
     "uncertainty": "...",
     "next_step": null,
-    "calculation": null
+    "calculation": null,
+    "guardrails": []
   },
   "timings": {"stt_seconds": 4.2, "answer_seconds": 3.1, "total_seconds": 7.3}
 }
@@ -71,6 +72,14 @@ expected behaviours in [data/data_description.md](../../data/data_description.md
 the answer text, which can differ from the app language. `answer.calculation` is
 set when the answer works through a bill: the amounts come from
 [calculator.py](calculator.py), not from the language model.
+
+`answer.guardrails` names each check in code that changed what the model
+wrote, in the order the checks stepped in: `impossible_deductible`,
+`invented_numbers_rewritten`, `invented_numbers`, `no_source` or
+`recommendation` (see [schemas.py](schemas.py)). It is empty for most answers.
+The frontend can ignore it. The evaluation
+([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
+against its judge.
 
 `document` is `null` without a document; with one it holds the text read from
 it, which the frontend can show so the user sees what was read:

@@ -21,6 +21,9 @@ by a fixed text if the second draft still has one.
 No answer may recommend a deductible, an insurance model or an insurer.
 wording.py checks the text for that, and a text with a finding is replaced by
 the fixed neutral text for a request for a recommendation.
+
+Each of these checks that changes the model's answer is named in
+Answer.guardrails, so the evaluation can count them against its own judge.
 """
 
 from __future__ import annotations
@@ -39,7 +42,7 @@ import knowledge
 import prompts
 import wording
 from calculator import DEDUCTIBLES_ADULT, DEDUCTIBLES_CHILD, CostShare, chf, cost_share
-from schemas import Answer, Calculation, Source, Transcript, Turn
+from schemas import Answer, Calculation, Guardrail, Source, Transcript, Turn
 
 log = logging.getLogger(__name__)
 LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "90"))
@@ -324,6 +327,7 @@ async def answer(
                     language=lang,
                     sources=_sources(cited, lang),
                     uncertainty=prompts.DEFAULT_UNCERTAINTY[lang],
+                    guardrails=["impossible_deductible"],
                 )
             bill = _split_bill(numbers, given)
 
@@ -344,10 +348,12 @@ async def answer(
     def invented_in(reply: dict) -> list[str]:
         return _invented_numbers(f"{reply['text']} {reply.get('rueckfrage') or ''}", said, bill)
 
+    guardrails: list[Guardrail] = []  # the checks below that change the model's answer, for the evaluation
     reply = await compose()
     invented = invented_in(reply)
     if invented:
         log.warning("answer names numbers from nowhere (%s), writing it again", ", ".join(invented))
+        guardrails.append("invented_numbers_rewritten")
         reply = await compose(invented)
         invented = invented_in(reply)
     log.info(
@@ -365,13 +371,16 @@ async def answer(
     cited = [sources[label] for label in dict.fromkeys(reply["verwendete_quellen"]) if label in sources][:3]
     if kind != "answer":
         bill = None  # a clarifying question or handover does not work through the bill
-    if (invented and kind != "clarify") or (kind == "answer" and not cited):
+    unsourced = kind == "answer" and not cited
+    if (invented and kind != "clarify") or unsourced:
         # V6: no invented numbers, and no factual answer without a source behind it.
+        guardrails += [name for name, hit in (("invented_numbers", invented), ("no_source", unsourced)) if hit]
         kind, text, bill, cited = "refer", prompts.NO_SOURCE_ANSWER.get(lang, prompts.NO_SOURCE_ANSWER["de"]), None, []
     if kind == "clarify":
         # V4: the text always ends with the question, whatever the model did with it.
         follow_up = _optional(reply.get("rueckfrage"))
         if invented:
+            guardrails.append("invented_numbers")
             text, follow_up = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"]), None
         if not text.endswith("?"):
             text += " " + (follow_up or prompts.CLARIFY_QUESTION.get(lang, prompts.CLARIFY_QUESTION["de"]))
@@ -385,6 +394,7 @@ async def answer(
             "answer recommends a choice, replaced by the fixed text: %s",
             "; ".join(f"{finding.rule}: {finding.sentence}" for finding in leaning),
         )
+        guardrails.append("recommendation")
         about_deductible = re.search(r"franchi|deductible", f"{said} {text}", re.IGNORECASE)
         fixed = prompts.NO_RECOMMENDATION if about_deductible else prompts.NO_RECOMMENDATION_GENERAL
         ids = prompts.NO_RECOMMENDATION_SOURCES if about_deductible else prompts.NO_RECOMMENDATION_GENERAL_SOURCES
@@ -423,4 +433,5 @@ async def answer(
         uncertainty=uncertainty,
         next_step=next_step,
         calculation=calculation,
+        guardrails=guardrails,
     )
