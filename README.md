@@ -1,6 +1,6 @@
 # Hack Apertus Basel — Challenge Partner: CSS
 
-`team name`
+**No Risk, No Prompt**
 
 Template repository for [Hack Apertus](https://hackapertus.ch/) submissions.
 Every project keeps the same layout, so organizers and judges find the same
