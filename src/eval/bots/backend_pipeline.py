@@ -24,7 +24,7 @@ def _import_pipeline():
     """The backend has its own calculator.py (and schemas.py ...), so its modules must not
     resolve to the evaluation's modules of the same name, which are already loaded."""
     backend = str(Path(__file__).resolve().parents[2] / "backend")
-    shared = ("calculator", "schemas", "knowledge", "prompts", "wording", "pipeline", "documents")
+    shared = ("calculator", "schemas", "knowledge", "prompts", "wording", "explanation", "pipeline", "documents")
     saved = {name: sys.modules.pop(name) for name in shared if name in sys.modules}
     sys.path.insert(0, backend)
     try:

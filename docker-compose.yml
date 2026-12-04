@@ -8,8 +8,12 @@
 services:
   frontend:
     build: src/frontend
+    # BIND_ADDRESS (from .env): 127.0.0.1 = this computer only (default),
+    # 0.0.0.0 = every device on the network. 8080 is HTTP; 8443 is HTTPS with a
+    # self-signed certificate, needed for the microphone on other devices.
     ports:
-      - "8080:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:8080:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:8443:443"
     depends_on:
       - api
 
@@ -22,7 +26,7 @@ services:
       # Inside the compose network the STT service is reached by its service name.
       STT_URL: http://stt:8001
     ports:
-      - "8000:8000"
+      - "${BIND_ADDRESS:-127.0.0.1}:8000:8000"
     depends_on:
       - stt
 

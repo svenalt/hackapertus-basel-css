@@ -30,6 +30,16 @@ host does not reach it. Without that key, the API in the container (marked by
 `CSS_APP_IN_CONTAINER`, set in the Dockerfile) uses `apertus` when `LLM_API_KEY` is set,
 else `dummy`, and logs a warning.
 
+The app is also served over HTTPS at https://localhost:8443, with a self-signed
+certificate that the frontend container creates when it starts. By default the ports 8080,
+8443 and 8000 are open only on this computer. To reach the app from other devices on the
+network, set `BIND_ADDRESS=0.0.0.0` in `.env`. On a phone on the same Wi-Fi, open
+`https://<computer's IP>:8443` and accept the certificate warning once: browsers allow the
+microphone only over HTTPS (or on `localhost`), so on plain `http://…:8080` it is blocked.
+To use your own certificate instead (for example one from `mkcert` that the phone trusts),
+mount a folder with `cert.pem` and `key.pem` at `/etc/nginx/certs` in the `frontend`
+service.
+
 This API alone as a container, the same image for laptop, Swiss cloud VM, Kubernetes or on-premises:
 
 ```bash
@@ -101,7 +111,9 @@ expected behaviours in [data/data_description.md](../../data/data_description.md
 `transcript` is `null` for a text question. `answer.language` is the language of
 the answer text, which can differ from the app language. `answer.calculation` is
 set when the answer works through a bill: the amounts come from
-[calculator.py](calculator.py), not from the language model.
+[calculator.py](calculator.py), not from the language model. The text of such
+an answer is the calculation steps from [explanation.py](explanation.py), and
+`answer.uncertainty` is the sentence on what the calculation assumes.
 
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
@@ -227,11 +239,31 @@ documents only (challenge rule on external services).
    of CHF 370.
 4. **Answer.** A second call to the model gets the whole knowledge base
    ([kb/](kb), 26 entries, about 19 000 characters) in its system prompt, decides the
-   behaviour (answer, clarify, refuse, refer) and writes the text with the
-   computed amounts. There is no retrieval step: the knowledge base is small,
+   behaviour (answer, clarify, refuse, refer) and writes the text, except
+   for the steps of a calculation (next point). There is no retrieval step: the knowledge base is small,
    the gateway caches the unchanged prompt prefix, and nothing can be missed
    because a dialect transcript or a French question did not match German text.
-5. **Checks in code** ([pipeline.py](pipeline.py)):
+5. **Calculation steps in code.** When a bill was split and the behaviour is
+   `answer`, the text is not the model's: [explanation.py](explanation.py)
+   puts it together from fixed sentences in German, French, Italian and
+   English, chosen from the calculator's result alone. One sentence each says
+   what goes to the deductible (none, used up before, the bill within what is
+   open, or the open part first), what the co-payment is (10 %, limited by the
+   cap, or none because the cap was reached), the total for the person and
+   the insurer, and what is still open for the next bills: the rest of the
+   deductible, or how far it is to the cap. The assumptions of the calculation
+   become `answer.uncertainty`, and the sources are the three entries the
+   sentences rest on. The model wrote this explanation before, and with
+   correct amounts its reasoning was wrong in four cases of the evaluation
+   (B02, E06, E07, E08) over two runs: "Da die Franchise bereits erreicht ist" for a bill within the
+   deductible, a paid deductible subtracted again, "soit 200 francs ? Non,
+   ...". The answer call is streamed and ends at the `text` field, since
+   nothing after it is used: 3 to 5 s instead of 14 to 16 s.
+   In a follow-up turn after the person heard the steps, the model's text is
+   kept if it answers another question; the steps come again if the model
+   asks for them with the one word `RECHENWEG` or if its text names what the
+   person or the insurer pays.
+6. **Checks in code** ([pipeline.py](pipeline.py)):
    - With the answer, the model says what the person wants (`anliegen`):
      medical advice (what to do about symptoms, a diagnosis, a treatment, a
      medication, whether to see a doctor, also when the person makes that
@@ -369,6 +401,12 @@ Known limits:
   ([test_wording_cases.json](tests/test_wording_cases.json)), so new phrasings will
   still slip through, most likely outside German. A false alarm only costs the
   model's own wording.
+- **Calculation steps.** A first question that names a bill and a deductible
+  and asks about something else as well ("... zählt das auch bei einem
+  Unfall?") gets the steps only: the model's text is not used next to them,
+  because it cannot be checked for a wrong reason given in words. The steps
+  take the same assumptions as the calculator: no hospital contribution, no
+  higher co-payment for original drugs.
 - **Deductible check.** It rests on the amount the model labels as the
   deductible. It only rejects an amount the person said, next to the word
   Franchise, franchigia or deductible.
