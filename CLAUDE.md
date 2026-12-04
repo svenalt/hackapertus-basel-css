@@ -23,7 +23,7 @@ Where the information is:
 | Screenshots of the myCSS app login screen | `screenshots/` |
 | Whole app in containers (frontend, API, speech-to-text): `docker compose up --build` | `docker-compose.yml`; explained in `src/backend/README.md` (Run). With the iOS simulator too (Mac with Xcode): `scripts/start.sh` |
 | Settings and keys: `scripts/setup_env.sh` creates the git-ignored `.env` at the repo root from `.env.example` | `.env.example`; script described in `README.md` (Environment); backend variables in `src/backend/README.md` |
-| Pitch animation (19 s, how a customer uses the app): open in a browser, keys in the comment at its top | `docs/pitch_animation.html` |
+| Pitch animation (1 min 49 s: how a customer uses the app, how an answer is produced, evaluation, where it runs): open in a browser, keys and scene lengths in the comment at its top | `docs/pitch_animation.html` |
 | Ideas not developed yet | `IDEAS.md` |
 
 Update this map when you add, move or remove a folder or an entry-point file.
