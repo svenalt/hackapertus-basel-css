@@ -50,6 +50,7 @@ def respond(text=None, audio_path=None, language=None):
         "sources": [{"title": s.title, "url": s.url} for s in answer.sources],
         "behavior": answer.type,
         "amounts": {"customer": calc.insured_pays_chf, "insurer": calc.insurer_pays_chf} if calc else None,
+        "guardrails": list(answer.guardrails),  # the backend checks that changed the answer, compared with the judge
         "meta": {
             "model": f"backend pipeline: {os.environ.get('LLM_NAME', 'apertus-v1-5-70b')}",
             "language": answer.language,
