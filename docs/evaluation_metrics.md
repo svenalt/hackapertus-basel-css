@@ -44,6 +44,8 @@ The criteria come from two CSS sources:
 
 The bill lines are given in the question text.
 
+**Note on authorship:** CSS provides the bills, which print the expected amounts, and the requirements (challenge_description.md lines 41, 49, 116 and 133, quoted word for word in `css_expected`). CSS does **not** provide a customer question. The B01/B02 questions are written by the team (`question_author: team`). CSS also asks for a *spoken* question, with the explanation in Swiss German. Our cases are written Standard German until a dialect recording exists.
+
 | Suite | File | Cases | Counts for |
 | --- | --- | --- | --- |
 | `official` | `test_cases.json` | Q01–Q10 | V1–V6, CALC, U (CSS test set) |

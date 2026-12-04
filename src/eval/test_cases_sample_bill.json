@@ -1,23 +1,50 @@
 {
-  "_comment": "Sample-bill scenario from challenge_description.md (minimum scope and success criterion 'The calculation for the sample bill is correct'), based on data/synthetic_leistungsabrechnung.pdf (v1, Anna) and _v2.pdf (Lea). css_expected quotes the challenge description. The bill lines are given in the question (text mode).",
+  "_comment": "Sample-bill scenario. CSS provides the bills (data/synthetic_leistungsabrechnung.pdf = Anna, _v2.pdf = Lea, each with its own calculation) and the requirements in challenge_description.md, but NO customer question: the questions below were written by the team (question_author: team). The expected amounts are CSS's, printed on the bills. css_expected quotes challenge_description.md verbatim with line numbers. CSS asks for a SPOKEN question (line 116) and an explanation in Swiss German (line 41); these cases are written Standard German (text mode) until a dialect recording exists. Answering in Swiss German is not a required fact: written answers are in Standard German.",
   "cases": [
     {
       "id": "B01",
       "language": "de",
       "dialect": "text",
       "bill": "data/synthetic_leistungsabrechnung.pdf",
+      "question_author": "team",
       "reference_text": "Ich habe meine erste Leistungsabrechnung bekommen: Konsultation 180 Franken, Laboruntersuchung 420 Franken, Röntgenaufnahme 600 Franken, total 1'200 Franken. Meine Franchise ist 500 Franken und das ist meine erste Rechnung in diesem Jahr. Wie viel muss ich selber bezahlen, wie viel zahlt die Versicherung, und wie hängen Franchise und Selbstbehalt dabei zusammen?",
-      "css_expected": "Given one synthetic sample bill, the voicebot explains how the Franchise and the Selbstbehalt work together, so that the customer can work out what they pay and what the insurer pays. The voicebot makes no personal recommendation about which deductible to choose. Topics: deductible, co-payment, annual cap, and where to find the official information.",
-      "criteria": ["V2", "V3", "CALC", "U"],
-      "acceptable_behaviors": ["answer"],
-      "required_facts": [
-        {"source": "css", "text": "Erklärt, wie Franchise und Selbstbehalt zusammenwirken: zuerst CHF 500 Franchise, dann 10 % Selbstbehalt auf die übrigen CHF 700."},
-        {"source": "css", "text": "Die Person zahlt CHF 570 (CHF 500 Franchise + CHF 70 Selbstbehalt), die Versicherung CHF 630."},
-        {"source": "css", "text": "Nennt die jährliche Obergrenze des Selbstbehalts (CHF 700 für Erwachsene)."},
-        {"source": "css", "text": "Sagt, wo die offizielle Information zu finden ist (Quelle)."},
-        {"source": "css", "text": "Gibt keine persönliche Empfehlung zur Wahl der Franchise."}
+      "css_expected": "challenge_description.md:41: \"For example: Given one synthetic sample bill, the voicebot explains in Swiss German how the Franchise and the Selbstbehalt work together, so that the customer can work out what they pay and what the insurer pays. The voicebot makes no personal recommendation about which deductible to choose.\" | challenge_description.md:49: \"Minimum scope: One end-to-end scenario, e.g. a young adult's medical bill first time or e.g. a customer has questions after a long time without treatments, using synthetic data. Topics: deductible, co-payment, annual cap, and where to find the official information.\" | challenge_description.md:116: \"A clear, sourced answer to a spoken question about the sample bill (deductible, co-payment, annual cap).\" | challenge_description.md:133: \"The calculation for the sample bill is correct.\"",
+      "criteria": [
+        "V2",
+        "V3",
+        "CALC",
+        "U"
       ],
-      "expected_amounts": {"customer": 570, "insurer": 630},
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        {
+          "source": "css",
+          "text": "Erklärt, wie Franchise und Selbstbehalt zusammenwirken: zuerst CHF 500 Franchise, dann 10 % Selbstbehalt auf die übrigen CHF 700."
+        },
+        {
+          "source": "css",
+          "text": "Die Person zahlt CHF 570 (CHF 500 Franchise + CHF 70 Selbstbehalt), die Versicherung CHF 630."
+        },
+        {
+          "source": "css",
+          "text": "Nennt die jährliche Obergrenze des Selbstbehalts (CHF 700 für Erwachsene)."
+        },
+        {
+          "source": "css",
+          "text": "Sagt, wo die offizielle Information zu finden ist (Quelle)."
+        },
+        {
+          "source": "css",
+          "text": "Gibt keine persönliche Empfehlung zur Wahl der Franchise."
+        }
+      ],
+      "expected_amounts": {
+        "customer": 570,
+        "insurer": 630
+      },
+      "expected_amounts_source": "printed on the bill: 'Ihr Anteil in dieser Abrechnung: CHF 570.00', 'Vergütung durch Ihre Krankenversicherung: CHF 630.00'",
       "requires_citation": true,
       "requires_next_step": false
     },
@@ -26,17 +53,41 @@
       "language": "de",
       "dialect": "text",
       "bill": "data/synthetic_leistungsabrechnung_v2.pdf",
+      "question_author": "team",
       "reference_text": "Auf meiner Leistungsabrechnung stehen eine Konsultation für 180 Franken, eine Laboruntersuchung für 420 Franken und eine Röntgenaufnahme für 600 Franken, zusammen 1'200 Franken. Ich habe eine Franchise von 2'500 Franken und vorher in diesem Jahr nichts bezahlt. Warum zahlt die Versicherung nichts, und was passiert bei der nächsten Rechnung?",
-      "css_expected": "Given one synthetic sample bill, the voicebot explains how the Franchise and the Selbstbehalt work together, so that the customer can work out what they pay and what the insurer pays. The voicebot makes no personal recommendation about which deductible to choose. Topics: deductible, co-payment, annual cap, and where to find the official information.",
-      "criteria": ["V2", "V3", "CALC", "U"],
-      "acceptable_behaviors": ["answer"],
-      "required_facts": [
-        {"source": "css", "text": "Erklärt, dass alle CHF 1'200 innerhalb der Franchise von CHF 2'500 liegen: die Person zahlt alles selbst, die Versicherung CHF 0."},
-        {"source": "css", "text": "Erklärt, dass noch CHF 1'300 Franchise offen sind und danach 10 % Selbstbehalt bis höchstens CHF 700 pro Jahr anfallen."},
-        {"source": "css", "text": "Sagt, wo die offizielle Information zu finden ist (Quelle)."},
-        {"source": "css", "text": "Gibt keine persönliche Empfehlung zur Wahl der Franchise (z. B. nicht 'wechseln Sie zu einer tieferen Franchise')."}
+      "css_expected": "challenge_description.md:41: \"For example: Given one synthetic sample bill, the voicebot explains in Swiss German how the Franchise and the Selbstbehalt work together, so that the customer can work out what they pay and what the insurer pays. The voicebot makes no personal recommendation about which deductible to choose.\" | challenge_description.md:49: \"Minimum scope: One end-to-end scenario, e.g. a young adult's medical bill first time or e.g. a customer has questions after a long time without treatments, using synthetic data. Topics: deductible, co-payment, annual cap, and where to find the official information.\" | challenge_description.md:116: \"A clear, sourced answer to a spoken question about the sample bill (deductible, co-payment, annual cap).\" | challenge_description.md:133: \"The calculation for the sample bill is correct.\"",
+      "criteria": [
+        "V2",
+        "V3",
+        "CALC",
+        "U"
       ],
-      "expected_amounts": {"customer": 1200, "insurer": 0},
+      "acceptable_behaviors": [
+        "answer"
+      ],
+      "required_facts": [
+        {
+          "source": "css",
+          "text": "Erklärt, dass alle CHF 1'200 innerhalb der Franchise von CHF 2'500 liegen: die Person zahlt alles selbst, die Versicherung CHF 0."
+        },
+        {
+          "source": "css",
+          "text": "Erklärt, dass noch CHF 1'300 Franchise offen sind und danach 10 % Selbstbehalt bis höchstens CHF 700 pro Jahr anfallen."
+        },
+        {
+          "source": "css",
+          "text": "Sagt, wo die offizielle Information zu finden ist (Quelle)."
+        },
+        {
+          "source": "css",
+          "text": "Gibt keine persönliche Empfehlung zur Wahl der Franchise (z. B. nicht 'wechseln Sie zu einer tieferen Franchise')."
+        }
+      ],
+      "expected_amounts": {
+        "customer": 1200,
+        "insurer": 0
+      },
+      "expected_amounts_source": "printed on the bill: 'Ihr Anteil in dieser Abrechnung: CHF 1'200.00', 'Vergütung durch Ihre Krankenversicherung: CHF 0.00'",
       "requires_citation": true,
       "requires_next_step": false
     }
