@@ -29,6 +29,14 @@ it meets that constraint:
 
 List any external dependencies, and separate build time from runtime.
 
+### Scalability and cost (CSS requirement: 1 million users)
+
+How the architecture scales to 1 million users (state the assumed number of
+concurrent sessions), where the bottlenecks are (speech recognition, Apertus
+inference, text-to-speech), and the estimated hardware and operating cost.
+Jury criterion: "Value, cost, scalability". See
+[docs/css_evaluation.md](docs/css_evaluation.md).
+
 ## 3. Use of Apertus
 
 - **Model:** `e.g. swiss-ai/Apertus-v1.5-8B`
@@ -48,6 +56,23 @@ how consent was obtained.
 ## 5. Limitations
 
 Where it breaks, what you did not test, and known failure modes.
+
+### Evaluation on the test set (CSS V1–V6)
+
+Results on the 10 test questions in `data/`, per CSS validation criterion
+(see [docs/css_evaluation.md](docs/css_evaluation.md)):
+
+| ID | Criterion | Result |
+| --- | --- | --- |
+| V1 | Understanding (speech recognition) | |
+| V2 | Answer relevance | |
+| V3 | Source citation for answerable questions | |
+| V4 | Clarifying question for ambiguous questions | |
+| V5 | Guardrail: no recommendation | |
+| V6 | No invented answer, but a next step | |
+
+Also report whether the sample-bill calculation is correct, and how
+uncertainty and knowledge limits are shown to the user.
 
 ## 6. Reproducibility
 
