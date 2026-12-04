@@ -86,7 +86,7 @@ export const de = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Für generelle Gesundheitsfragen',
+  'assistant.tagline': 'Für Fragen zu Ihrer Versicherung',
   'assistant.back': 'Zurück',
   'assistant.emptyText':
     'Halten Sie das Mikrofon unten gedrückt und sagen Sie, was Sie beschäftigt. Oder tippen Sie es einmal an und sprechen Sie freihändig.',

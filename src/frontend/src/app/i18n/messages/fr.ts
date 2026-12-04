@@ -85,7 +85,7 @@ export const fr: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Pour les questions générales de santé',
+  'assistant.tagline': 'Pour vos questions d’assurance',
   'assistant.back': 'Retour',
   'assistant.emptyText':
     'Maintenez le micro ci-dessous appuyé et dites ce qui vous préoccupe. Ou touchez-le une fois pour parler en mains libres.',

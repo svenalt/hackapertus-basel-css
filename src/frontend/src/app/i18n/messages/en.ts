@@ -85,7 +85,7 @@ export const en: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'For general health questions',
+  'assistant.tagline': 'For questions about your insurance',
   'assistant.back': 'Back',
   'assistant.emptyText':
     'Hold the microphone below and say what’s on your mind. Or tap it once to speak hands-free.',
