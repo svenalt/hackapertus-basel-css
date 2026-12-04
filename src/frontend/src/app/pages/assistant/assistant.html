@@ -129,6 +129,35 @@
                         {{ t('help.medical') }}
                       </a>
                     }
+                    @if (m.turnId && m.shown >= m.text.length) {
+                      <!-- A tap on a thumb keeps the keyboard up: closing it (the body's
+                           pointerdown) moves the chat, and the tap would miss the thumb. -->
+                      <div
+                        class="rating pop"
+                        role="group"
+                        [attr.aria-label]="t('chat.rate.label')"
+                        (pointerdown)="$event.stopPropagation(); $event.preventDefault()"
+                      >
+                        <button
+                          mat-icon-button
+                          [class.is-on]="m.rating === 'up'"
+                          [attr.aria-label]="t('chat.rate.up')"
+                          [attr.aria-pressed]="m.rating === 'up'"
+                          (click)="rate(m, 'up')"
+                        >
+                          <mat-icon [class.filled]="m.rating === 'up'">thumb_up</mat-icon>
+                        </button>
+                        <button
+                          mat-icon-button
+                          [class.is-on]="m.rating === 'down'"
+                          [attr.aria-label]="t('chat.rate.down')"
+                          [attr.aria-pressed]="m.rating === 'down'"
+                          (click)="rate(m, 'down')"
+                        >
+                          <mat-icon [class.filled]="m.rating === 'down'">thumb_down</mat-icon>
+                        </button>
+                      </div>
+                    }
                   </div>
                 }
               </div>

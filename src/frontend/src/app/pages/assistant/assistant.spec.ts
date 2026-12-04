@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject } from 'rxjs';
 import { routes } from '../../app.routes';
 import { I18n } from '../../i18n/i18n';
-import { AssistantApi, Question, Reply } from './assistant-api';
+import { AssistantApi, Question, Rating, RatingDetails, Reply } from './assistant-api';
 import { fileTypeOf } from './assistant';
 import { formatDuration, liveIssue, micErrorOf, recordingIssue, toBars } from './recorder';
 
@@ -14,8 +16,10 @@ class FakeApi {
       transcript: 'text' in question ? question.text : 'gesprochen',
       answer: 'Eine Antwort.',
       offerHotline: false,
+      turnId: 'turn-1',
     };
   });
+  rate = vi.fn(async (_turnId: string, _rating: Rating, _details?: RatingDetails) => {});
   newConversation = vi.fn();
 }
 
@@ -306,6 +310,157 @@ describe('Assistant', () => {
     await harness.fixture.whenStable();
     expect(el.querySelector('.pending-files')).toBeNull();
     expect(revoke).toHaveBeenCalledWith(expect.stringMatching(/^blob:/));
+  });
+
+  /** Asks a typed question and waits until the answer is written out; returns its thumbs. */
+  async function answered(harness: RouterTestingHarness, el: HTMLElement) {
+    await switchToText(harness, el);
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Was ist eine Franchise?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('.rating')).not.toBeNull();
+    });
+    const [up, down] = el.querySelectorAll<HTMLButtonElement>('.rating button');
+    return { up, down };
+  }
+
+  /** Stands in for the rating sheet: close() ends it with what the person sent, or nothing. */
+  function fakeRatingSheet() {
+    const closed = new Subject<RatingDetails | undefined>();
+    const close = vi.fn((details?: RatingDetails) => {
+      closed.next(details);
+      closed.complete();
+    });
+    const open = vi.spyOn(TestBed.inject(MatBottomSheet), 'open').mockReturnValue({
+      afterDismissed: () => closed,
+      dismiss: close,
+    } as unknown as MatBottomSheetRef);
+    return { open, close };
+  }
+
+  const lastToast = () => [...document.querySelectorAll('.ka-toast')].at(-1)?.textContent ?? '';
+
+  it('offers thumbs below a written-out answer and sends a rating up at once', async () => {
+    const { harness, el } = await open();
+    const sheet = fakeRatingSheet();
+    const { up, down } = await answered(harness, el);
+    expect(el.querySelector('.rating')?.getAttribute('aria-label')).toBe('Antwort bewerten');
+    expect([up.getAttribute('aria-label'), down.getAttribute('aria-label')]).toEqual([
+      'Hilfreich',
+      'Nicht hilfreich',
+    ]);
+    expect([up.getAttribute('aria-pressed'), down.getAttribute('aria-pressed')]).toEqual([
+      'false',
+      'false',
+    ]);
+
+    up.click();
+    await harness.fixture.whenStable();
+    expect(api.rate).toHaveBeenCalledExactlyOnceWith('turn-1', 'up', undefined);
+    expect(up.getAttribute('aria-pressed')).toBe('true');
+    expect(up.querySelector('mat-icon')?.classList).toContain('filled');
+    expect(sheet.open).not.toHaveBeenCalled();
+
+    // The same thumb again sends nothing new.
+    up.click();
+    await harness.fixture.whenStable();
+    expect(api.rate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the keyboard up for a tap on a thumb, so the chat does not move under the finger', async () => {
+    const { harness, el } = await open();
+    const { up } = await answered(harness, el);
+    el.querySelector<HTMLInputElement>('#ka-draft')!.focus();
+    await harness.fixture.whenStable();
+    const tap = new Event('pointerdown', { bubbles: true, cancelable: true });
+    up.dispatchEvent(tap);
+    await harness.fixture.whenStable();
+    expect(tap.defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('ka-draft');
+    expect(el.querySelector('.text-row.is-typing')).not.toBeNull();
+  });
+
+  it('sends a rating down at once and the reason when the person gives one', async () => {
+    const { harness, el } = await open();
+    const sheet = fakeRatingSheet();
+    const { up, down } = await answered(harness, el);
+
+    down.click();
+    await harness.fixture.whenStable();
+    expect(api.rate).toHaveBeenCalledExactlyOnceWith('turn-1', 'down', undefined);
+    expect(sheet.open).toHaveBeenCalledTimes(1);
+    expect(sheet.open.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        panelClass: 'ka-rating-panel',
+        ariaLabel: 'Was war nicht hilfreich?',
+      }),
+    );
+    expect([up.getAttribute('aria-pressed'), down.getAttribute('aria-pressed')]).toEqual([
+      'false',
+      'true',
+    ]);
+
+    sheet.close({ reason: 'wrong', comment: 'Der Betrag stimmt nicht.' });
+    await harness.fixture.whenStable();
+    expect(api.rate).toHaveBeenLastCalledWith('turn-1', 'down', {
+      reason: 'wrong',
+      comment: 'Der Betrag stimmt nicht.',
+    });
+    expect(lastToast()).toContain('Danke für Ihre Rückmeldung');
+  });
+
+  it('keeps the rating down when the sheet is closed without a reason', async () => {
+    const { harness, el } = await open();
+    const sheet = fakeRatingSheet();
+    const { down } = await answered(harness, el);
+    down.click();
+    sheet.close();
+    await harness.fixture.whenStable();
+    expect(api.rate).toHaveBeenCalledTimes(1);
+    expect(down.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('closes the rating sheet first on a back press', async () => {
+    const { harness, el } = await open();
+    const sheet = fakeRatingSheet();
+    const { down } = await answered(harness, el);
+    down.click();
+    await harness.fixture.whenStable();
+    expect(await TestBed.inject(Router).navigateByUrl('/')).toBe(false);
+    expect(sheet.close).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(Router).url).toBe('/assistent');
+  });
+
+  it('takes the thumb back and says so when the rating cannot be sent', async () => {
+    api.rate.mockRejectedValueOnce(new Error('POST /feedback failed with 502'));
+    const { harness, el } = await open();
+    const { up } = await answered(harness, el);
+    up.click();
+    await vi.waitFor(async () => {
+      await harness.fixture.whenStable();
+      expect(up.getAttribute('aria-pressed')).toBe('false');
+    });
+    expect(lastToast()).toContain('Die Bewertung konnte nicht gesendet werden');
+  });
+
+  it('offers no rating for a reply that did not come from the backend', async () => {
+    api.ask.mockRejectedValueOnce(new Error('POST /ask failed with 502'));
+    const { harness, el } = await open();
+    await switchToText(harness, el);
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Was ist eine Franchise?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('.ai .bubble.bot p')?.textContent?.trim()).toMatch(/noch einmal\.$/);
+    });
+    expect(el.querySelector('.rating')).toBeNull();
   });
 
   it('goes back from text input to voice only, without leaving', async () => {

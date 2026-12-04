@@ -43,6 +43,22 @@ export const fr: Messages = {
   'chat.showText': 'Afficher le texte',
   'chat.hideText': 'Masquer le texte',
   'chat.error': 'Désolé, cela n’a pas fonctionné. Veuillez réessayer.',
+  'chat.rate.label': 'Évaluer la réponse',
+  'chat.rate.up': 'Utile',
+  'chat.rate.down': 'Pas utile',
+  'chat.rate.title': 'Qu’est-ce qui n’était pas utile ?',
+  'chat.rate.reason.wrong': 'La réponse est fausse',
+  'chat.rate.reason.not_understood': 'Ma question n’a pas été comprise',
+  'chat.rate.reason.unclear': 'La réponse n’est pas claire',
+  'chat.rate.reason.no_answer': 'Je n’ai pas reçu de réponse',
+  'chat.rate.reason.other': 'Autre chose',
+  'chat.rate.comment': 'Souhaitez-vous ajouter quelque chose ? (facultatif)',
+  'chat.rate.hint':
+    'Veuillez ne pas indiquer de données personnelles telles que votre nom, votre numéro d’assuré ou des données de santé.',
+  'chat.rate.send': 'Envoyer',
+  'chat.rate.close': 'Fermer',
+  'chat.rate.thanks': 'Merci pour votre retour',
+  'chat.rate.failed': 'L’évaluation n’a pas pu être envoyée',
 
   // Assistant: microphone status (title, text)
   'status.idle.title': 'Comment puis-je vous aider ?',

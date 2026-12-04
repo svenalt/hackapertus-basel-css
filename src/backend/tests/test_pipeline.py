@@ -1061,6 +1061,7 @@ def test_question_outside_the_knowledge_base_gets_the_fixed_handover_without_an_
     result = ask("Zahlt die Grundversicherung meine Zahnspange?")
     assert [call["name"] for call in calls] == ["thema"]
     assert (result.type, result.guardrails) == ("refer", ["out_of_scope"])
+    assert result.topic == "leistungsumfang"  # for the interaction records: what the knowledge base lacks
     assert result.text == prompts.OUT_OF_SCOPE["de"]
     assert result.next_step == prompts.OUT_OF_SCOPE_STEP["de"]
     assert result.calculation is None
@@ -1085,7 +1086,7 @@ def test_question_on_a_topic_of_the_answer_step_is_answered(kb, scope_step, monk
     calls = fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag."), scope={**OUTSIDE, "thema": topic})
     result = ask()
     assert [call["name"] for call in calls] == ["thema", "antwort"]
-    assert (result.type, result.guardrails) == ("answer", [])
+    assert (result.type, result.guardrails, result.topic) == ("answer", [], topic)
 
 
 def test_every_topic_of_the_scope_step_is_either_answered_or_handed_over():
@@ -1111,7 +1112,8 @@ def test_failed_scope_step_answers_as_before(kb, scope_step, monkeypatch):
         return reply("Die Franchise ist ein fester Jahresbetrag.")
 
     monkeypatch.setattr(pipeline, "_chat_json", chat_json)
-    assert ask().text == "Die Franchise ist ein fester Jahresbetrag."
+    result = ask()
+    assert (result.text, result.topic) == ("Die Franchise ist ein fester Jahresbetrag.", None)
 
 
 def test_scope_step_sees_the_conversation_and_runs_while_the_numbers_are_copied(kb, scope_step, monkeypatch):
@@ -1136,7 +1138,13 @@ def test_no_scope_step_for_a_question_about_a_document(kb, scope_step, monkeypat
     calls = fake_llm(monkeypatch, reply("Das ist der Selbstbehalt."), scope=OUTSIDE)
     result = asyncio.run(pipeline.answer("Was bedeutet das?", None, None, (), "Leistungsabrechnung Selbstbehalt"))
     assert [call["name"] for call in calls] == ["antwort"]
-    assert result.type == "answer"
+    assert (result.type, result.topic) == ("answer", None)
+
+
+def test_medical_handover_keeps_the_topic_of_the_scope_step(kb, scope_step, monkeypatch):
+    fake_llm(monkeypatch, reply("unused", anliegen="medizinischer_rat"), scope={**OUTSIDE, "thema": "medizinisch"})
+    result = ask("Ich habe seit drei Tagen Fieber, was soll ich tun?")
+    assert (result.guardrails, result.topic) == (["medical_referral"], "medizinisch")
 
 
 def test_fixed_handover_cites_the_contact_entry_of_the_real_knowledge_base(monkeypatch):
