@@ -460,7 +460,7 @@ def _amount(value: Decimal) -> str:
 
 
 def _marked_numbers(text: str) -> set[Decimal]:
-    """The numbers the reading of a photo marked as uncertain ("245.30[?]", documents.READ_SYSTEM rule 4)."""
+    """The numbers the reading of a photo marked as uncertain ("245.30[?]"), if it marks any: documents.READ_SYSTEM no longer asks for it."""
     return {n for match in re.finditer(r"(\d[\d'’ .,]*)\s*\[\?\]", text) for n in _numbers_in(match.group(1))}
 
 

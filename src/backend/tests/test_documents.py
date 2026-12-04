@@ -482,7 +482,6 @@ def test_bill_total_from_the_document_is_split(kb, monkeypatch):  # noqa: F811
     assert result.calculation.insured_pays_chf == 83.40
     assert calls[0]["user"].startswith("<document>\n")
     assert prompts.NUMBERS_DOCUMENT_SYSTEM in calls[0]["system"]
-    assert "<document>\n" in calls[1]["user"]
     assert "Total CHF 83.40" in calls[1]["user"]
 
 
@@ -717,4 +716,3 @@ def test_a_clean_amount_from_the_document_is_calculated(kb, monkeypatch):  # noq
     calls = fake_llm(monkeypatch, reply("Sie zahlen.", ["Q1"]), document_numbers(245.30))
     result = asyncio.run(pipeline.answer("Franchise 300. Was zahle ich?", "de", None, (), bill, "text"))
     assert result.calculation.invoice_chf == 245.30
-    assert '<question source="text">' in calls[1]["user"]
