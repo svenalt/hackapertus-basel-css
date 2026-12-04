@@ -1,0 +1,14 @@
+{
+  "run_datetime": "2026-12-04 21:42",
+  "label": "v2.4 Bug fixes (fix/single-total-and-null-answer)",
+  "bot": "src/eval/bots/backend_pipeline.py",
+  "mode": "text",
+  "suites": "official+bill+extended+capabilities",
+  "runs": 3,
+  "run_dir": "20261204-214216_text_official+bill+extended+capabilities",
+  "commit": "5f90e12",
+  "max_tokens": "default",
+  "model": "backend pipeline: swiss-ai/Apertus-v1.5-70B + swiss-ai/Apertus-v1.5-8B for the numbers (api.inference.cscs.ch)",
+  "workers": 8,
+  "finished": "2026-12-04 21:43"
+}
