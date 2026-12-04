@@ -372,7 +372,8 @@ kann, in der Sprache der Frage; null, wenn kein Kontakt nötig ist
 Angaben, in der Sprache der Frage; sonst null
 - sprache: die Sprache der Frage (de, fr, it, en); Schweizerdeutsch zählt als de; ist sie \
 an der Frage nicht zu erkennen, die APP-SPRACHE
-- text: die Antwort, wie sie vorgelesen wird; soll der Rechenweg einer BERECHNUNG \
+- text: die Antwort, wie sie vorgelesen wird, ohne Quellenangabe (die Quellen nennt das \
+System selbst aus "verwendete_quellen"); soll der Rechenweg einer BERECHNUNG \
 vorgelesen werden, nur das Wort RECHENWEG (Regel 2)
 - unsicherheit: ein kurzer Satz, höchstens 20 Wörter, zu den Grenzen dieser Antwort \
 (Annahmen, Stand, wovon sie abhängt), in der Sprache der Frage, ohne den Text zu \
@@ -429,6 +430,31 @@ def answer_schema(source_labels: list[str]) -> dict:
                 "maxItems": 3,
             },
         },
+    }
+
+
+# The phone call reads the answer aloud while it is written (POST /ask/stream with
+# spoken=true). There the fields come in this order: the gateway follows the order of
+# the schema's properties (checked on 2026-12-04 with Apertus 70B on CSCS), so the
+# answer type and the sources are known before the first sentence. naechster_schritt
+# and unsicherheit are left out: they are not spoken, and the text starts sooner.
+SPOKEN_FIELDS = ("anliegen", "antwortart", "sprache", "verwendete_quellen", "text", "rueckfrage")
+
+SPOKEN_NOTE = (
+    "AM TELEFON: Die Antwort wird Satz für Satz vorgelesen, während du schreibst. Höchstens drei "
+    "kurze Sätze, etwa 50 Wörter. Der erste Satz beantwortet die Frage direkt. Die Felder "
+    "naechster_schritt und unsicherheit entfallen."
+)
+
+
+def spoken_answer_schema(source_labels: list[str]) -> dict:
+    """answer_schema for the phone call: SPOKEN_FIELDS in that order."""
+    full = answer_schema(source_labels)
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(SPOKEN_FIELDS),
+        "properties": {name: full["properties"][name] for name in SPOKEN_FIELDS},
     }
 
 
@@ -577,6 +603,28 @@ CLARIFY_QUESTION = {
     "en": "How high is your deductible, how much is the bill, and how much have you already paid yourself "
     "this year?",
 }
+
+# The sentence code adds to an answer to name its sources: label for one, label for
+# several, and the word before the last name. NAMES_SOURCE finds such a sentence in a
+# text the model wrote, so it is not said twice.
+SOURCE_SENTENCE = {
+    "de": ("Quelle:", "Quellen:", "und"),
+    "fr": ("Source :", "Sources :", "et"),
+    "it": ("Fonte:", "Fonti:", "e"),
+    "en": ("Source:", "Sources:", "and"),
+}
+NAMES_SOURCE = re.compile(r"\b(?:Quellen?|Sources?|Font[ei])\s*:", re.IGNORECASE)
+
+# The entries a handover written by the model may cite: the contact first, which it always
+# cites, then the other channels a person can turn to. An entry about a rule is not one.
+HANDOVER_SOURCES = (
+    "kontakt-kundenservice",
+    "mycss",
+    "offizielle-informationen",
+    "praemienverbilligung",
+    "medizinische-beratung",
+    "notruf-144",
+)
 
 AMOUNTS_YEAR = {
     "de": "Diese Beträge gelten für das Jahr {year}.",

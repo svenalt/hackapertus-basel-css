@@ -1,0 +1,133 @@
+:host {
+  display: block;
+  flex: none;
+  background: #fff;
+  border-top: 1px solid var(--ka-line-2);
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  animation: ka-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.inner {
+  max-width: calc(var(--chat-width, 640px) - 32px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.orb {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ka-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: background 0.25s ease;
+
+  span {
+    width: 4px;
+    border-radius: 2px;
+    background: var(--ka-navy);
+    transition: height 0.08s linear;
+  }
+
+  &.userSpeaking {
+    background: rgba(0, 164, 224, 0.14);
+    span {
+      background: var(--ka-cyan);
+    }
+  }
+
+  &.thinking span,
+  &.starting span {
+    height: 6px !important;
+    animation: think 1s ease-in-out infinite;
+    @for $i from 1 through 5 {
+      &:nth-child(#{$i}) {
+        animation-delay: #{$i * 0.12}s;
+      }
+    }
+  }
+
+  &.botSpeaking {
+    background: var(--ka-gradient);
+    span {
+      background: #fff;
+      animation: talk 0.9s ease-in-out infinite alternate;
+      @for $i from 1 through 5 {
+        &:nth-child(#{$i}) {
+          animation-delay: #{$i * -0.17}s;
+        }
+      }
+    }
+  }
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--ka-navy);
+
+  strong {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+
+  span {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 300;
+    color: var(--ka-mid);
+  }
+}
+
+.done.ka-pill {
+  --mat-button-outlined-horizontal-padding: 16px;
+  flex: none;
+}
+
+.hang-up {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  background: #d92d20;
+  color: #fff;
+  box-shadow: 0 8px 16px rgba(217, 45, 32, 0.25);
+}
+
+.pop {
+  animation: ka-pop 0.3s ease both;
+}
+
+@keyframes think {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+@keyframes talk {
+  from {
+    height: 6px;
+  }
+  to {
+    height: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb span {
+    animation: none !important;
+  }
+}

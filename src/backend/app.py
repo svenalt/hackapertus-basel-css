@@ -11,21 +11,37 @@ Without a login the API keeps no conversation: the frontend sends the earlier tu
 in the `history` field with every request. With a login (Authorization: Bearer, see
 auth.py) the question, its document and the answer are stored in the user's chat
 (history.py), and the earlier turns come from there. README.md describes the fields.
+
+POST /ask/stream takes the same fields and answers in events, one JSON object
+per line: the transcript once the speech is recognised, the text of the answer
+sentence by sentence while the model writes it, then the response of POST /ask.
+
+    curl -N -F language=de -F text="Was ist der Unterschied zwischen Franchise und Selbstbehalt?" http://localhost:8000/ask/stream
+
+    curl -H 'Content-Type: application/json' -d '{"turn_id": "<turn_id of the answer>", "rating": "down", "reason": "unclear"}' http://localhost:8000/feedback
+
+With INTERACTION_LOG_DIR set, each answer and each rating leaves a line without
+the text of the conversation (interactions.py).
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 import secrets
 import time
 import uuid
-from contextlib import ExitStack
+from contextlib import nullcontext
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
 from typing import Annotated
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import TypeAdapter, ValidationError
 from sqlmodel import Session
 
@@ -35,10 +51,24 @@ import auth  # noqa: E402
 import db  # noqa: E402
 import demo  # noqa: E402
 import documents  # noqa: E402
+import interactions  # noqa: E402
 import history as chat_history  # noqa: E402
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
 from models import Chat  # noqa: E402
-from schemas import AskResponse, Language, Transcript, Turn  # noqa: E402
+from schemas import (  # noqa: E402
+    AnswerEvent,
+    AskEvent,
+    AskResponse,
+    ErrorEvent,
+    Feedback,
+    Language,
+    TextEvent,
+    Transcript,
+    TranscriptEvent,
+    Turn,
+)
+
+log = logging.getLogger(__name__)
 
 pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
 
@@ -56,6 +86,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
+
 app.include_router(auth.router)
 app.include_router(chat_history.router)
 
@@ -69,11 +100,36 @@ def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "version": interactions.version()}
 
 
-@app.post("/ask", response_model=AskResponse, dependencies=[Depends(require_api_key)])
-async def ask(
+@app.post("/feedback", status_code=204, dependencies=[Depends(require_api_key)])
+def feedback(rating: Feedback) -> None:
+    """A person's rating of one answer. Kept only when INTERACTION_LOG_DIR is set."""
+    interactions.record_feedback(rating)
+
+
+@dataclass
+class Asked:
+    """The form fields of one question, checked and read."""
+
+    language: Language
+    question: str  # empty for a spoken question
+    audio: bytes
+    audio_name: str
+    audio_type: str | None
+    document: bytes
+    document_name: str | None
+    document_type: str | None
+    session_id: str | None
+    turns: list[Turn]
+    spoken: bool = False  # the phone call: the short format, read aloud while it is written
+    chat_id: str | None = None  # logged in: the stored chat to continue; none starts a new one
+    token: str | None = None  # the login (auth.py); without one nothing is stored
+    started: float = field(default_factory=time.perf_counter)
+
+
+async def read_question(
     language: Annotated[Language, Form()],
     text: Annotated[str | None, Form(max_length=MAX_TEXT_CHARS)] = None,
     audio: Annotated[UploadFile | None, File()] = None,
@@ -83,41 +139,14 @@ async def ask(
     ] = None,
     session_id: Annotated[str | None, Form(max_length=100)] = None,
     history: Annotated[str | None, Form(max_length=MAX_HISTORY_CHARS)] = None,
+    spoken: Annotated[bool, Form()] = False,
     chat_id: Annotated[str | None, Form(max_length=100)] = None,
     token: Annotated[str | None, Depends(auth.oauth2_scheme)] = None,
-) -> AskResponse:
-    with ExitStack() as stack:
-        session = stack.enter_context(Session(db.engine())) if token else None
-        return await _ask(language, text, audio, document, session_id, history, chat_id, token, session)
-
-
-async def _ask(
-    language: Language,
-    text: str | None,
-    audio: UploadFile | None,
-    document: UploadFile | None,
-    session_id: str | None,
-    history: str | None,
-    chat_id: str | None,
-    token: str | None,
-    session: Session | None,
-) -> AskResponse:
+) -> Asked:
+    """The question of POST /ask and POST /ask/stream; a field that is wrong ends the request here."""
     started = time.perf_counter()
-    # Logged in: the chat is stored, and its earlier turns replace the history field.
-    user = auth.user_from_token(session, token) if session and token else None
-    chat = None
-    if user:
-        chat_id = chat_id or str(uuid.uuid4())
-        chat = session.get(Chat, chat_id)
-        if chat is not None and chat.user_id != user.id:
-            raise HTTPException(404, "chat not found")
     try:
-        if chat is not None:
-            turns = chat_history.chat_turns(session, chat, MAX_HISTORY_TURNS)
-        elif user:
-            turns = []
-        else:
-            turns = HISTORY.validate_json(history)[-MAX_HISTORY_TURNS:] if history else []
+        turns = HISTORY.validate_json(history)[-MAX_HISTORY_TURNS:] if history else []
     except ValidationError as error:
         problems = "; ".join(
             f"{'.'.join(str(part) for part in problem['loc']) or 'history'}: {problem['msg']}"
@@ -136,17 +165,57 @@ async def _ask(
     document_bytes = await document.read(MAX_DOCUMENT_BYTES + 1) if document else b""
     if len(document_bytes) > MAX_DOCUMENT_BYTES:
         raise HTTPException(413, f"document is larger than {MAX_DOCUMENT_BYTES // (1024 * 1024)} MB")
+    return Asked(
+        language=language,
+        question=question,
+        audio=audio_bytes,
+        audio_name=(audio.filename if audio else None) or "audio",
+        audio_type=audio.content_type if audio else None,
+        document=document_bytes,
+        document_name=document.filename if document else None,
+        document_type=document.content_type if document else None,
+        session_id=session_id,
+        turns=turns,
+        spoken=spoken,
+        chat_id=chat_id,
+        token=token,
+        started=started,
+    )
 
+
+async def _turn(asked: Asked, emit: Callable[[AskEvent], None] | None = None) -> AskResponse:
+    """Document to text, speech to text, question to answer; a step that fails raises HTTPException.
+
+    emit gets what is known before the answer is finished: the transcript, and
+    the text of the answer in pieces (pipeline.answer, preview).
+    """
+    with Session(db.engine()) if asked.token else nullcontext() as session:
+        return await _stored_turn(asked, emit, session)
+
+
+async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, session: Session | None) -> AskResponse:
+    """_turn, which also stores the exchange in the user's chat when logged in (session open)."""
+    language, question, turns = asked.language, asked.question, asked.turns
+    session_id = asked.session_id
+    # Logged in: the chat is stored, and its earlier turns replace the history field.
+    user = auth.user_from_token(session, asked.token) if session and asked.token else None
+    chat = None
+    chat_id = asked.chat_id or str(uuid.uuid4())
+    if user:
+        chat = session.get(Chat, chat_id)
+        if chat is not None and chat.user_id != user.id:
+            raise HTTPException(404, "chat not found")
+        turns = chat_history.chat_turns(session, chat, MAX_HISTORY_TURNS) if chat is not None else []
     timings: dict[str, float] = {}
     dummy = pipeline.backend() == "dummy"
     read = None
-    if document_bytes and dummy:
+    if asked.document and dummy:
         # The demo reads nothing: a photo would otherwise go to the gateway.
-        read = demo.document(document_bytes, document.filename)
-    elif document_bytes:
+        read = demo.document(asked.document, asked.document_name)
+    elif asked.document:
         step = time.perf_counter()
         try:
-            read = await documents.read(document_bytes, document.filename)
+            read = await documents.read(asked.document, asked.document_name)
         except documents.UnsupportedDocument as error:
             raise HTTPException(415, str(error)) from error
         except documents.InvalidDocument as error:
@@ -155,16 +224,14 @@ async def _ask(
             raise HTTPException(502, f"reading the document failed: {error}") from error
         timings["document_seconds"] = round(time.perf_counter() - step, 3)
     transcript = None
-    if audio_bytes and dummy:
+    if asked.audio and dummy:
         # The demo plays its script: the recording stands for the next script question.
         transcript = Transcript(text=demo.spoken_question(turns), language=language)
         question = transcript.text
-    elif audio_bytes:
+    elif asked.audio:
         step = time.perf_counter()
         try:
-            transcript = await pipeline.transcribe(
-                audio_bytes, audio.filename or "audio", audio.content_type, language
-            )
+            transcript = await pipeline.transcribe(asked.audio, asked.audio_name, asked.audio_type, language)
         except pipeline.InvalidAudio as error:
             raise HTTPException(422, f"could not transcribe audio: {error}") from error
         except httpx.HTTPError as error:
@@ -173,17 +240,31 @@ async def _ask(
         question = transcript.text.strip()
         if not question:
             raise HTTPException(422, "no speech recognised in the audio")
-
+    if transcript and emit:
+        emit(TranscriptEvent(transcript=transcript))
     if user:
         chat = chat_history.start_chat(session, user, chat_id, question, language)
         session_id = chat.id
+
+    def preview(piece: str) -> None:
+        # How long the person waited for the first words of the answer.
+        timings.setdefault("first_text_seconds", round(time.perf_counter() - asked.started, 3))
+        emit(TextEvent(text=piece))
 
     step = time.perf_counter()
     try:
         if dummy:
             result = demo.answer(question, with_document=read is not None)
         else:
-            result = await pipeline.answer(question, language, session_id, turns, read.text if read else None)
+            result = await pipeline.answer(
+                question,
+                language,
+                session_id,
+                turns,
+                read.text if read else None,
+                **({"preview": preview} if emit else {}),
+                **({"spoken": True} if asked.spoken else {}),
+            )
     except pipeline.LLMError as error:
         raise HTTPException(502, f"language model failed: {error}") from error
     timings["answer_seconds"] = round(time.perf_counter() - step, 3)
@@ -196,18 +277,66 @@ async def _ask(
             input_type="audio" if transcript else "text",
             language=language,
             answer=result,
-            document_bytes=document_bytes,
-            document_name=document.filename if document else None,
-            document_type=document.content_type if document else None,
+            document_bytes=asked.document,
+            document_name=asked.document_name,
+            document_type=asked.document_type,
             read=read,
         )
-    timings["total_seconds"] = round(time.perf_counter() - started, 3)
+    timings["total_seconds"] = round(time.perf_counter() - asked.started, 3)
 
-    return AskResponse(
+    response = AskResponse(
+        turn_id=str(uuid.uuid4()),
         input_type="audio" if transcript else "text",
         transcript=transcript,
         document=read,
         answer=result,
         timings=timings,
         chat_id=chat.id if chat else None,
+    )
+    interactions.record_turn(response, language, session_id, len(turns))
+    return response
+
+
+@app.post("/ask", response_model=AskResponse, dependencies=[Depends(require_api_key)])
+async def ask(asked: Annotated[Asked, Depends(read_question)]) -> AskResponse:
+    return await _turn(asked)
+
+
+@app.post(
+    "/ask/stream",
+    dependencies=[Depends(require_api_key)],
+    response_class=StreamingResponse,
+    responses={200: {"content": {"application/x-ndjson": {}}, "description": "One event per line (schemas.AskEvent)"}},
+)
+async def ask_stream(asked: Annotated[Asked, Depends(read_question)]) -> StreamingResponse:
+    """POST /ask in events, so the app shows the transcript and the first sentences while the rest is written.
+
+    A wrong field is answered with its status as in POST /ask. A step that
+    fails later (speech to text, document, model) is the error event: the
+    status of the response is 200 by then.
+    """
+    events: asyncio.Queue[AskEvent | None] = asyncio.Queue()
+
+    async def answer() -> None:
+        try:
+            events.put_nowait(AnswerEvent(response=await _turn(asked, events.put_nowait)))
+        except HTTPException as error:
+            events.put_nowait(ErrorEvent(status=error.status_code, detail=str(error.detail)))
+        except Exception:
+            log.exception("POST /ask/stream failed")
+            events.put_nowait(ErrorEvent(status=500, detail="Internal Server Error"))
+        finally:
+            events.put_nowait(None)
+
+    async def lines() -> AsyncIterator[str]:
+        task = asyncio.create_task(answer())
+        try:
+            while (event := await events.get()) is not None:
+                yield event.model_dump_json() + "\n"
+        finally:
+            task.cancel()  # the app is gone: the model stops writing for nobody
+
+    # X-Accel-Buffering: nginx passes each line on when it comes instead of collecting them.
+    return StreamingResponse(
+        lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
     )

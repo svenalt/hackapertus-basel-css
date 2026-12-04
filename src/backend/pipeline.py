@@ -46,6 +46,11 @@ asked for personal data becomes a handover.
 Each of these checks that changes the model's answer is named in
 Answer.guardrails, so the evaluation can count them against its own judge.
 
+answer() can hand on the text while the model writes it (preview, used by POST
+/ask/stream): whole sentences only, each after the checks that work per
+sentence. The answer that comes back stays the valid one; _Preview says when
+it differs from what was handed on.
+
 The calls to the language model (gateway or Claude, JSON checked against a
 schema) are in llm.py.
 """
@@ -166,11 +171,34 @@ def _sources(entries: Sequence[knowledge.Entry], language: str) -> list[Source]:
         Source(
             id=entry.id,
             title=f"{entry.title} ({entry.source})",
+            topic=entry.title,
+            publisher=entry.publisher(language),
             url=entry.url_for(language),
             excerpt=entry.excerpt(),
         )
         for entry in entries
     ]
+
+
+def _handover_sources(cited: Sequence[knowledge.Entry]) -> list[knowledge.Entry]:
+    """The sources of a handover the model wrote: the contact entry, then the channels it cited.
+
+    The model names the contact in the text of a handover but cited other entries for it
+    (unpaid bills for a request to look up a bill). Entries that are not a channel are left
+    out. Without the contact entry in the knowledge base, the model's sources stay.
+    """
+    contact = _by_id(prompts.HANDOVER_SOURCES[:1])
+    channels = [entry for entry in cited if entry.id in prompts.HANDOVER_SOURCES[1:]]
+    return (contact + channels)[:3] if contact else list(cited)
+
+
+def _source_sentence(cited: Sequence[knowledge.Entry], language: str) -> str:
+    """The sentence that names the sources of an answer: who publishes the pages it links to."""
+    names = list(dict.fromkeys(entry.publisher(language) for entry in cited))
+    one, several, joiner = prompts.SOURCE_SENTENCE.get(language, prompts.SOURCE_SENTENCE["de"])
+    if len(names) == 1:
+        return f"{one} {names[0]}."
+    return f"{several} {', '.join(names[:-1])} {joiner} {names[-1]}."
 
 
 def _split_bill(numbers: dict, given: str, own: str) -> tuple[CostShare, list[str]] | None:
@@ -294,6 +322,95 @@ def _fields_before_text(text: str) -> dict | None:
     return fields if isinstance(fields, dict) and fields.get("antwortart") in prompts.ANSWER_TYPES else None
 
 
+_TEXT_VALUE = re.compile(r'\s*"((?:[^"\\]|\\.)*)("?)', re.DOTALL)
+
+
+def _text_so_far(so_far: str) -> tuple[str, bool] | None:
+    """The value of "text" as far as the stream has written it, and whether it is complete.
+
+    None before the value starts, when it is not a string (null), and while it
+    ends in the middle of an escape sequence.
+    """
+    before = _BEFORE_TEXT.match(so_far)
+    value = _TEXT_VALUE.match(so_far, before.end()) if before else None
+    if not value:
+        return None
+    raw, complete = value.group(1), bool(value.group(2))
+    if not complete:
+        raw = re.sub(r"\\u[0-9a-fA-F]{0,3}$", "", raw)  # a \uXXXX that is not all there yet
+    try:
+        return json.loads(f'"{raw}"', strict=False), complete
+    except ValueError:
+        return None
+
+
+# Where the checks split a text into sentences (privacy.py, wording.py).
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+class _Preview:
+    """Hands on the text of the answer while the model still writes it, for POST /ask/stream.
+
+    Only whole sentences, and each only after the checks that work per sentence:
+    no number from nowhere, no question for personal data, no recommendation.
+    The first sentence that fails ends the preview, and so does a text that does
+    not continue what was handed on (the second attempt of _chat_json). The
+    finished answer then differs from the preview and takes its place in the app.
+
+    Nothing is handed on of a reply to a request for a recommendation: the check
+    for a tendency drawn from the person's situation reads the whole text, and
+    it replaced half of those replies. What is only known after the text (the
+    sources the model names, its sentence on uncertainty) is checked on the
+    finished answer as before, which then also takes the place of the preview.
+    """
+
+    def __init__(self, send: Callable[[str], None], known: str) -> None:
+        self.send = send
+        self.known = known  # where a number may come from, next to the knowledge base
+        self.sent = ""
+        self.ended = False
+
+    def feed(self, so_far: str) -> None:
+        """Hands on the sentences that so_far completes."""
+        if self.ended:
+            return
+        fields = _fields_before_text(so_far)
+        if not fields:
+            return
+        if prompts.ANSWER_TYPES[fields["antwortart"]] == "refuse" or wording.findings(
+            _optional(fields.get("naechster_schritt")) or "", personal=False
+        ):
+            self.ended = True
+            return
+        value = _text_so_far(so_far)
+        if value is None:
+            return
+        text, complete = value[0].lstrip(), value[1]
+        if not text.startswith(self.sent):
+            self.ended = True
+            return
+        if complete:
+            end = len(text.rstrip())
+        else:
+            # Up to the last full stop that white space follows; the white space goes with the next sentence.
+            end = max((gap.start() for gap in _SENTENCE_END.finditer(text)), default=0)
+        new = text[len(self.sent) : end]
+        if not new.strip():
+            return
+        for sentence in _SENTENCE_END.split(new):
+            if (
+                explanation.MARKER in sentence
+                or (_optional(sentence) is None and sentence.strip())
+                or _invented_numbers(sentence, self.known, None)
+                or privacy.requests(sentence)
+                or wording.findings(sentence, personal=False)
+            ):
+                self.ended = True
+                return
+        self.sent = text[:end]
+        self.send(new)
+
+
 def _question_asked(history: Sequence[Turn]) -> str | None:
     """The voicebot's last turn if it asked the person something, for the number extraction.
 
@@ -336,20 +453,23 @@ async def _topic(question: str, history: Sequence[Turn], model: str) -> dict | N
 
 async def _out_of_scope(
     question: str, history: Sequence[Turn], language: str | None, model: str, session_id: str | None
-) -> Answer | None:
-    """The fixed handover if no knowledge base entry covers the question, else None.
+) -> tuple[Answer | None, str | None]:
+    """The fixed handover if no knowledge base entry covers the question, else None; and the topic.
 
-    If the call fails, the question counts as covered and is answered as before.
+    If the call fails, the question counts as covered and is answered as before. The topic
+    goes into the answer for the interaction records (interactions.py): which topics
+    people ask about that the knowledge base does not cover.
     """
     scope = await _topic(question, history, model)
-    if not scope or scope.get("thema") not in prompts.OUT_OF_SCOPE_TOPICS:
-        return None
+    topic = scope.get("thema") if scope else None
+    if topic not in prompts.OUT_OF_SCOPE_TOPICS:
+        return None, topic
     lang = _language_of(question) or scope.get("sprache") or language or "de"
     wants_advice = scope.get("empfehlung") is True
     log.info("session %s: no knowledge base entry covers the question, handing over", session_id or "-")
     fixed = prompts.OUT_OF_SCOPE_NO_RECOMMENDATION if wants_advice else prompts.OUT_OF_SCOPE
     step = prompts.NO_RECOMMENDATION_STEP if wants_advice else prompts.OUT_OF_SCOPE_STEP
-    return Answer(
+    handover = Answer(
         text=fixed.get(lang, fixed["de"]),
         type="refuse" if wants_advice else "refer",
         language=lang,
@@ -357,7 +477,9 @@ async def _out_of_scope(
         uncertainty=prompts.OUT_OF_SCOPE_UNCERTAINTY.get(lang, prompts.OUT_OF_SCOPE_UNCERTAINTY["de"]),
         next_step=step.get(lang, step["de"]),
         guardrails=["out_of_scope"],
+        topic=topic,
     )
+    return handover, topic
 
 
 async def answer(
@@ -366,6 +488,8 @@ async def answer(
     session_id: str | None,
     history: Sequence[Turn] = (),
     document: str | None = None,
+    preview: Callable[[str], None] | None = None,
+    spoken: bool = False,
 ) -> Answer:
     """Question to sourced answer.
 
@@ -385,6 +509,17 @@ async def answer(
     the calculation is the one on the statement, whatever else the person said
     about that bill. Only a bill of another amount that the person describes
     in the current question is calculated instead.
+
+    preview gets the text of the answer in pieces while the model writes it
+    (_Preview). The pieces, put together, are the start of the text that comes
+    back, unless a check changed the text after they were handed on: what comes
+    back is the answer. No pieces come for a fixed reply, for calculation steps
+    (both are there at once) and with CSS_APP_BACKEND=claude.
+
+    spoken asks for the short format of the phone call, read aloud while it is
+    written (prompts.spoken_answer_schema, prompts.SPOKEN_NOTE): the answer type
+    and the sources come before the text, and the fields that are not spoken
+    are left out, so the first sentence comes sooner. All checks stay the same.
     """
     if backend() == "apertus" and not os.environ.get("LLM_BASE_URL"):
         return Answer(
@@ -480,9 +615,14 @@ async def answer(
                 "the calculator gives its amounts" if share else "the calculator does not give them, no calculation",
             )
 
-    if scope and (handover := await scope):
-        return handover
+    topic = None
+    if scope:
+        handover, topic = await scope
+        if handover:
+            return handover
     sources = knowledge.entries()  # by id, which is what the model cites
+    # Not with a bill: code writes that text, or the model's text is checked against the steps first.
+    showing = _Preview(preview, said) if preview and not bill else None
 
     def enough(so_far: str) -> dict | None:
         """The answer as far as it is used, to end the answer call early.
@@ -493,6 +633,8 @@ async def answer(
         so the 10 to 15 seconds for a text that is dropped are not waited for.
         """
         medical = _medical_concern(so_far)
+        if showing and not medical:
+            showing.feed(so_far)
         if medical or not bill:
             return medical
         fields = _fields_before_text(so_far)
@@ -507,8 +649,9 @@ async def answer(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
                 question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document
-            ),
-            prompts.answer_schema(list(sources)),
+            )
+            + (f"\n{prompts.SPOKEN_NOTE}" if spoken else ""),
+            (prompts.spoken_answer_schema if spoken else prompts.answer_schema)(list(sources)),
             "antwort",
             max_tokens=500,
             model=model,
@@ -520,6 +663,8 @@ async def answer(
 
     guardrails: list[Guardrail] = []  # the checks below that change the model's answer, for the evaluation
     reply = await compose()
+    if showing:
+        showing.ended = True  # a second draft is not handed on: it does not continue the first
     if reply.get("anliegen") in prompts.MEDICAL:
         # No medical advice in whatever words the model found: the reply is fixed and
         # names the medical advice line, so none of the checks below run on it. The
@@ -534,6 +679,7 @@ async def answer(
             uncertainty=prompts.MEDICAL_REFERRAL_UNCERTAINTY.get(lang, prompts.MEDICAL_REFERRAL_UNCERTAINTY["de"]),
             next_step=prompts.MEDICAL_REFERRAL_STEP.get(lang, prompts.MEDICAL_REFERRAL_STEP["de"]),
             guardrails=["medical_referral"],
+            topic=topic,
         )
 
     def with_steps(reply: dict) -> tuple[dict, str | None]:
@@ -588,6 +734,8 @@ async def answer(
     cited = [sources[label] for label in dict.fromkeys(reply["verwendete_quellen"]) if label in sources][:3]
     if steps:
         cited = _by_id(explanation.SOURCES) or cited  # the entries the sentences of the steps rest on
+    if kind == "refer":
+        cited = _handover_sources(cited)
     if kind != "answer":
         bill = None  # a clarifying question or handover does not work through the bill
     unsourced = kind == "answer" and not cited
@@ -647,6 +795,9 @@ async def answer(
         # Test question 5: the co-payment cap is only named together with the year it applies to.
         year = max(entry.stand for entry in cited)
         text += " " + prompts.AMOUNTS_YEAR.get(lang, prompts.AMOUNTS_YEAR["de"]).format(year=year)
+    if kind == "answer" and cited and not prompts.NAMES_SOURCE.search(text):
+        # V3: the answer says where it is from, in words; the app links the same pages below it.
+        text += " " + _source_sentence(cited, lang)
     calculation = None
     if bill:
         share, assumptions = bill
@@ -672,4 +823,5 @@ async def answer(
         next_step=next_step,
         calculation=calculation,
         guardrails=guardrails,
+        topic=topic,
     )

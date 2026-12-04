@@ -27,6 +27,9 @@ COPY kb ./kb
 RUN useradd --system --create-home api
 # Database and uploaded documents (db.py); compose mounts the api-storage volume here.
 RUN mkdir /app/storage && chown api /app/storage
+# Where INTERACTION_LOG_DIR=/data/interactions writes (docker-compose.yml mounts a volume
+# here); owned by the user the API runs as, and a new volume takes that over.
+RUN install -d -o api /data/interactions
 USER api
 
 EXPOSE 8000

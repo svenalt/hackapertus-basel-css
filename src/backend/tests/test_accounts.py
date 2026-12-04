@@ -33,7 +33,7 @@ def recorded_answers(monkeypatch):
     monkeypatch.delenv("API_KEY", raising=False)
     calls = []
 
-    async def answer(question, language, session_id, history, document_text=None):
+    async def answer(question, language, session_id, history, document_text=None, **_options):
         calls.append({"question": question, "session_id": session_id, "history": history, "document_text": document_text})
         return Answer(text=f"Antwort auf: {question}", type="answer", language="de")
 
@@ -164,6 +164,30 @@ def test_logged_in_question_is_stored_in_a_chat(recorded_answers):
     ]
     assert messages[0]["input_type"] == "text"
     assert messages[1]["answer"]["type"] == "answer"
+
+
+def test_streamed_question_is_stored_in_the_chat_too(recorded_answers):
+    token = register()["access_token"]
+    chat_id = str(uuid.uuid4())
+    response = client.post(
+        "/ask/stream", data={"language": "de", "text": "Was ist die Franchise?", "chat_id": chat_id}, headers=headers(token)
+    )
+    events = [json.loads(line) for line in response.text.splitlines()]
+    assert events[-1]["event"] == "answer"
+    assert events[-1]["response"]["chat_id"] == chat_id
+    messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
+    assert [m["role"] for m in messages] == ["user", "assistant"]
+
+
+def test_streamed_question_to_someone_elses_chat_ends_in_an_error_event(recorded_answers):
+    chat_id = str(uuid.uuid4())
+    ask(register()["access_token"], "Private Frage", chat_id)
+    bob = register(BOB)["access_token"]
+    response = client.post(
+        "/ask/stream", data={"language": "de", "text": "Darf ich mitlesen?", "chat_id": chat_id}, headers=headers(bob)
+    )
+    assert json.loads(response.text.splitlines()[-1]) == {"event": "error", "status": 404, "detail": "chat not found"}
+    assert len(recorded_answers) == 1
 
 
 def test_without_chat_id_the_api_starts_a_chat():

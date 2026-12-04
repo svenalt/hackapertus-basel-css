@@ -13,6 +13,11 @@ dependencies = [
     "huggingface-hub>=0.34",
 ]
 
+[project.optional-dependencies]
+mlx = [
+    "mlx-whisper>=0.4.2 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
+]
+
 [tool.uv]
 # Keep the lockfile installable on Intel Macs (dev laptops) as well as Linux servers.
 required-environments = [

@@ -53,6 +53,10 @@ class Turn(BaseModel):
 class Source(BaseModel):
     id: str | None = Field(None, description="Id of the knowledge base entry (file name in kb/ without .md)")
     title: str
+    topic: str | None = Field(None, description="Title of the knowledge base entry alone, in German")
+    publisher: str | None = Field(
+        None, description="Who publishes the linked page, in the language of the answer: the label of the link"
+    )
     url: str | None = None
     excerpt: str | None = None
 
@@ -104,12 +108,83 @@ class Answer(BaseModel):
         default_factory=list,
         description="Checks in code that changed the model's answer, in the order they stepped in; empty if none",
     )
+    topic: str | None = Field(
+        None,
+        description="What the scope step took the question to be about (prompts.SCOPE_TOPICS); "
+        "None when the step did not run (a document was sent, a fixed reply came first, the demo) or failed",
+    )
 
 
 class AskResponse(BaseModel):
+    turn_id: str = Field(description="Random id of this answer; POST /feedback names it to rate the answer")
     input_type: Literal["text", "audio"]
     transcript: Transcript | None = Field(None, description="Only set for audio input")
     document: DocumentText | None = Field(None, description="Only set when a document was sent: the text read from it")
     answer: Answer
     timings: dict[str, float] = Field(description="Seconds per processing step")
     chat_id: str | None = Field(None, description="Only set when logged in: the chat the exchange was stored in")
+
+
+# POST /ask/stream answers with these events, one JSON object per line, in this order:
+# transcript (audio input only), text (none, one or several), then answer or error.
+
+
+class TranscriptEvent(BaseModel):
+    """What was understood, as soon as the speech is recognised."""
+
+    event: Literal["transcript"] = "transcript"
+    transcript: Transcript
+
+
+class TextEvent(BaseModel):
+    """The next sentences of the answer while the model writes it, to append to those before.
+
+    A preview: each sentence passed the checks that work per sentence, the
+    checks on the whole answer have not run yet. If the text of the answer
+    event does not start with the pieces put together, it replaces them.
+    """
+
+    event: Literal["text"] = "text"
+    text: str
+
+
+class AnswerEvent(BaseModel):
+    """The last event: what POST /ask returns."""
+
+    event: Literal["answer"] = "answer"
+    response: AskResponse
+
+
+class ErrorEvent(BaseModel):
+    """The last event when a step failed: the status and detail POST /ask would have answered with."""
+
+    event: Literal["error"] = "error"
+    status: int
+    detail: str
+
+
+AskEvent = TranscriptEvent | TextEvent | AnswerEvent | ErrorEvent
+
+
+# Why an answer was not helpful, picked from this list in the chat.
+#   wrong           the answer states something that is not right
+#   not_understood  the answer is about something else than the question
+#   unclear         the answer is hard to follow
+#   no_answer       the voicebot handed over or asked back instead of answering
+#   other           none of these
+RatingReason = Literal["wrong", "not_understood", "unclear", "no_answer", "other"]
+
+MAX_COMMENT_CHARS = 500
+
+
+class Feedback(BaseModel):
+    """A person's rating of one answer, sent by the frontend with POST /feedback."""
+
+    turn_id: str = Field(min_length=1, max_length=100, description="turn_id of the POST /ask response")
+    rating: Literal["up", "down"]
+    reason: RatingReason | None = None
+    comment: str | None = Field(
+        None,
+        max_length=MAX_COMMENT_CHARS,
+        description="The person's own words; numbers and addresses that identify a person are taken out before it is kept",
+    )

@@ -2,23 +2,60 @@ import { TestBed } from '@angular/core/testing';
 import { I18n } from '../../i18n/i18n';
 import { AssistantApi } from './assistant-api';
 
-/** Answers POST /ask like the backend and records the form fields sent. */
-function fakeBackend(answers: { text: string; type?: string; transcript?: string }[]) {
+/** A POST /ask/stream response: the text arrives in these chunks, as the network cuts it. */
+function streamOf(chunks: string[]): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } });
+}
+
+const line = (event: object) => JSON.stringify(event) + '\n';
+
+/**
+ * Answers POST /ask/stream like the backend and records the form fields sent. preview
+ * holds the pieces of the text sent ahead of an answer.
+ */
+function fakeBackend(
+  answers: {
+    text: string;
+    type?: string;
+    transcript?: string;
+    language?: string;
+    sources?: object[];
+    preview?: string[];
+  }[],
+) {
   const sent: Record<string, FormDataEntryValue>[] = [];
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
-    expect(url).toBe('/ask');
+    expect(url).toBe('/ask/stream');
     expect(init.method).toBe('POST');
     sent.push(Object.fromEntries((init.body as FormData).entries()));
     const next = answers[sent.length - 1];
-    return new Response(
-      JSON.stringify({
-        input_type: next.transcript ? 'audio' : 'text',
-        transcript: next.transcript ? { text: next.transcript, language: 'de' } : null,
-        answer: { text: next.text, type: next.type ?? 'answer', language: 'de', sources: [] },
-        timings: {},
+    const transcript = next.transcript ? { text: next.transcript, language: 'de' } : null;
+    return streamOf([
+      ...(transcript ? [line({ event: 'transcript', transcript })] : []),
+      ...(next.preview ?? []).map((text) => line({ event: 'text', text })),
+      line({
+        event: 'answer',
+        response: {
+          turn_id: `turn-${sent.length}`,
+          input_type: transcript ? 'audio' : 'text',
+          transcript,
+          answer: {
+            text: next.text,
+            type: next.type ?? 'answer',
+            language: next.language ?? 'de',
+            sources: next.sources ?? [],
+          },
+          timings: {},
+        },
       }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
+    ]);
   });
   vi.stubGlobal('fetch', fetchMock);
   return sent;
@@ -41,7 +78,9 @@ describe('AssistantApi', () => {
     expect(reply).toEqual({
       transcript: 'Was ist eine Franchise?',
       answer: 'Die Franchise ist ...',
+      sources: [],
       offerHotline: false,
+      turnId: 'turn-1',
     });
     expect(sent[0]['text']).toBe('Was ist eine Franchise?');
     expect(sent[0]['language']).toBe('de');
@@ -86,6 +125,93 @@ describe('AssistantApi', () => {
     expect((sent[0]['document'] as File).name).toBe('rechnung.pdf');
   });
 
+  it('names a conversation turn frage.wav', async () => {
+    const sent = fakeBackend([{ text: 'Antwort', transcript: 'Hallo' }]);
+    await api.ask({ audio: new Blob(['RIFF'], { type: 'audio/wav' }) });
+    expect((sent[0]['audio'] as File).name).toBe('frage.wav');
+  });
+
+  it('asks for the short spoken format only in a call', async () => {
+    const sent = fakeBackend([{ text: 'Kurz.' }, { text: 'Lang.' }]);
+    await api.ask({ text: 'Am Telefon' }, {}, { spoken: true });
+    await api.ask({ text: 'Im Chat' });
+    expect(sent.map((fields) => fields['spoken'])).toEqual(['true', undefined]);
+  });
+
+  it('keeps an aborted question out of the history', async () => {
+    const sent = fakeBackend([{ text: 'Erste' }, { text: 'Zweite' }]);
+    const controller = new AbortController();
+    controller.abort();
+    vi.mocked(fetch).mockRejectedValueOnce(new DOMException('', 'AbortError'));
+    await expect(
+      api.ask({ text: 'Abgebrochen' }, {}, { signal: controller.signal }),
+    ).rejects.toThrow();
+    await api.ask({ text: 'Neu' });
+    expect(JSON.parse(sent[0]['history'] as string)).toEqual([]);
+  });
+
+  it('links each page an answer rests on once, with who publishes it', async () => {
+    const bag = 'https://www.bag.admin.ch/de/krankenversicherung-praemien-und-kostenbeteiligung';
+    const css =
+      'https://www.css.ch/de/privatkunden/richtig-versichert/gut-zu-wissen/kostenbeteiligung.html';
+    fakeBackend([
+      {
+        text: 'Zuerst die Franchise. Quellen: Bundesamt für Gesundheit und CSS.',
+        sources: [
+          {
+            id: 'franchise',
+            title: 'Franchise (KVG Art. 64)',
+            topic: 'Franchise',
+            publisher: 'Bundesamt für Gesundheit',
+            url: bag,
+          },
+          {
+            id: 'selbstbehalt',
+            title: 'Selbstbehalt (KVG Art. 64)',
+            topic: 'Selbstbehalt',
+            publisher: 'Bundesamt für Gesundheit',
+            url: bag,
+          },
+          {
+            id: 'css-kostenbeteiligung',
+            title: 'Kostenbeteiligung (CSS)',
+            topic: 'Kostenbeteiligung bei der CSS',
+            publisher: null,
+            url: css,
+          },
+          { id: 'ohne-seite', title: 'Ohne Seite', publisher: 'Niemand', url: null },
+          { id: 'kein-link', title: 'Kein Link', publisher: 'Niemand', url: 'javascript:alert(1)' },
+        ],
+      },
+    ]);
+    expect((await api.ask({ text: 'Was zahle ich zuerst?' })).sources).toEqual([
+      // Cited for two entries, so neither topic stands for the link.
+      { url: bag, publisher: 'Bundesamt für Gesundheit', topic: null },
+      { url: css, publisher: 'css.ch', topic: 'Kostenbeteiligung bei der CSS' },
+    ]);
+  });
+
+  it('leaves out the German topic of a source below an answer in another language', async () => {
+    const url = 'https://www.bag.admin.ch/fr/assurance-maladie-franchises-a-option';
+    fakeBackend([
+      {
+        text: 'La franchise ...',
+        language: 'fr',
+        sources: [
+          {
+            title: 'Wählbare Franchisen (BAG)',
+            topic: 'Wählbare Franchisen',
+            publisher: 'Office fédéral de la santé publique',
+            url,
+          },
+        ],
+      },
+    ]);
+    expect((await api.ask({ text: 'Quelles franchises ?' })).sources).toEqual([
+      { url, publisher: 'Office fédéral de la santé publique', topic: null },
+    ]);
+  });
+
   it('offers the hotline for a handover', async () => {
     fakeBackend([{ text: 'Lassen Sie sich beraten.', type: 'refer' }]);
     expect((await api.ask({ text: 'Halsschmerzen' })).offerHotline).toBe(true);
@@ -103,9 +229,136 @@ describe('AssistantApi', () => {
   it('fails when the backend answers with an error', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('{"detail":"language model failed"}', { status: 502 })),
+      vi.fn(async () => new Response('{"detail":"send exactly one of ..."}', { status: 422 })),
     );
-    await expect(api.ask({ text: 'Frage' })).rejects.toThrow('502');
+    await expect(api.ask({ text: 'Frage' })).rejects.toThrow('422');
+  });
+
+  it('tells the transcript and the sentences of the answer before the reply', async () => {
+    fakeBackend([
+      {
+        text: 'Die Franchise ist ein Jahresbetrag. Danach folgt der Selbstbehalt. Quelle: BAG.',
+        transcript: 'Was ist die Franchise?',
+        preview: ['Die Franchise ist ein Jahresbetrag.', ' Danach folgt der Selbstbehalt.'],
+      },
+    ]);
+    const heard: string[] = [];
+    const reply = await api.ask(
+      { audio: new Blob(['x'], { type: 'audio/webm' }) },
+      {
+        transcript: (text) => heard.push(`transcript: ${text}`),
+        text: (piece) => heard.push(`text: ${piece}`),
+      },
+    );
+    expect(heard).toEqual([
+      'transcript: Was ist die Franchise?',
+      'text: Die Franchise ist ein Jahresbetrag.',
+      'text:  Danach folgt der Selbstbehalt.',
+    ]);
+    expect(reply.answer).toMatch(/Quelle: BAG\.$/);
+  });
+
+  it('keeps the answer for the history, not the preview a check replaced', async () => {
+    const sent = fakeBackend([
+      { text: 'Dazu wenden Sie sich an den Kundenservice.', preview: ['Die Franchise beträgt'] },
+      { text: 'Gern.' },
+    ]);
+    await api.ask({ text: 'Was ist die Franchise?' });
+    await api.ask({ text: 'Danke' });
+    expect(JSON.parse(sent[1]['history'] as string)[1]).toEqual({
+      role: 'assistant',
+      text: 'Dazu wenden Sie sich an den Kundenservice.',
+    });
+  });
+
+  it('reads events that the network cuts anywhere, also inside a character', async () => {
+    const bytes = new TextEncoder().encode(
+      line({ event: 'text', text: 'Prämie für Zürich.' }) +
+        line({
+          event: 'answer',
+          response: {
+            turn_id: 'turn-1',
+            transcript: null,
+            answer: { text: 'Prämie für Zürich. Quelle: BAG.', type: 'answer', language: 'de' },
+          },
+        }),
+    );
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let at = 0; at < bytes.length; at += 5) controller.enqueue(bytes.slice(at, at + 5));
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status: 200 })),
+    );
+    const pieces: string[] = [];
+    const reply = await api.ask({ text: 'Frage' }, { text: (piece) => pieces.push(piece) });
+    expect(pieces).toEqual(['Prämie für Zürich.']);
+    expect(reply.answer).toBe('Prämie für Zürich. Quelle: BAG.');
+  });
+
+  it('fails when a step fails after the response has begun', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        streamOf([
+          line({ event: 'transcript', transcript: { text: 'Frage' } }),
+          line({ event: 'error', status: 502, detail: 'language model failed: timeout' }),
+        ]),
+      ),
+    );
+    await expect(api.ask({ text: 'Frage' })).rejects.toThrow('502: language model failed');
+  });
+
+  it('fails when the response ends without an answer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamOf([line({ event: 'text', text: 'Die Franchise' })])),
+    );
+    await expect(api.ask({ text: 'Frage' })).rejects.toThrow('without an answer');
+    // Nothing of it is kept for the next question.
+    const sent = fakeBackend([{ text: 'Antwort' }]);
+    await api.ask({ text: 'Noch einmal' });
+    expect(sent[0]['history']).toBe('[]');
+  });
+
+  /** Answers POST /feedback with status and records the JSON bodies sent. */
+  function fakeFeedback(status = 204) {
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        expect(url).toBe('/feedback');
+        expect(init.method).toBe('POST');
+        expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+        sent.push(JSON.parse(init.body as string));
+        return new Response(null, { status });
+      }),
+    );
+    return sent;
+  }
+
+  it('sends a rating of an answer by its turn id', async () => {
+    const sent = fakeFeedback();
+    await api.rate('turn-1', 'up');
+    expect(sent).toEqual([{ turn_id: 'turn-1', rating: 'up', reason: null, comment: null }]);
+  });
+
+  it('sends the reason and the comment with a rating down', async () => {
+    const sent = fakeFeedback();
+    await api.rate('turn-1', 'down', { reason: 'wrong', comment: '  Der Betrag stimmt nicht. ' });
+    await api.rate('turn-1', 'down', { comment: '   ' });
+    expect(sent).toEqual([
+      { turn_id: 'turn-1', rating: 'down', reason: 'wrong', comment: 'Der Betrag stimmt nicht.' },
+      { turn_id: 'turn-1', rating: 'down', reason: null, comment: null },
+    ]);
+  });
+
+  it('fails when the backend does not take the rating', async () => {
+    fakeFeedback(422);
+    await expect(api.rate('turn-1', 'up')).rejects.toThrow('422');
   });
 });
 

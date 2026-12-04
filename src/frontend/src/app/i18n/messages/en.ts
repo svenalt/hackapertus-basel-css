@@ -103,8 +103,25 @@ export const en: Messages = {
   'chat.transcribing': 'Transcribing',
   'chat.showText': 'Show text',
   'chat.hideText': 'Hide text',
+  'chat.sources': 'Sources',
   'chat.error': 'Sorry, that did not work. Please try again.',
   'chat.loadFailed': 'The chat could not be loaded.',
+  'chat.rate.label': 'Rate this answer',
+  'chat.rate.up': 'Helpful',
+  'chat.rate.down': 'Not helpful',
+  'chat.rate.title': 'What was not helpful?',
+  'chat.rate.reason.wrong': 'The answer is wrong',
+  'chat.rate.reason.not_understood': 'My question was not understood',
+  'chat.rate.reason.unclear': 'The answer is unclear',
+  'chat.rate.reason.no_answer': 'I did not get an answer',
+  'chat.rate.reason.other': 'Something else',
+  'chat.rate.comment': 'Anything you would like to add? (optional)',
+  'chat.rate.hint':
+    'Please leave out personal details such as your name, insurance number or health data.',
+  'chat.rate.send': 'Send',
+  'chat.rate.close': 'Close',
+  'chat.rate.thanks': 'Thank you for your feedback',
+  'chat.rate.failed': 'The rating could not be sent',
 
   // Assistant: microphone status (title, text)
   'status.idle.title': 'How can I help?',
@@ -190,4 +207,39 @@ export const en: Messages = {
   'progress.working': 'We’re working on your request …',
   'progress.checking': 'We’re checking the relevant health information …',
   'progress.almost': 'One moment, your answer is almost ready …',
+
+  // Reading an answer aloud (src/tts)
+  'read.aloud': 'Read aloud',
+  'read.stop': 'Stop reading',
+  'read.loading': 'Loading …',
+  'read.unavailable': 'Reading aloud is not possible right now.',
+  'read.unreachable': 'Reading aloud cannot be reached right now.',
+  'read.warming': 'The voice is starting up. Please try again in a minute.',
+
+  // Hands-free conversation (call)
+  'call.title': 'Conversation',
+  'call.intro':
+    'Just start talking. I answer as soon as you pause briefly, and you can interrupt me at any time. Best with headphones.',
+  'call.start': 'Start a conversation',
+  'call.hangUp': 'End conversation',
+  'call.done': 'Done',
+  'call.noMic': 'No access to the microphone',
+  'call.failed': 'The conversation could not start.',
+  'call.starting': 'Connecting …',
+  'call.starting.sub': 'Turning on the microphone.',
+  'call.listening': 'I’m listening',
+  'call.listening.sub': 'Just start speaking.',
+  'call.userSpeaking': 'I’m listening …',
+  'call.userSpeaking.sub': 'Pause briefly when you’re done.',
+  'call.thinking': 'One moment',
+  'call.thinking.sub': 'I’m looking for the answer.',
+  'call.botSpeaking': 'I’m answering',
+  'call.botSpeaking.sub': 'You can interrupt me at any time.',
+  // Said while the answer is still being written, and when it cannot be read aloud
+  'call.filler1': 'One moment, please.',
+  'call.filler2': 'Let me check.',
+  'call.filler3': 'I’m checking my sources.',
+  // Said when the checked answer differs from what was already read aloud
+  'call.correction': 'Let me correct that.',
+  'call.cannotSpeak': 'I can’t read the answer aloud right now. It’s in the chat.',
 };

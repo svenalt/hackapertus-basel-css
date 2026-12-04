@@ -108,6 +108,23 @@ export const it: Messages = {
   'chat.hideText': 'Nascondere il testo',
   'chat.error': 'Ci scusiamo, qualcosa non ha funzionato. Riprovate.',
   'chat.loadFailed': 'Non è stato possibile caricare la chat.',
+  'chat.sources': 'Fonti',
+  'chat.rate.label': 'Valutare la risposta',
+  'chat.rate.up': 'Utile',
+  'chat.rate.down': 'Non utile',
+  'chat.rate.title': 'Che cosa non è stato utile?',
+  'chat.rate.reason.wrong': 'La risposta è sbagliata',
+  'chat.rate.reason.not_understood': 'La mia domanda non è stata capita',
+  'chat.rate.reason.unclear': 'La risposta non è chiara',
+  'chat.rate.reason.no_answer': 'Non ho ricevuto una risposta',
+  'chat.rate.reason.other': 'Altro',
+  'chat.rate.comment': 'Volete aggiungere qualcosa? (facoltativo)',
+  'chat.rate.hint':
+    'Per favore niente dati personali come nome, numero d’assicurato o dati sulla salute.',
+  'chat.rate.send': 'Inviare',
+  'chat.rate.close': 'Chiudere',
+  'chat.rate.thanks': 'Grazie per il vostro riscontro',
+  'chat.rate.failed': 'Non è stato possibile inviare la valutazione',
 
   // Assistant: microphone status (title, text)
   'status.idle.title': 'Come posso aiutarvi?',
@@ -196,4 +213,38 @@ export const it: Messages = {
   'progress.working': 'Stiamo elaborando la vostra richiesta …',
   'progress.checking': 'Stiamo verificando le informazioni sanitarie adatte …',
   'progress.almost': 'Un momento, la vostra risposta arriva subito …',
+
+  // Reading an answer aloud (src/tts)
+  'read.aloud': 'Leggere ad alta voce',
+  'read.stop': 'Interrompere la lettura',
+  'read.loading': 'Caricamento …',
+  'read.unavailable': 'Al momento la lettura ad alta voce non è possibile.',
+  'read.unreachable': 'Al momento la lettura ad alta voce non è raggiungibile.',
+  'read.warming': 'La voce si sta avviando. Riprovate tra un minuto.',
+
+  // Hands-free conversation (call)
+  'call.title': 'Conversazione',
+  'call.intro':
+    'Iniziate semplicemente a parlare. Rispondo appena fate una breve pausa, e potete interrompermi in qualsiasi momento. Meglio con le cuffie.',
+  'call.start': 'Iniziare una conversazione',
+  'call.hangUp': 'Terminare la conversazione',
+  'call.done': 'Fine',
+  'call.noMic': 'Nessun accesso al microfono',
+  'call.failed': 'Non è stato possibile avviare la conversazione.',
+  'call.starting': 'Connessione …',
+  'call.starting.sub': 'Accendo il microfono.',
+  'call.listening': 'Vi ascolto',
+  'call.listening.sub': 'Iniziate pure a parlare.',
+  'call.userSpeaking': 'Vi ascolto …',
+  'call.userSpeaking.sub': 'Fate una breve pausa quando avete finito.',
+  'call.thinking': 'Un momento',
+  'call.thinking.sub': 'Cerco la risposta.',
+  'call.botSpeaking': 'Rispondo',
+  'call.botSpeaking.sub': 'Potete interrompermi in qualsiasi momento.',
+  'call.filler1': 'Un momento, per favore.',
+  'call.filler2': 'Verifico subito.',
+  'call.filler3': 'Controllo le mie fonti.',
+  // Said when the checked answer differs from what was already read aloud
+  'call.correction': 'Mi correggo.',
+  'call.cannotSpeak': 'Al momento non posso leggere la risposta ad alta voce. La trovate nella chat.',
 };
