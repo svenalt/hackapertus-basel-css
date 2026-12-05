@@ -5,21 +5,31 @@ import { LanguageSwitch } from './language-switch';
 describe('LanguageSwitch', () => {
   afterEach(() => localStorage.clear());
 
-  it('shows the four languages, marks the current one and switches on a tap', () => {
+  it('opens a list of the four languages, marks the current one and switches on a tap', async () => {
     const i18n = TestBed.inject(I18n);
     i18n.lang.set('de');
     const fixture = TestBed.createComponent(LanguageSwitch);
     fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-    const buttons = [...el.querySelectorAll('button')];
-    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['DE', 'FR', 'IT', 'EN']);
-    expect(el.querySelector('[aria-pressed=true]')?.getAttribute('aria-label')).toBe('Deutsch');
-    expect(el.querySelector('[role=group]')?.getAttribute('aria-label')).toBe('Sprache wählen');
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.trigger')!;
+    expect(trigger.textContent).toContain('DE');
+    expect(trigger.getAttribute('aria-label')).toBe('Sprache wählen: Deutsch');
 
-    buttons[2].click();
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const items = [...document.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')];
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      expect.stringContaining('Deutsch'),
+      expect.stringContaining('Français'),
+      expect.stringContaining('Italiano'),
+      expect.stringContaining('English'),
+    ]);
+    expect(items[0].getAttribute('aria-checked')).toBe('true');
+
+    items[2].click();
     fixture.detectChanges();
     expect(i18n.lang()).toBe('it');
-    expect(el.querySelector('[aria-pressed=true]')?.getAttribute('aria-label')).toBe('Italiano');
-    expect(el.querySelector('[role=group]')?.getAttribute('aria-label')).toBe('Scegliere la lingua');
+    expect(trigger.textContent).toContain('IT');
+    expect(trigger.getAttribute('aria-label')).toBe('Scegliere la lingua: Italiano');
   });
 });

@@ -36,7 +36,10 @@ describe('Login', () => {
     const harness = await RouterTestingHarness.create('/login');
     const el = harness.routeNativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('Login');
-    el.querySelector<HTMLButtonElement>('app-language-switch button[aria-label="Français"]')!.click();
+    el.querySelector<HTMLButtonElement>('app-language-switch .trigger')!.click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    document.querySelector<HTMLButtonElement>('[role=menuitemradio][lang=fr]')!.click();
     harness.detectChanges();
     expect(el.querySelector('.lead')?.textContent).toContain('numéro');
   });

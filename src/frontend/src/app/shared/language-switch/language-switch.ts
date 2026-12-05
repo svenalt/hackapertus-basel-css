@@ -1,57 +1,73 @@
 import { Component, inject } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { I18n, Lang, LANGS } from '../../i18n/i18n';
 
-/** Each language in its own words, for the switch and for screen readers. */
+/** Each language in its own words, for the menu and for screen readers. */
 const NAMES: Record<Lang, string> = { de: 'Deutsch', fr: 'Français', it: 'Italiano', en: 'English' };
 
 /**
- * DE · FR · IT · EN before login (welcome, login and registration pages). The choice is
- * kept on the device (I18n.pick); once logged in, the language of the account applies.
+ * A drop-down to choose the language before login (welcome, login and registration
+ * pages). The choice is kept on the device (I18n.pick); once logged in, the language
+ * of the account applies.
  */
 @Component({
   selector: 'app-language-switch',
+  imports: [MatIconModule, MatMenuModule],
   template: `
-    <div class="switch" role="group" [attr.aria-label]="t('language.choose')">
+    <button
+      type="button"
+      class="trigger"
+      [matMenuTriggerFor]="menu"
+      [attr.aria-label]="t('language.choose') + ': ' + names[i18n.lang()]"
+    >
+      <mat-icon aria-hidden="true">language</mat-icon>
+      <span>{{ i18n.lang().toUpperCase() }}</span>
+      <mat-icon class="arrow" aria-hidden="true">arrow_drop_down</mat-icon>
+    </button>
+    <mat-menu #menu="matMenu" class="ka-menu" xPosition="after">
       @for (lang of langs; track lang) {
         <button
-          type="button"
+          mat-menu-item
+          role="menuitemradio"
           [lang]="lang"
-          [class.is-on]="i18n.lang() === lang"
-          [attr.aria-pressed]="i18n.lang() === lang"
-          [attr.aria-label]="names[lang]"
+          [attr.aria-checked]="i18n.lang() === lang"
           (click)="i18n.pick(lang)"
         >
-          {{ lang.toUpperCase() }}
+          <mat-icon aria-hidden="true">{{ i18n.lang() === lang ? 'check' : '' }}</mat-icon>
+          <span>{{ names[lang] }}</span>
         </button>
       }
-    </div>
+    </mat-menu>
   `,
   styles: `
-    .switch {
+    .trigger {
       display: inline-flex;
-      gap: 2px;
-    }
-    button {
-      min-width: 36px;
-      min-height: 36px;
-      padding: 0 6px;
+      align-items: center;
+      gap: 4px;
+      min-height: 40px;
+      padding: 0 4px 0 8px;
       border: 0;
       border-radius: 8px;
       background: none;
       font: inherit;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 500;
       letter-spacing: 0.04em;
-      color: var(--ka-mid);
+      color: var(--ka-navy);
       cursor: pointer;
+      mat-icon {
+        font-size: 20px;
+        width: 20px;
+        height: 20px;
+      }
+      .arrow {
+        margin-left: -4px;
+      }
       &:focus-visible {
         outline: 2px solid var(--ka-cyan);
         outline-offset: -2px;
       }
-    }
-    .is-on {
-      color: var(--ka-navy);
-      background: rgba(0, 50, 125, 0.08);
     }
   `,
 })
