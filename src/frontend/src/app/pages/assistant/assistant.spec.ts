@@ -772,7 +772,9 @@ describe('Assistant', () => {
     await ask(harness, el, 'Was ist eine Franchise?');
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(answers(el)[1]).toBe('Grüezi! Eine Antwort.');
+      // The start, as in the tests above: the text is there twice once it is typed out
+      // (for screen readers and as typed), so the whole of it matched only before the first tick.
+      expect(answers(el)[1]).toMatch(/^Grüezi! Eine Antwort\./);
     });
   });
 
