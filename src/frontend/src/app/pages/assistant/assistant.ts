@@ -992,9 +992,18 @@ export class Assistant implements OnDestroy {
   /** The first reply has been given, with its greeting. */
   private greeted = false;
 
-  /** What Salus says first, in the language of its answer (else the app's): "Grüezi! ". */
-  private greeting(language?: string): string {
-    return `${this.i18n.tIn(language, 'chat.greeting')} `;
+  /**
+   * What Salus says first, in the language of its answer (else the app's): "Grüezi! ".
+   * Nothing when the answer already starts with a greeting, as the backend's fixed reply
+   * to a bare "Ciao" does ("Buongiorno! Sono Salus..."), so it is not said twice.
+   */
+  private greeting(language?: string, answer = ''): string {
+    const start = answer.trimStart().toLowerCase();
+    const greets = (['de', 'fr', 'it', 'en'] as const).some((lang) => {
+      const word = this.i18n.tIn(lang, 'chat.greeting').replace(/[\s!.,]+$/, '').toLowerCase();
+      return word !== '' && start.startsWith(word);
+    });
+    return greets ? '' : `${this.i18n.tIn(language, 'chat.greeting')} `;
   }
 
   /**
@@ -1042,8 +1051,8 @@ export class Assistant implements OnDestroy {
 
     // Salus greets once, at the start of its first reply: the one whose text comes first.
     let greeting: string | undefined;
-    const greet = (language?: string) => {
-      greeting ??= this.greeted ? '' : this.greeting(language);
+    const greet = (language?: string, answer?: string) => {
+      greeting ??= this.greeted ? '' : this.greeting(language, answer);
       this.greeted = true;
       return greeting;
     };
@@ -1056,7 +1065,7 @@ export class Assistant implements OnDestroy {
         text: (piece, language) => {
           if (this.destroyed) return;
           preview += piece;
-          const text = greet(language) + preview;
+          const text = greet(language, preview) + preview;
           this.updateMessage(aiId, (m) =>
             m.kind === 'ai' ? { ...m, working: false, streaming: true, text } : m,
           );
@@ -1071,7 +1080,7 @@ export class Assistant implements OnDestroy {
     this.showTranscript(voiceId, reply.transcript);
     // An error is not greeted: the greeting waits for the next answer that works.
     if (failed && greeting) this.greeted = false;
-    const text = failed ? reply.answer : greet(reply.language) + reply.answer;
+    const text = failed ? reply.answer : greet(reply.language, reply.answer) + reply.answer;
     this.updateMessage(aiId, (m) => ({
       kind: 'ai',
       id: aiId,
@@ -1205,12 +1214,13 @@ export class Assistant implements OnDestroy {
     // language of the answer; a turn taken back before anything was said leaves the
     // greeting for the next one.
     let greeting: string | undefined;
-    const greetIn = (language?: string) => (greeting ??= this.greeted ? '' : this.greeting(language));
+    const greetIn = (language?: string, answer?: string) =>
+      (greeting ??= this.greeted ? '' : this.greeting(language, answer));
     let said = '';
     // Each sentence goes with the language of the answer: it picks the voice that reads it.
     const say = (text: string, language?: string) => {
       for (const part of sentencesOf(text)) {
-        const first = said ? '' : greetIn(language);
+        const first = said ? '' : greetIn(language, text);
         this.greeted = true;
         sentence(first + part, language);
         said = said ? `${said} ${part}` : first + part;
@@ -1234,7 +1244,7 @@ export class Assistant implements OnDestroy {
           text: (piece, language) => {
             if (this.destroyed) return;
             preview += piece;
-            show({ working: false, streaming: true, text: greetIn(language) + preview.trimStart() });
+            show({ working: false, streaming: true, text: greetIn(language, preview) + preview.trimStart() });
             say(piece, language);
           },
         },
@@ -1266,7 +1276,7 @@ export class Assistant implements OnDestroy {
       return null;
     }
     this.showTranscript(voiceId, reply.transcript);
-    const text = failed ? reply.answer : greetIn(reply.language) + reply.answer;
+    const text = failed ? reply.answer : greetIn(reply.language, reply.answer) + reply.answer;
     if (!failed) this.greeted = true;
     const rest = restAfter(text, said);
     if (rest !== null) say(rest, failed ? undefined : reply.language);

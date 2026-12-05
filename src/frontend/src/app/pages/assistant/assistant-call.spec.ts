@@ -137,6 +137,15 @@ describe('Assistant in a call', () => {
     await vi.waitFor(() => expect(spoken()).toContain('Bonjour! Entre 300 et 2500 francs.'));
   });
 
+  it('does not greet twice when the answer already greets (reply to a bare greeting)', async () => {
+    const fixed = 'Buongiorno! Sono Salus, l’assistente IA della CSS. Che cosa desidera sapere?';
+    ask.mockResolvedValueOnce({ transcript: 'Ciao', answer: fixed, sources: [], offerHotline: false, language: 'it' });
+    await inCall();
+    vad.say();
+    await vi.waitFor(() => expect(spoken()).toContain('Buongiorno!'));
+    expect(spoken().join(' ')).not.toMatch(/Buongiorno!\s*Buongiorno!/);
+  });
+
   it('reads an error out without a greeting, and greets the next answer', async () => {
     ask.mockRejectedValueOnce(new Error('POST /ask/stream failed with 502'));
     const { harness, el } = await inCall();

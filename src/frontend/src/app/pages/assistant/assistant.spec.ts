@@ -857,6 +857,23 @@ describe('Assistant', () => {
     });
   });
 
+  it('does not greet twice when the answer already greets (reply to a bare greeting)', async () => {
+    api.ask.mockResolvedValueOnce({
+      transcript: 'Ciao',
+      answer: 'Buongiorno! Sono Salus.',
+      sources: [],
+      offerHotline: false,
+      language: 'it',
+    });
+    const { harness, el } = await open();
+    await ask(harness, el, 'Ciao');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)[0]).toMatch(/^Buongiorno! Sono Salus\./);
+    });
+    expect(answers(el)[0]).not.toMatch(/Buongiorno!\s*Buongiorno!/);
+  });
+
   it('does not greet in front of an error, and greets the next answer instead', async () => {
     api.ask.mockRejectedValueOnce(new Error('POST /ask failed with 502'));
     const { harness, el } = await open();
