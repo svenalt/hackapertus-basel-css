@@ -1,19 +1,33 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { I18n } from '../../../i18n/i18n';
-import { MAX_COMMENT_CHARS, RATING_REASONS, RatingDetails, RatingReason } from '../assistant-api';
+import {
+  Exchange,
+  MAX_COMMENT_CHARS,
+  RATING_REASONS,
+  RatingDetails,
+  RatingReason,
+} from '../assistant-api';
 
 /**
  * Opens the sheet that asks what was wrong with an answer rated down. It closes with
  * the reason and comment when the person sends them, and with nothing otherwise.
+ * With the rated turn it also offers to share that question and answer for improving
+ * the assistant: they are in what it closes with only when the person ticked the box.
  */
 export function openRatingSheet(
   bottomSheet: MatBottomSheet,
   t: I18n['t'],
+  turn?: Exchange,
 ): MatBottomSheetRef<RatingSheet, RatingDetails> {
   return bottomSheet.open(RatingSheet, {
+    data: turn,
     // Not ka-sheet-panel: the assistant page hides that one (styles.scss).
     panelClass: 'ka-rating-panel',
     backdropClass: 'ka-rating-backdrop',
@@ -22,7 +36,10 @@ export function openRatingSheet(
   });
 }
 
-/** Why an answer was not helpful: a reason from a fixed list and a comment, both optional. */
+/**
+ * Why an answer was not helpful: a reason from a fixed list and a comment, both optional,
+ * and whether the question and the answer may be kept. That box starts empty.
+ */
 @Component({
   selector: 'app-rating-sheet',
   imports: [MatButtonModule, MatIconModule],
@@ -63,6 +80,22 @@ export function openRatingSheet(
       (input)="comment.set($any($event.target).value)"
     ></textarea>
     <p id="ka-rating-hint" class="hint">{{ t('chat.rate.hint') }}</p>
+
+    @if (turn) {
+      <button
+        type="button"
+        class="share"
+        role="checkbox"
+        aria-describedby="ka-rating-share-hint"
+        [class.is-on]="share()"
+        [attr.aria-checked]="share()"
+        (click)="share.set(!share())"
+      >
+        <mat-icon aria-hidden="true">{{ share() ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+        <span>{{ t('chat.rate.share') }}</span>
+      </button>
+      <p id="ka-rating-share-hint" class="hint share-hint">{{ t('chat.rate.shareHint') }}</p>
+    }
 
     <button mat-flat-button class="send" [disabled]="!canSend()" (click)="send()">
       {{ t('chat.rate.send') }}
@@ -157,6 +190,39 @@ export function openRatingSheet(
       font-weight: 300;
       color: var(--ka-mid);
     }
+    .share {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      padding: 4px 0;
+      border: 0;
+      border-radius: 6px;
+      background: none;
+      font: inherit;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+      mat-icon {
+        flex: none;
+        // The 24px icon next to a 20px first line of text.
+        margin-top: -2px;
+        color: var(--ka-mid);
+      }
+      &.is-on mat-icon {
+        color: var(--ka-navy);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--ka-cyan);
+        outline-offset: 2px;
+      }
+    }
+    .share-hint {
+      margin-left: 34px;
+    }
     .send.mat-mdc-unelevated-button {
       --mat-button-filled-container-shape: 22px;
       --mat-button-filled-container-height: 44px;
@@ -176,7 +242,13 @@ export class RatingSheet {
   protected readonly maxChars = MAX_COMMENT_CHARS;
   protected readonly reason = signal<RatingReason | undefined>(undefined);
   protected readonly comment = signal('');
-  protected readonly canSend = computed(() => !!this.reason() || !!this.comment().trim());
+  /** The rated question and answer; without them there is nothing to share. */
+  protected readonly turn = inject<Exchange | null>(MAT_BOTTOM_SHEET_DATA, { optional: true });
+  /** The person agrees to share the turn. Never ticked for them. */
+  protected readonly share = signal(false);
+  protected readonly canSend = computed(
+    () => !!this.reason() || !!this.comment().trim() || this.share(),
+  );
 
   protected label(reason: RatingReason): string {
     return this.t(`chat.rate.reason.${reason}` as const);
@@ -185,6 +257,10 @@ export class RatingSheet {
   protected send(): void {
     if (!this.canSend()) return;
     const comment = this.comment().trim().slice(0, MAX_COMMENT_CHARS);
-    this.sheetRef.dismiss({ reason: this.reason(), ...(comment ? { comment } : {}) });
+    this.sheetRef.dismiss({
+      reason: this.reason(),
+      ...(comment ? { comment } : {}),
+      ...(this.turn && this.share() ? { shared: this.turn } : {}),
+    });
   }
 }

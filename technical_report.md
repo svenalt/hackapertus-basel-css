@@ -83,8 +83,10 @@ sections 4 and 5.
    text-to-speech as soon as it is there. The first spoken word comes 4 to 6 s
    after the person stops speaking (Apertus 70B on CSCS).
 
-The API keeps no state: the app sends the earlier turns with each question.
-Nothing the person says is stored on the server.
+Without a login the API keeps no state: the app sends the earlier turns with
+each question, and nothing the person says is stored on the server. With a
+login, the questions, the answers and the documents of that user are stored as
+sent, so the user can reopen a chat (`src/backend/history.py`).
 
 ### Text-to-speech: reading the answer aloud (prototype)
 
@@ -197,7 +199,7 @@ total.
 | Whisper large-v3 | `openai/whisper-large-v3` through Hugging Face (fal-ai) | MIT | runtime option, test data only | Hugging Face | external service |
 | Qwen3-TTS | 1.7B Base and CustomVoice, see section 2 | Apache-2.0 | runtime: reading aloud | HF Inference Endpoint (L4), local | no streaming yet |
 | Silero VAD v5 | `@ricky0123/vad-web` 0.0.31, `onnxruntime-web` 1.31 | MIT (model), ISC and MIT (libraries) | runtime: turn detection in the call | browser | weaker with background noise |
-| GLiNER2-PII | `fastino/gliner2-privacy-filter-PII-multi` (307M) | Apache-2.0 | runtime, optional: personal data out of rating comments | API container | pseudonymisation, not anonymity |
+| GLiNER2-PII | `fastino/gliner2-privacy-filter-PII-multi` (307M) | Apache-2.0 | runtime, optional: personal data out of rating comments and shared turns | API container | pseudonymisation, not anonymity |
 | Claude (Anthropic) | Claude Opus through Claude Code and the Agent SDK | proprietary | development only: coding assistant, stand-in judge of the evaluation, comparison backend (`CSS_APP_BACKEND=claude`) | Anthropic | not part of the submitted runtime; only test data sent |
 
 ## 4. Data
@@ -218,10 +220,15 @@ total.
   with invented people (`src/eval/test_files/`, built by scripts).
 - **Voice:** the cloned voice comes from a team member, with their consent. It
   is kept outside the repository.
-- **Personal data:** none is collected. Documents are neither stored nor
-  logged. The interaction records are off by default. They keep what the
-  voicebot did, not the conversation; rating comments are pseudonymised before
-  they are stored (rules, and GLiNER2 when `PII_MODEL` is set).
+- **Personal data:** without a login none is collected, and documents are
+  neither stored nor logged. With a login, the chats and documents of the user
+  are stored as sent, in a SQLite database and a folder of the API. The
+  prototype comes with mock users; a stored document cannot be deleted yet.
+  The interaction records are off by default. They keep what the voicebot did.
+  Of a conversation they keep only a question and its answer that the person
+  agreed to share with a rating down. That turn and the rating comments are
+  pseudonymised before they are stored (rules, and GLiNER2 when `PII_MODEL` is
+  set).
 
 ## 5. Limitations
 
@@ -310,14 +317,20 @@ would mostly follow noise. What is built is the data such a loop needs:
 - **Ratings** in the chat: thumbs, a reason, an optional comment. Before it is
   stored, rules take out numbers, e-mail addresses and names, and GLiNER2 the
   remaining personal data when `PII_MODEL` is set.
-- **A report** per version: the topics the knowledge base lacks, and the
-  answers rated down by topic, source and reason.
+- **Shared turns:** with a rating down, the person can tick a box to share the
+  question and the answer of that turn. Only then does the app send them, and
+  they are stored with the rating after the same step as the comment. This is
+  the text new test cases and knowledge base entries are written from.
+- **A report** per version: the topics the knowledge base lacks, the answers
+  rated down by topic, source and reason, and the shared turns, to be read by a
+  person before use.
 
 Details: [src/backend/README.md](src/backend/README.md#interaction-records-and-ratings).
 
 Not built: signals from behaviour in the chat (a repeated question, a call to
 the hotline), review by CSS specialists, a judge that runs without a person,
-and keeping conversation text with consent. People write the changes and
+and a way for a person to take a shared turn back. Whether CSS wants such text
+and for how long is its decision. People write the changes and
 approve each release; the rules (amounts from code, no recommendation, no
 invented facts) hold whatever the ratings say.
 

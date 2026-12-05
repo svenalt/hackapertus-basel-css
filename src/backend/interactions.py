@@ -13,15 +13,19 @@ is enough to see where the voicebot fails (topics that are handed over, sources
 whose answers are rated down, a version that does worse than the one before),
 and not enough to read a conversation.
 
-A rating (POST /feedback) names the answer by its turn_id. Its comment is the
-only text of a person that is kept: the person wrote it to be read, and
-anonymize.py replaces what identifies someone before it is written (Swiss
-numbers, e-mail addresses and names after a cue word always; names, addresses and
-more with PII_MODEL).
+A rating (POST /feedback) names the answer by its turn_id. Text of a person is
+kept in two cases only, and both pass anonymize.py first, which replaces what
+identifies someone (Swiss numbers, e-mail addresses and names after a cue word
+always; names, addresses and more with PII_MODEL):
 
-Keeping the questions themselves, which new test cases and knowledge base
-entries would be written from, needs the person's consent and a decision of
-the insurer. It is not built; README.md describes the three levels.
+- the comment, which the person wrote to be read;
+- the question and the answer of the rated turn, when the person ticked "share"
+  in the rating sheet. The app sends them with the rating, only then: the API
+  does not keep the turn to look it up. New test cases and knowledge base
+  entries are written from these, after a person has read them.
+
+Whether an insurer may keep such text at all is its decision; README.md
+describes the three levels.
 
 The file is the store of the prototype. Each line is written with one append,
 so several API processes can share a folder; an operator would put a database
@@ -106,14 +110,22 @@ def record_turn(response: AskResponse, app_language: str, session_id: str | None
 
 def record_feedback(feedback: Feedback) -> None:
     comment, removed = anonymize(feedback.comment)
-    _write(
-        "feedback",
-        {
-            "turn_id": feedback.turn_id,
-            "rating": feedback.rating,
-            "reason": feedback.reason,
-            "comment": comment,
-            # What was taken out of the comment, per label: shows when a model update finds less.
-            "comment_removed": removed,
-        },
-    )
+    fields = {
+        "turn_id": feedback.turn_id,
+        "rating": feedback.rating,
+        "reason": feedback.reason,
+        "comment": comment,
+        # What was taken out of the comment, per label: shows when a model update finds less.
+        "comment_removed": removed,
+    }
+    if feedback.question is not None or feedback.answer is not None:
+        # The person agreed to share this turn. A text that anonymize() could not check is None.
+        question, question_removed = anonymize(feedback.question)
+        answer, answer_removed = anonymize(feedback.answer)
+        fields["shared"] = {
+            "question": question,
+            "question_removed": question_removed,
+            "answer": answer,
+            "answer_removed": answer_removed,
+        }
+    _write("feedback", fields)

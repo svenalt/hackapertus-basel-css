@@ -21,7 +21,7 @@ Where the information is:
 | Text-to-speech service (Qwen3-TTS, `POST /speak`, Inference Endpoint setup) | `src/tts/README.md`; entry `api.py`, backends `*_tts.py`, text for speaking `text_prep.py`, endpoint handler `hf_endpoint/` |
 | Apertus harness (local MLX / remote gateway backends, agent loop) | `src/apertus/`, see its `README.md` |
 | Evaluation against the CSS criteria: metrics, test cases, how to run, progress curve | `docs/evaluation_metrics.md`; code `src/eval/`, entry `run_eval.py`, blind review `blind_review.py`, test cases `test_cases*.json` |
-| Improving the voicebot from its use: what is recorded (`INTERACTION_LOG_DIR`), ratings (`POST /feedback`), anonymization of comments (`PII_MODEL`), report | `src/backend/README.md` (Interaction records and ratings); report `scripts/interaction_report.py`; loop diagram `docs/improvement_loop.svg` |
+| Improving the voicebot from its use: what is recorded (`INTERACTION_LOG_DIR`), ratings (`POST /feedback`), a question and answer shared with a rating, anonymization of both (`PII_MODEL`), report | `src/backend/README.md` (Interaction records and ratings); report `scripts/interaction_report.py`; loop diagram `docs/improvement_loop.svg` |
 | Screenshots of the myCSS app login screen | `screenshots/` |
 | Whole app in containers (frontend, API, speech-to-text, text-to-speech): `docker compose up --build` | `docker-compose.yml`; explained in `src/backend/README.md` (Run). With the iOS simulator too (Mac with Xcode): `scripts/start.sh` |
 | Settings and keys: `scripts/setup_env.sh` creates the git-ignored `.env` at the repo root from `.env.example` | `.env.example`; script described in `README.md` (Environment); backend variables in `src/backend/README.md` |

@@ -98,6 +98,43 @@ def test_reads_a_folder_and_skips_unreadable_lines(tmp_path):
     assert report.load([folder / "2026-12-05.jsonl"]) == (events, unreadable)
 
 
+def shared(turn_id, question, answer, value="down", reason="wrong", time="2026-12-05T11:00:00+00:00"):
+    """A rating the person sent with the question and the answer, as the API keeps them."""
+    kept = {"question": question, "question_removed": {}, "answer": answer, "answer_removed": {}}
+    return {**rating(turn_id, value, reason, time=time), "shared": kept}
+
+
+def test_shared_questions_and_answers_are_listed_for_reading(capsys, tmp_path):
+    events = EVENTS + [
+        shared("c", "Zahlt die Grundversicherung die Brille von [PERSON]?", "Dazu habe ich keine Informationen."),
+        shared("d", None, None),  # the person agreed, but the text could not be anonymized
+        # Shared first, then rated again without sharing: the later rating counts.
+        shared("a", "Was ist eine Franchise?", "Ein Jahresbetrag.", time="2026-12-05T11:00:00+00:00"),
+        rating("a", "up", time="2026-12-05T12:00:00+00:00"),
+    ]
+    first = report.summarize(events)["versions"][0]
+    assert first["shared"] == [
+        {
+            "rating": "down",
+            "reason": "wrong",
+            "topic": "leistungsumfang",
+            "type": "refer",
+            "question": "Zahlt die Grundversicherung die Brille von [PERSON]?",
+            "answer": "Dazu habe ich keine Informationen.",
+        }
+    ]
+    assert report.summarize(EVENTS)["versions"][0]["shared"] == []
+
+    folder = write(tmp_path / "interactions", events)
+    assert report.main([str(folder)]) == 0
+    printed = capsys.readouterr().out
+    assert "**Shared questions and answers**" in printed
+    assert "- down, wrong (leistungsumfang, refer)" in printed
+    assert "  - Question: Zahlt die Grundversicherung die Brille von [PERSON]?" in printed
+    assert "  - Answer: Dazu habe ich keine Informationen." in printed
+    assert "Was ist eine Franchise?" not in printed
+
+
 def test_markdown_report(tmp_path, capsys):
     folder = write(tmp_path / "interactions", EVENTS)
     assert report.main([str(folder)]) == 0

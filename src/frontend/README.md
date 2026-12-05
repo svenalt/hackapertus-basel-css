@@ -49,7 +49,11 @@ call they are shown, not read aloud.
 Below each answer from the API are two thumbs. A thumb is sent at once (`POST /feedback`
 with the answer's `turn_id`). A thumb down also opens a sheet
 (`pages/assistant/rating-sheet/`) with a list of reasons and an optional comment; closing
-it without sending keeps the thumb. The API only keeps ratings when its
+it without sending keeps the thumb. The sheet also has a box "share this question and the
+answer to improve the assistant". It is empty at first. Only when the person ticks it does
+the chat send the question (the transcript of a spoken one) and the answer of that turn
+with the rating; the API takes personal data out before it keeps them, and documents are
+never sent. The API only keeps ratings when its
 `INTERACTION_LOG_DIR` is set (see "Interaction records and ratings" in its README).
 
 Below an answer, the chat links the pages the answer rests on (`answer.sources` of the

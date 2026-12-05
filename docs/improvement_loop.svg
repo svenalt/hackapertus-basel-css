@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Improving the voicebot from its use</title>
-<desc id="d">A loop of six steps. Built in the prototype: people ask the voicebot; the API records what the voicebot did, without the text of the conversation; people rate answers in the chat; a report per version shows knowledge gaps and answers rated down. Done by hand today: people change the knowledge base and the prompts; the change is evaluated against the CSS criteria and a person releases it. Then the loop starts again. Rules that hold in every round: amounts come from code, no recommendation, no invented facts, no request for personal data.</desc>
+<desc id="d">A loop of six steps. Built in the prototype: people ask the voicebot; the API records what the voicebot did, without the text of the conversation; people rate answers in the chat and can share the question and the answer of a turn they rate down, which are kept with personal data taken out; a report per version shows knowledge gaps, answers rated down and the shared turns. Done by hand today: people change the knowledge base and the prompts; the change is evaluated against the CSS criteria and a person releases it. Then the loop starts again. Rules that hold in every round: amounts come from code, no recommendation, no invented facts, no request for personal data.</desc>
 <defs>
   <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
     <path d="M0 0 L10 5 L0 10 z" fill="#4d70a4"/>
@@ -25,9 +25,9 @@
   <text x="380" y="156">Answer type, topic, checks that</text>
   <text x="380" y="174">stepped in, sources, version.</text>
   <text x="380" y="192">No text of the conversation.</text>
-  <text x="668" y="156">Thumbs below each answer;</text>
-  <text x="668" y="174">a reason and a comment</text>
-  <text x="668" y="192">for a thumb down</text>
+  <text x="668" y="156">Thumbs. On a thumb down: a</text>
+  <text x="668" y="174">reason, a comment and, with</text>
+  <text x="668" y="192">consent, question and answer</text>
 </g>
 
 <!-- Bottom row, right to left -->
