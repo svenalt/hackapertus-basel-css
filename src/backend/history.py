@@ -1,7 +1,8 @@
 """A logged-in user's chats, messages and documents: storing them and the endpoints to read them.
 
-POST /ask (app.py) calls start_chat, chat_turns and save_exchange; the routes below let
-the frontend list chats, reopen one, delete one and download documents. A user only
+POST /ask (app.py) calls start_chat, chat_turns, own_document, chat_document and
+save_exchange; the routes below let the frontend list chats, reopen one, delete one and
+list and download documents. A user only
 ever sees their own: anything else answers 404, as if it did not exist.
 """
 
@@ -10,10 +11,11 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
 import db
@@ -37,12 +39,13 @@ class ChatOut(BaseModel):
 
 class DocumentOut(BaseModel):
     id: int
+    origin: Literal["upload", "insurer"] = Field(description="upload: sent by the user in a chat; insurer: sent by CSS")
     filename: str
     content_type: str
     size_bytes: int
-    chat_id: str | None
+    chat_id: str | None = Field(description="The latest chat that asked about it; None when none did or it was deleted")
     chat_title: str | None
-    created_at: datetime
+    created_at: datetime = Field(description="When it was sent, or when it arrived from CSS")
 
 
 class MessageOut(BaseModel):
@@ -79,6 +82,39 @@ def chat_turns(session: Session, chat: Chat, limit: int) -> list[Turn]:
     return [Turn(role=message.role, text=message.text[:2000]) for message in reversed(messages) if message.text]
 
 
+def own_document(session: Session, user: User, document_id: int) -> Document:
+    """One of the user's documents; 404 when there is none with this id or it is someone else's."""
+    document = session.get(Document, document_id)
+    if document is None or document.user_id != user.id:
+        raise HTTPException(404, "document not found")
+    return document
+
+
+def document_text(document: Document) -> DocumentText:
+    """The text read from a stored document when it arrived, as the answer step expects it."""
+    if document.extracted_text is None:
+        raise HTTPException(422, "no text was read from this document")
+    if document.content_type.startswith("image/"):
+        kind = "image"
+    elif document.content_type == "application/pdf":
+        kind = "pdf"
+    else:
+        kind = "word"
+    return DocumentText(
+        filename=document.filename, kind=kind, pages=document.pages or 1, text=document.extracted_text, truncated=False
+    )
+
+
+def chat_document(session: Session, chat: Chat) -> Document | None:
+    """The document of the latest question in the chat that had one: follow-up questions are about it too."""
+    return session.exec(
+        select(Document)
+        .join(Message, col(Message.document_id) == col(Document.id))
+        .where(Message.chat_id == chat.id)
+        .order_by(col(Message.id).desc())
+    ).first()
+
+
 def save_exchange(
     session: Session,
     user: User,
@@ -92,9 +128,14 @@ def save_exchange(
     document_name: str | None = None,
     document_type: str | None = None,
     read: DocumentText | None = None,
+    stored: Document | None = None,
 ) -> None:
-    """Stores the question (with its document, if any) and the answer."""
-    document = None
+    """Stores the question (with its document, if any) and the answer.
+
+    A new document comes as document_bytes and is saved; stored is one the user already
+    has (own_document), which the question only refers to.
+    """
+    document = stored
     if document_bytes:
         name = Path(document_name or "dokument").name or "dokument"
         relative = Path(str(user.id)) / f"{uuid.uuid4().hex}{Path(name).suffix.lower()[:10]}"
@@ -109,6 +150,7 @@ def save_exchange(
             size_bytes=len(document_bytes),
             storage_path=relative.as_posix(),
             extracted_text=read.text if read else None,
+            pages=read.pages if read else None,
         )
         session.add(document)
         session.flush()
@@ -151,10 +193,11 @@ def _own_chat(session: Session, user: User, chat_id: str) -> Chat:
 def _document_out(document: Document, chat: Chat | None) -> DocumentOut:
     return DocumentOut(
         id=document.id,
+        origin=document.origin,
         filename=document.filename,
         content_type=document.content_type,
         size_bytes=document.size_bytes,
-        chat_id=document.chat_id,
+        chat_id=chat.id if chat else None,
         chat_title=chat.title if chat else None,
         created_at=document.created_at,
     )
@@ -206,14 +249,19 @@ def delete_chat(chat_id: str, user: CurrentUser, session: SessionDep) -> Respons
 
 @router.get("/documents", response_model=list[DocumentOut])
 def list_documents(user: CurrentUser, session: SessionDep) -> list[DocumentOut]:
-    """The user's documents, the newest first."""
-    rows = session.exec(
-        select(Document, Chat)
-        .join(Chat, col(Document.chat_id) == col(Chat.id), isouter=True)
-        .where(Document.user_id == user.id)
-        .order_by(col(Document.id).desc())
+    """The user's documents, the newest first, each with the latest chat that asked about it."""
+    documents = session.exec(
+        select(Document).where(Document.user_id == user.id).order_by(col(Document.created_at).desc(), col(Document.id).desc())
     ).all()
-    return [_document_out(document, chat) for document, chat in rows]
+    latest: dict[int, Chat] = {}
+    for document_id, chat in session.exec(
+        select(Message.document_id, Chat)
+        .join(Chat, col(Message.chat_id) == col(Chat.id))
+        .where(Message.user_id == user.id, col(Message.document_id).is_not(None))
+        .order_by(col(Message.id))
+    ).all():
+        latest[document_id] = chat
+    return [_document_out(document, latest.get(document.id)) for document in documents]
 
 
 @router.get("/documents/{document_id}/file")

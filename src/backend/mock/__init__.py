@@ -16,8 +16,10 @@ installation that real people use.
 The answers to general questions are written by hand from the knowledge base (kb/),
 in the form the voicebot stores them, so a reopened chat looks like a real one. Each
 user also has 2 to 5 synthetic statements of benefits (make_invoices.py writes them
-to invoices/), each in a chat of its own: the answer is the one the voicebot
-gives for a statement, worked out by statement.py and explanation.py from the PDF.
+to invoices/), stored as documents CSS sent them (origin "insurer"), dated when they
+arrived. The user asked about each of them in a chat of its own, except the newest,
+which is still unread: the answer is the one the voicebot gives for a statement,
+worked out by statement.py and explanation.py from the PDF.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ import json
 import logging
 import os
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 from pypdf import PdfReader
@@ -35,6 +37,7 @@ from pypdf import PdfReader
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
+import db
 import explanation
 import history
 import knowledge
@@ -42,7 +45,7 @@ import pipeline
 import statement
 from auth import password_hash
 from models import Chat, Document, Message, User
-from schemas import Answer, DocumentText
+from schemas import Answer
 
 from .conversations import CONVERSATIONS
 from .users import PASSWORD, USERS
@@ -98,8 +101,9 @@ def seed(engine: Engine) -> int:
                         answer=_answer(text, cited),
                     )
                 _backdate(session, chat, timedelta(days=days_ago))
-            for invoice in invoices.get(number, []):
-                _statement_chat(session, user, invoice)
+            statements = sorted(invoices.get(number, []), key=lambda invoice: invoice["issued"])
+            for k, invoice in enumerate(statements):
+                _statement(session, user, invoice, asked=k < len(statements) - 1)
             added += 1
         session.commit()
     if added:
@@ -107,27 +111,45 @@ def seed(engine: Engine) -> int:
     return added
 
 
-def _statement_chat(session: Session, user: User, invoice: dict) -> None:
-    """A chat about one statement of benefits, with the PDF and the voicebot's answer to it."""
+def _statement(session: Session, user: User, invoice: dict, asked: bool) -> None:
+    """A statement of benefits CSS sent the user; asked: with a chat about it and the voicebot's answer."""
     path = FILES / invoice["file"]
     data = path.read_bytes()
-    text = "\n\n".join((page.extract_text() or "").strip() for page in PdfReader(io.BytesIO(data)).pages)
+    pages = PdfReader(io.BytesIO(data)).pages
+    text = "\n\n".join((page.extract_text() or "").strip() for page in pages)
     printed = statement.read(text)
     share = statement.split(printed) if printed else None
     if share is None:  # make_invoices.py writes only statements that add up; tests check it
         log.warning("mock statement %s does not add up, left out", invoice["file"])
         return
+    relative = Path(str(user.id)) / f"{uuid.uuid4().hex}.pdf"
+    stored = db.documents_dir() / relative
+    stored.parent.mkdir(parents=True, exist_ok=True)
+    stored.write_bytes(data)
+    issued = date.fromisoformat(invoice["issued"])
+    document = Document(
+        user_id=user.id,
+        origin="insurer",
+        filename=path.name,
+        content_type="application/pdf",
+        size_bytes=len(data),
+        storage_path=relative.as_posix(),
+        extracted_text=text,
+        pages=len(pages),
+        created_at=datetime.combine(issued, time(8)).replace(tzinfo=UTC),  # arrived in the morning
+    )
+    session.add(document)
+    session.flush()
+    if not asked:
+        return
     chat = history.start_chat(session, user, str(uuid.uuid4()), invoice["question"], "de")
     history.save_exchange(
         session, user, chat, question=invoice["question"], input_type="text", language="de",
         answer=_answer(explanation.steps(share, "de"), ["franchise", "selbstbehalt"]),
-        document_bytes=data,
-        document_name=path.name,
-        document_type="application/pdf",
-        read=DocumentText(filename=path.name, kind="pdf", pages=1, text=text, truncated=False),
+        stored=document,
     )
     # Asked a few days after the statement arrived, at 10:00.
-    asked = datetime.combine(date.fromisoformat(invoice["issued"]) + timedelta(days=2), datetime.min.time()).replace(hour=10)
+    asked = datetime.combine(issued + timedelta(days=2), time(10))
     _backdate(session, chat, chat.created_at.replace(tzinfo=None) - asked)
 
 

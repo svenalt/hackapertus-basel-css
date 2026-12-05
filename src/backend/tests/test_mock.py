@@ -17,6 +17,7 @@ import documents
 import mock
 import statement
 from models import Chat, Document, Message, User
+from schemas import Answer
 
 INVOICES = json.loads(mock.INVOICES.read_text())
 PER_USER = Counter(invoice["user"] for invoice in INVOICES)
@@ -47,7 +48,7 @@ def test_every_mock_user_can_log_in_and_sees_past_chats(with_mocks):
         headers = login(number)
         assert client.get("/me", headers=headers).json()["first_name"] == first
         chats = client.get("/chats", headers=headers).json()
-        assert len(chats) == 2 + PER_USER[number]
+        assert len(chats) == 2 + PER_USER[number] - 1, "a chat for each statement but the newest"
         for chat in chats:
             messages = client.get(f"/chats/{chat['id']}/messages", headers=headers).json()
             assert messages[0]["role"] == "user" and messages[1]["role"] == "assistant"
@@ -72,18 +73,45 @@ def test_the_voicebot_reads_each_statement_and_arrives_at_its_amounts(invoice):
     assert "SYNTHETISCHES BEISPIEL" in read.text
 
 
-def test_statements_are_stored_with_their_chat_and_the_answer_names_the_amounts(with_mocks):
+def test_statements_come_from_css_dated_when_they_arrived(with_mocks):
     headers = login("2222")
     stored = client.get("/documents", headers=headers).json()
-    assert sorted(d["filename"] for d in stored) == sorted(
-        Path(i["file"]).name for i in INVOICES if i["user"] == "2222"
+    issued = {Path(i["file"]).name: i["issued"] for i in INVOICES if i["user"] == "2222"}
+    assert sorted(d["filename"] for d in stored) == sorted(issued)
+    assert all(d["origin"] == "insurer" for d in stored)
+    assert all(d["created_at"].startswith(issued[d["filename"]]) for d in stored)
+    assert [d["created_at"] for d in stored] == sorted((d["created_at"] for d in stored), reverse=True)
+    for document in stored:
+        response = client.get(f"/documents/{document['id']}/file", headers=headers)
+        assert response.content.startswith(b"%PDF")
+
+
+def test_the_newest_statement_is_unread_and_the_others_have_a_chat(with_mocks):
+    headers = login("2222")
+    newest, *older = client.get("/documents", headers=headers).json()
+    assert newest["chat_id"] is None
+    for document in older:
+        messages = client.get(f"/chats/{document['chat_id']}/messages", headers=headers).json()
+        assert messages[0]["document"]["id"] == document["id"]
+        assert "Franken" in messages[1]["text"]  # the split, as the voicebot words it (explanation.py)
+
+
+def test_asking_about_an_unread_statement_uses_its_stored_text(with_mocks, monkeypatch):
+    monkeypatch.setenv("CSS_APP_BACKEND", "apertus")
+    seen = []
+
+    async def answer(question, language, session_id, history, document_text=None, **_options):
+        seen.append(document_text)
+        return Answer(text="Antwort", type="answer", language="de")
+
+    monkeypatch.setattr(app_module.pipeline, "answer", answer)
+    headers = login("2222")
+    newest = client.get("/documents", headers=headers).json()[0]
+    response = client.post(
+        "/ask", data={"language": "de", "text": "Was muss ich zahlen?", "document_id": newest["id"]}, headers=headers
     )
-    document = stored[0]
-    response = client.get(f"/documents/{document['id']}/file", headers=headers)
-    assert response.content.startswith(b"%PDF")
-    messages = client.get(f"/chats/{document['chat_id']}/messages", headers=headers).json()
-    assert messages[0]["document"]["filename"] == document["filename"]
-    assert "Franken" in messages[1]["text"]  # the split, as the voicebot words it (explanation.py)
+    assert response.status_code == 200, response.text
+    assert statement.read(seen[0]) is not None
 
 
 def test_users_see_only_their_own_mock_chats(with_mocks):
@@ -105,7 +133,7 @@ def test_a_changed_mock_user_is_left_as_it_is(with_mocks):
     assert client.delete(f"/chats/{chat_id}", headers=headers).status_code == 204
     db.reset()
     db.engine()
-    assert len(client.get("/chats", headers=headers).json()) == 1 + PER_USER["2222"]
+    assert len(client.get("/chats", headers=headers).json()) == 1 + PER_USER["2222"] - 1
 
 
 @pytest.mark.parametrize("value", ["1", "true", "yes"])

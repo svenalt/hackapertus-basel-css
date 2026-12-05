@@ -28,10 +28,15 @@ and restart the API.
 
 - Two past chats about cost sharing (deductible, own share, hospital, bills, treatment
   abroad), written by hand from the knowledge base (`conversations.py`).
-- A chat for each of their statements of benefits, with the PDF, which also shows in "My
-  documents". The answer is the one the voicebot gives for a statement (`statement.py`,
-  `explanation.py`). The statements cover one calendar year: each uses up what is left of
-  the user's deductible and of the 700 francs of own share.
+- Their statements of benefits as documents CSS sent them (`origin` `insurer`, "From CSS"
+  in "My documents"), dated the day they were issued. The PDFs themselves are neutral and
+  marked synthetic; only the app says they came from CSS. The statements cover one
+  calendar year: each uses up what is left of the user's deductible and of the 700 francs
+  of own share.
+- A chat for each statement but the newest, which is still unread: the user asked about
+  it two days after it arrived. The answer is the one the voicebot gives for a statement
+  (`statement.py`, `explanation.py`). The unread one can be asked about with "Ask" in
+  "My documents" or from the chat's attach menu.
 
 The PDFs are in `invoices/<insurance number>/` and can also be uploaded by hand in the
 chat: the voicebot works out their amounts exactly.

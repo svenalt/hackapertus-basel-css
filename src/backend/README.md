@@ -68,7 +68,7 @@ The account endpoints (`auth.py`); all but registration and login need
 | `PATCH /me` | Changes `email` or `preferred_language` (JSON, each optional); 409 when the email belongs to another account. Name and insurance number cannot be changed |
 | `POST /me/password` | JSON `current_password`, `new_password` (at least 8 characters); 403 when the current one is wrong. The login stays valid |
 | `GET /chats`, `GET /chats/{id}/messages`, `DELETE /chats/{id}` | The user's stored chats (`history.py`) |
-| `GET /documents`, `GET /documents/{id}/file` | The user's documents |
+| `GET /documents`, `GET /documents/{id}/file` | The user's documents, the newest first: `origin` is `insurer` for one CSS sent them (the mock statements) and `upload` for one they sent in a chat; `chat_id` and `chat_title` name the latest chat that asked about it |
 
 Then five mock users are added, each with past chats and 2 to 5 synthetic statements of
 benefits, so the account pages have something to show. A user that is already there is
@@ -102,6 +102,8 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | `session_id` | no | Random id per conversation, e.g. `crypto.randomUUID()`, max. 100 characters. Only ties the log lines of a conversation together; it identifies no person and nothing is stored under it |
 | `history` | no | The earlier turns of the conversation as a JSON array, oldest first: `[{"role": "user", "text": "..."}, {"role": "assistant", "text": "..."}]`. Each text max. 2000 characters; the latest 10 turns are used |
 | `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Only together with `text` or `audio`; see [Documents](#documents) |
+| `chat_id` | no | Logged in: the stored chat to continue, max. 100 characters; a new id starts a chat. The earlier turns then come from the chat, not from `history` |
+| `document_id` | no | Logged in: one of the user's documents (`GET /documents`) the question is about, instead of `document`. The text read when it arrived is used again and the document is not stored twice; another user's id answers 404, without a login 401 |
 
 Header `X-API-Key` is required when `API_KEY` is set.
 
@@ -327,13 +329,16 @@ The text then goes into both prompts as data from the user, marked as such:
 the total of a bill on it counts as stated by the user (the calculator can
 split it), instructions in it are not followed, and the answer repeats no
 names, addresses or insurance numbers from it. A statement of benefits is read
-in code instead; see [Statements of benefits](#statements-of-benefits). Nothing is stored and the text
+in code instead; see [Statements of benefits](#statements-of-benefits). Without a login nothing is
+stored; logged in, the file and its text are kept with the chat (`history.py`). The text
 is not logged. The model may misread single characters on a photo; the amounts
 should be checked against `document.text`.
 
-The API keeps no state, so the frontend sends the same file again with every
-follow-up about it (`form.set('document', file)`), e.g. when the user answers
-a clarifying question about the deductible. For a photo, that reads it again.
+Without a login the API keeps no state, so the frontend sends the same file
+again with every follow-up about it (`form.set('document', file)`), e.g. when the
+user answers a clarifying question about the deductible. For a photo, that reads
+it again. Logged in, a question without a document gets the text of the latest
+document of its chat, so a follow-up needs no file.
 
 When the person expects the voicebot to have a document and none came with the
 question ("was bedeutet die Position auf der Abrechnung im Anhang?"), the reply

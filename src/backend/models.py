@@ -40,7 +40,7 @@ class Chat(SQLModel, table=True):
 
 
 class Document(SQLModel, table=True):
-    """A file a user uploaded; the bytes are on disk under DOCUMENTS_DIR."""
+    """A file a user sent in a chat, or one CSS sent them; the bytes are on disk under DOCUMENTS_DIR."""
 
     __tablename__ = "documents"
 
@@ -49,11 +49,13 @@ class Document(SQLModel, table=True):
     chat_id: str | None = Field(
         default=None, foreign_key="chats.id", index=True, description="Chat it was uploaded in; None once that chat is deleted"
     )
+    origin: str = Field(default="upload", description="upload: the user sent it in a chat; insurer: CSS sent it to the user")
     filename: str
     content_type: str
     size_bytes: int
     storage_path: str = Field(description="Path relative to DOCUMENTS_DIR")
     extracted_text: str | None = Field(default=None, description="The text the API read from it")
+    pages: int | None = Field(default=None, description="Pages read, as in DocumentText")
     created_at: datetime = Field(default_factory=now)
 
 
@@ -68,5 +70,5 @@ class Message(SQLModel, table=True):
     language: str
     input_type: str | None = Field(default=None, description="text or audio; only for the user's messages")
     answer_json: str | None = Field(default=None, description="The whole Answer as JSON; only for the assistant's messages")
-    document_id: int | None = Field(default=None, foreign_key="documents.id", description="Document sent with the question")
+    document_id: int | None = Field(default=None, foreign_key="documents.id", description="Document the question was about: sent with it, or picked from the user's documents")
     created_at: datetime = Field(default_factory=now)

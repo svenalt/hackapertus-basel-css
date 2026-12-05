@@ -51,8 +51,8 @@ def headers(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-def ask(token: str | None, text: str, chat_id: str | None = None, **kwargs):
-    data = {"language": "de", "text": text}
+def ask(token: str | None, text: str, chat_id: str | None = None, data_extra: dict | None = None, **kwargs):
+    data = {"language": "de", "text": text, **(data_extra or {})}
     if chat_id:
         data["chat_id"] = chat_id
     return client.post("/ask", data=data, headers=headers(token) if token else {}, **kwargs)
@@ -371,3 +371,77 @@ def test_document_path_ignores_folders_in_the_filename(read_documents, tmp_path)
     assert document["filename"] == "boese.pdf"
     stored = list((tmp_path / "documents").rglob("*"))
     assert all(tmp_path / "documents" in path.parents for path in stored)
+
+
+def test_uploaded_document_is_marked_as_sent_by_the_user(read_documents):
+    token = register()["access_token"]
+    ask(token, "Rechnung", files={"document": ("rechnung.pdf", b"%PDF", "application/pdf")})
+    assert client.get("/documents", headers=headers(token)).json()[0]["origin"] == "upload"
+
+
+# --- Asking about a stored document ---------------------------------------------
+
+
+def test_question_about_a_stored_document_reuses_its_text(read_documents, recorded_answers, monkeypatch):
+    token = register()["access_token"]
+    ask(token, "Rechnung", files={"document": ("rechnung.pdf", b"%PDF", "application/pdf")})
+    document_id = client.get("/documents", headers=headers(token)).json()[0]["id"]
+
+    async def must_not_read(data, filename):
+        raise AssertionError("a stored document is not read again")
+
+    monkeypatch.setattr(app_module.documents, "read", must_not_read)
+    chat_id = str(uuid.uuid4())
+    response = ask(token, "Und was zahlt die CSS?", chat_id, data_extra={"document_id": document_id})
+    assert response.status_code == 200, response.text
+    assert response.json()["document"]["filename"] == "rechnung.pdf"
+    assert recorded_answers[-1]["document_text"] == "Rechnung CHF 200"
+
+    documents = client.get("/documents", headers=headers(token)).json()
+    assert len(documents) == 1, "the document is not stored twice"
+    assert documents[0]["chat_id"] == chat_id, "the latest chat that asked about it"
+    messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
+    assert messages[0]["document"]["id"] == document_id
+
+
+def test_follow_up_questions_get_the_chats_document(read_documents, recorded_answers):
+    token = register()["access_token"]
+    chat_id = str(uuid.uuid4())
+    ask(token, "Was muss ich zahlen?", chat_id, files={"document": ("rechnung.pdf", b"%PDF", "application/pdf")})
+    response = ask(token, "Und warum so viel?", chat_id)
+    assert response.status_code == 200
+    assert recorded_answers[-1]["document_text"] == "Rechnung CHF 200"
+    assert response.json()["document"] is None, "the follow-up sent no document of its own"
+    messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
+    assert messages[2]["document"] is None
+
+
+def test_a_new_chat_gets_no_document_of_another_chat(read_documents, recorded_answers):
+    token = register()["access_token"]
+    ask(token, "Rechnung", files={"document": ("rechnung.pdf", b"%PDF", "application/pdf")})
+    ask(token, "Was ist die Franchise?")
+    assert recorded_answers[-1]["document_text"] is None
+
+
+def test_someone_elses_document_id_is_not_found(read_documents):
+    alice = register()["access_token"]
+    bob = register(BOB)["access_token"]
+    ask(alice, "Rechnung", files={"document": ("rechnung.pdf", b"%PDF", "application/pdf")})
+    document_id = client.get("/documents", headers=headers(alice)).json()[0]["id"]
+    assert ask(bob, "Was steht da?", data_extra={"document_id": document_id}).status_code == 404
+    assert ask(bob, "Was steht da?", data_extra={"document_id": 999}).status_code == 404
+
+
+def test_document_id_needs_a_login():
+    assert ask(None, "Was steht da?", data_extra={"document_id": 1}).status_code == 401
+
+
+def test_document_and_document_id_together_are_refused(read_documents):
+    token = register()["access_token"]
+    response = ask(
+        token,
+        "Rechnung",
+        data_extra={"document_id": 1},
+        files={"document": ("rechnung.pdf", b"%PDF", "application/pdf")},
+    )
+    assert response.status_code == 422

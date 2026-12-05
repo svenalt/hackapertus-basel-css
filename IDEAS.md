@@ -26,6 +26,11 @@ Not developed yet.
   the device. Needs a dark version of every page first: today the colours are fixed
   (`color-scheme: light`, white and navy written into the styles).
 - Enhance the examples with generation?
+- **Documents from CSS for real.** "My documents" already tells what CSS sent
+  (`origin` `insurer`) from what the user sent, but only the mock statements are from
+  CSS. Next: receive the user's real statements and letters from CSS's systems, mark the
+  ones not opened or asked about yet, and let the voicebot point to a new one ("Your
+  statement of 20.11 arrived: shall I explain it?").
 - **Several documents per question.** Today `/ask` reads one `document` and the frontend
   sends only the first attachment. Decided so far:
   - `/ask` accepts the `document` form field more than once; one document keeps working

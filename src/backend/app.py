@@ -125,6 +125,7 @@ class Asked:
     turns: list[Turn]
     spoken: bool = False  # the phone call: the short format, read aloud while it is written
     chat_id: str | None = None  # logged in: the stored chat to continue; none starts a new one
+    document_id: int | None = None  # logged in: one of the user's stored documents, instead of an upload
     token: str | None = None  # the login (auth.py); without one nothing is stored
     started: float = field(default_factory=time.perf_counter)
 
@@ -141,6 +142,9 @@ async def read_question(
     history: Annotated[str | None, Form(max_length=MAX_HISTORY_CHARS)] = None,
     spoken: Annotated[bool, Form()] = False,
     chat_id: Annotated[str | None, Form(max_length=100)] = None,
+    document_id: Annotated[
+        int | None, Form(description="Logged in: one of the user's documents (GET /documents) the question is about")
+    ] = None,
     token: Annotated[str | None, Depends(auth.oauth2_scheme)] = None,
 ) -> Asked:
     """The question of POST /ask and POST /ask/stream; a field that is wrong ends the request here."""
@@ -165,6 +169,8 @@ async def read_question(
     document_bytes = await document.read(MAX_DOCUMENT_BYTES + 1) if document else b""
     if len(document_bytes) > MAX_DOCUMENT_BYTES:
         raise HTTPException(413, f"document is larger than {MAX_DOCUMENT_BYTES // (1024 * 1024)} MB")
+    if document_bytes and document_id is not None:
+        raise HTTPException(422, "send at most one of the form fields 'document' or 'document_id'")
     return Asked(
         language=language,
         question=question,
@@ -178,6 +184,7 @@ async def read_question(
         turns=turns,
         spoken=spoken,
         chat_id=chat_id,
+        document_id=document_id,
         token=token,
         started=started,
     )
@@ -201,15 +208,24 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
     user = auth.user_from_token(session, asked.token) if session and asked.token else None
     chat = None
     chat_id = asked.chat_id or str(uuid.uuid4())
+    # A question without a document is about the chat's latest one, if it had any.
+    earlier_document = None
     if user:
         chat = session.get(Chat, chat_id)
         if chat is not None and chat.user_id != user.id:
             raise HTTPException(404, "chat not found")
         turns = chat_history.chat_turns(session, chat, MAX_HISTORY_TURNS) if chat is not None else []
+        earlier_document = chat_history.chat_document(session, chat) if chat is not None else None
+    elif asked.document_id is not None:
+        raise HTTPException(401, "document_id needs a login", headers={"WWW-Authenticate": "Bearer"})
     timings: dict[str, float] = {}
     dummy = pipeline.backend() == "dummy"
     read = None
-    if asked.document and dummy:
+    # One of the user's documents: its text was read when it arrived, so it is not read again.
+    stored = chat_history.own_document(session, user, asked.document_id) if user and asked.document_id is not None else None
+    if stored:
+        read = chat_history.document_text(stored)
+    elif asked.document and dummy:
         # The demo reads nothing: a photo would otherwise go to the gateway.
         read = demo.document(asked.document, asked.document_name)
     elif asked.document:
@@ -261,7 +277,7 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
                 language,
                 session_id,
                 turns,
-                read.text if read else None,
+                read.text if read else (earlier_document.extracted_text if earlier_document else None),
                 **({"preview": preview} if emit else {}),
                 **({"spoken": True} if asked.spoken else {}),
             )
@@ -281,6 +297,7 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
             document_name=asked.document_name,
             document_type=asked.document_type,
             read=read,
+            stored=stored,
         )
     timings["total_seconds"] = round(time.perf_counter() - asked.started, 3)
 
