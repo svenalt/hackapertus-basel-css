@@ -245,6 +245,39 @@ def test_rating_is_kept_without_comment_when_the_model_fails(model, tmp_path, mo
     assert (record["rating"], record["comment"], record["comment_removed"]) == ("up", None, {})
 
 
+def test_shared_question_and_answer_are_anonymized_before_they_are_written(model, tmp_path, monkeypatch):
+    monkeypatch.setenv("INTERACTION_LOG_DIR", str(tmp_path))
+    model.entities = {"Anna Muster": ("full_name", 0.99)}
+    rating = {
+        "turn_id": "7f3c",
+        "rating": "down",
+        "reason": "wrong",
+        "question": "Ich bin Anna Muster, Policennummer 12345. Was zahle ich bei 2'000 Franken Franchise?",
+        "answer": "Guten Tag Anna Muster.\nSie tragen die ersten 2'000 Franken selbst.",
+    }
+    assert client.post("/feedback", json=rating).status_code == 204
+    written = next(tmp_path.glob("*.jsonl")).read_text()
+    assert "Anna" not in written and "12345" not in written
+    assert json.loads(written)["shared"] == {
+        "question": "Ich bin [FULL_NAME], Policennummer [ID_NUMBER]. Was zahle ich bei 2'000 Franken Franchise?",
+        "question_removed": {"FULL_NAME": 1, "ID_NUMBER": 1},
+        "answer": "Guten Tag [FULL_NAME]. Sie tragen die ersten 2'000 Franken selbst.",
+        "answer_removed": {"FULL_NAME": 1},
+    }
+
+
+def test_rating_is_kept_without_the_shared_text_when_the_model_fails(model, tmp_path, monkeypatch):
+    monkeypatch.setenv("INTERACTION_LOG_DIR", str(tmp_path))
+    monkeypatch.setattr(anonymize, "_model", lambda name: (_ for _ in ()).throw(OSError("model not found")))
+    rating = {"turn_id": "7f3c", "rating": "down", "question": "Ich bin Anna Muster.", "answer": "Guten Tag."}
+    assert client.post("/feedback", json=rating).status_code == 204
+    written = next(tmp_path.glob("*.jsonl")).read_text()
+    assert "Anna" not in written and "Guten Tag" not in written
+    record = json.loads(written)
+    assert record["rating"] == "down"
+    assert record["shared"] == {"question": None, "question_removed": {}, "answer": None, "answer_removed": {}}
+
+
 def test_cases_are_well_formed():
     for case in CASES:
         for words in case["identifying"] + case["keep"]:

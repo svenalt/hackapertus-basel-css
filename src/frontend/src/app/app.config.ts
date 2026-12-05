@@ -1,9 +1,4 @@
-import {
-  ApplicationConfig,
-  inject,
-  provideAppInitializer,
-  provideBrowserGlobalErrorListeners,
-} from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import {
   provideRouter,
   TitleStrategy,
@@ -12,6 +7,7 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { routes } from './app.routes';
+import { I18n } from './i18n/i18n';
 import { I18nTitleStrategy } from './i18n/title-strategy';
 import { Auth } from './shared/auth';
 import { assistantEntry } from './shared/help-sheet/help-sheet';
@@ -58,5 +54,7 @@ export const appConfig: ApplicationConfig = {
       }),
     ),
     { provide: TitleStrategy, useClass: I18nTitleStrategy },
+    // The first screen appears in the language UI_LANGUAGE sets, not briefly in the device's.
+    provideAppInitializer(() => inject(I18n).loadConfigured()),
   ],
 };

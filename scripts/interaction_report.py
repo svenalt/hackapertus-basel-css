@@ -4,7 +4,10 @@ Reads the JSON Lines files the API writes with INTERACTION_LOG_DIR set and print
 version of prompts, knowledge base and models: how the answers divide into types, how
 often each check in code stepped in, which topics were handed over because the knowledge
 base does not cover them, and how people rated the answers, by topic, cited source,
-reason and language. The records hold no text of a conversation, so neither does this.
+reason and language. The only text of a conversation in the records is a question and
+its answer that a person agreed to share with a rating, with personal data taken out by
+the API. The report lists these, to be read by a person before a test case or a
+knowledge base entry is written from them.
 
 Run from the repo root, with the folder or the files:
 
@@ -12,7 +15,7 @@ Run from the repo root, with the folder or the files:
     python3 scripts/interaction_report.py path/to/interactions --json
 
 A rating counts for the version of the answer it rates. If a person rates an answer
-twice, the later rating counts.
+twice, the later rating counts, also for what was shared with it.
 """
 
 from __future__ import annotations
@@ -95,6 +98,20 @@ def summarize(events: list[dict]) -> dict:
                 "comments": [
                     {"rating": r["rating"], "reason": r.get("reason"), "comment": r["comment"]} for r in rated if r.get("comment")
                 ],
+                "shared": [
+                    {
+                        "rating": ratings[turn["turn_id"]]["rating"],
+                        "reason": ratings[turn["turn_id"]].get("reason"),
+                        "topic": turn.get("topic"),
+                        "type": turn["type"],
+                        "question": shared.get("question"),
+                        "answer": shared.get("answer"),
+                    }
+                    for turn in answers
+                    # Without a text (anonymization failed) there is nothing to read.
+                    if (shared := (ratings.get(turn["turn_id"]) or {}).get("shared"))
+                    and (shared.get("question") or shared.get("answer"))
+                ],
             }
         )
     versions.sort(key=lambda version: version["first"])
@@ -148,6 +165,16 @@ def markdown(summary: dict, unreadable: int = 0) -> str:
         if version["comments"]:
             out += ["**Comments**", ""]
             out += [f"- {c['rating']}, {c['reason'] or 'no reason'}: {c['comment']}" for c in version["comments"]]
+            out += [""]
+        if version["shared"]:
+            out += ["**Shared questions and answers** (personal data taken out; read by a person before use)", ""]
+            for shared in version["shared"]:
+                where = f"{shared['topic'] or 'unknown'}, {shared['type']}"
+                out += [
+                    f"- {shared['rating']}, {shared['reason'] or 'no reason'} ({where})",
+                    f"  - Question: {shared['question'] or 'not kept'}",
+                    f"  - Answer: {shared['answer'] or 'not kept'}",
+                ]
             out += [""]
     if summary["ratings_without_answer"]:
         out += [f"{summary['ratings_without_answer']} ratings name an answer that is not in these files.", ""]

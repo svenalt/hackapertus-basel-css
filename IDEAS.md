@@ -9,12 +9,13 @@ Not developed yet.
   GitLab mirror) that builds the `api`, `stt`, `tts` and `frontend` images from their folders on
   every push and publishes them to a container registry (ghcr.io or the GitLab registry),
   tagged with the commit SHA and `latest` on main.
-- **Improve the voicebot from its use.** The data is collected (answer records and
-  ratings, `src/backend/README.md`, "Interaction records and ratings";
-  `docs/improvement_loop.svg`). Still open, in this order:
-  1. Decide with CSS what may be kept: level 3 (question and answer of a conversation the
-     person agrees to share, personal data taken out) is what new test cases and knowledge
-     base entries would be written from.
+- **Improve the voicebot from its use.** The data is collected (answer records, ratings
+  and, when the person agrees with a rating down, the question and the answer of that
+  turn with personal data taken out; `src/backend/README.md`, "Interaction records and
+  ratings"; `docs/improvement_loop.svg`). Still open, in this order:
+  1. Decide with CSS whether shared turns may be kept and for how long, and let a person
+     take a shared turn back. They are what new test cases and knowledge base entries are
+     written from.
   2. More signals than the thumbs: a question asked again, a conversation broken off, a
      tap on the hotline link after an answer.
   3. Review of the answers rated down by CSS specialists; their verdicts become test

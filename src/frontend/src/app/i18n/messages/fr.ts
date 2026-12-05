@@ -146,6 +146,9 @@ export const fr: Messages = {
   'chat.rate.comment': 'Souhaitez-vous ajouter quelque chose ? (facultatif)',
   'chat.rate.hint':
     'Veuillez ne pas indiquer de données personnelles telles que votre nom, votre numéro d’assuré ou des données de santé.',
+  'chat.rate.share': 'Partager cette question et la réponse pour améliorer l’assistant',
+  'chat.rate.shareHint':
+    'Les noms, numéros et adresses sont supprimés automatiquement avant l’enregistrement. Vos documents ne sont pas transmis.',
   'chat.rate.send': 'Envoyer',
   'chat.rate.close': 'Fermer',
   'chat.rate.thanks': 'Merci pour votre retour',
@@ -279,5 +282,6 @@ export const fr: Messages = {
   'call.filler3': 'Je consulte mes sources.',
   // Said when the checked answer differs from what was already read aloud
   'call.correction': 'Je me corrige.',
+  'call.continuing': 'Complément en cours…',
   'call.cannotSpeak': 'Je ne peux pas lire la réponse pour le moment. Elle se trouve dans le chat.',
 };

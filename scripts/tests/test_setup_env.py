@@ -40,43 +40,54 @@ def env(repo: Path) -> dict[str, str]:
     return values
 
 
-def test_enter_everywhere_creates_env_with_defaults(repo: Path) -> None:
-    result = run(repo, ["", "", ""])
+def test_plain_choices_create_env(repo: Path) -> None:
+    result = run(repo, ["dummy", "local", "device", "no"])
     assert result.returncode == 0, result.stderr
     values = env(repo)
     assert values["CSS_APP_BACKEND"] == "dummy"
     assert values["STT_BACKEND"] == "local"
+    assert values["UI_LANGUAGE"] == ""  # the device's language
     assert values["BIND_ADDRESS"] == "127.0.0.1"
     # Values not asked for keep their .env.example defaults.
     assert values["LLM_NAME"] == "apertus-v1-5-70b"
     assert stat.S_IMODE((repo / ".env").stat().st_mode) == 0o600
 
 
+def test_enter_is_not_a_choice(repo: Path) -> None:
+    # Each choice has to be typed out: Enter alone is asked again.
+    result = run(repo, ["", "dummy", "", "local", "", "device", "", "no"])
+    assert result.returncode == 0, result.stderr
+    assert result.stderr.count("Please answer one of") == 4
+    assert env(repo)["CSS_APP_BACKEND"] == "dummy"
+
+
 def test_apertus_hf_and_network(repo: Path) -> None:
     key = r"sk-a&b/c\d|e"  # characters that would break a naive sed replacement
-    result = run(repo, ["apertus", key, "hf", "hf_token", "yes"])
+    result = run(repo, ["apertus", key, "hf", "hf_token", "it", "yes"])
     assert result.returncode == 0, result.stderr
     values = env(repo)
     assert values["CSS_APP_BACKEND"] == "apertus"
     assert values["LLM_API_KEY"] == key
     assert values["STT_BACKEND"] == "hf"
     assert values["HF_TOKEN"] == "hf_token"
+    assert values["UI_LANGUAGE"] == "it"
     assert values["BIND_ADDRESS"] == "0.0.0.0"
     assert key not in result.stdout + result.stderr  # keys are not echoed
 
 
 def test_claude_adds_its_key(repo: Path) -> None:
-    result = run(repo, ["claude", "sk-ant-test", "", ""])
+    result = run(repo, ["claude", "sk-ant-test", "local", "device", "no"])
     assert result.returncode == 0, result.stderr
     assert env(repo)["ANTHROPIC_API_KEY"] == "sk-ant-test"
 
 
-def test_existing_env_keeps_values_on_enter(repo: Path) -> None:
+def test_existing_env_keeps_keys_on_enter(repo: Path) -> None:
     (repo / ".env").write_text(
         "CSS_APP_BACKEND=apertus\nLLM_API_KEY=secret\nSTT_BACKEND=hf\n"
         "HF_TOKEN=tok\nBIND_ADDRESS=0.0.0.0\nCUSTOM=kept\n"
     )
-    result = run(repo, ["", "", "", "", ""])
+    # The same choices typed again; Enter keeps each key.
+    result = run(repo, ["apertus", "", "hf", "", "device", "yes"])
     assert result.returncode == 0, result.stderr
     assert env(repo) == {
         "CSS_APP_BACKEND": "apertus",
@@ -88,8 +99,15 @@ def test_existing_env_keeps_values_on_enter(repo: Path) -> None:
     }
 
 
+def test_language_set_and_cleared_by_device(repo: Path) -> None:
+    assert run(repo, ["dummy", "local", "fr", "no"]).returncode == 0
+    assert env(repo)["UI_LANGUAGE"] == "fr"
+    assert run(repo, ["dummy", "local", "device", "no"]).returncode == 0
+    assert env(repo)["UI_LANGUAGE"] == ""
+
+
 def test_invalid_choice_is_asked_again(repo: Path) -> None:
-    result = run(repo, ["gpt", "dummy", "", "no"])
+    result = run(repo, ["gpt", "dummy", "local", "device", "no"])
     assert result.returncode == 0, result.stderr
     assert "Please answer one of" in result.stderr
     assert env(repo)["CSS_APP_BACKEND"] == "dummy"

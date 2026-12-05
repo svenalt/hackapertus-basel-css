@@ -1,4 +1,5 @@
 import { DestroyRef, DOCUMENT, effect, inject, Injectable, signal } from '@angular/core';
+import { API_URL } from '../shared/api-url';
 import { de, Messages } from './messages/de';
 import { en } from './messages/en';
 import { fr } from './messages/fr';
@@ -13,18 +14,23 @@ const MESSAGES: Record<Lang, Messages> = { de, en, fr, it };
 /**
  * The interface language: German, French, Italian or English.
  *
- * Before login, the phone's language settings decide: the first language in the
- * device's list that the app has (navigator.languages; Swiss German counts as German),
- * else German; a change in the settings while the app is open applies at once. Once
- * logged in, the language the user chose (registration, Settings) applies instead
- * (Auth calls choose); after logout the device's again. Templates call t('key'); it reads the language signal, so they
- * update on a switch.
+ * Before login, UI_LANGUAGE in .env sets it for everyone (the backend passes it on in
+ * GET /config, read once at the start). Unset, the phone's language settings decide:
+ * the first language in the device's list that the app has (navigator.languages; Swiss
+ * German counts as German), else German; a change in the settings while the app is
+ * open applies at once. Once logged in, the language the user chose (registration,
+ * Settings) applies instead (Auth calls choose); after logout the one before login
+ * again. Templates call t('key'); it reads the language signal, so they update on a
+ * switch.
  */
 @Injectable({ providedIn: 'root' })
 export class I18n {
   private readonly document = inject(DOCUMENT);
+  private readonly apiUrl = inject(API_URL);
   readonly lang = signal<Lang>(deviceLang());
-  /** The logged-in user's language, which the device's settings do not change. */
+  /** The language UI_LANGUAGE sets; null while the device's language decides. */
+  private configured: Lang | null = null;
+  /** The logged-in user's language, before UI_LANGUAGE and the device's settings. */
   private chosen: Lang | null = null;
 
   constructor() {
@@ -34,18 +40,36 @@ export class I18n {
     // Fired when the language in the phone (or browser) settings changes.
     const view = this.document.defaultView;
     const follow = () => {
-      if (!this.chosen) this.lang.set(deviceLang());
+      if (!this.chosen && !this.configured) this.lang.set(deviceLang());
     };
     view?.addEventListener('languagechange', follow);
     inject(DestroyRef).onDestroy(() => view?.removeEventListener('languagechange', follow));
   }
 
-  /** The user's language after login, or null after logout: back to the device's. */
+  /** The user's language after login, or null after logout: back to the one before login. */
   choose(lang: string | null | undefined): void {
     const next = isLang(lang) ? lang : null;
     if (next) this.lang.set(next);
-    else if (this.chosen) this.lang.set(deviceLang());
+    else if (this.chosen) this.lang.set(this.configured ?? deviceLang());
     this.chosen = next;
+  }
+
+  /**
+   * Takes the language UI_LANGUAGE sets from the backend (GET /config). Without one,
+   * or when the backend does not answer within two seconds, the device's language stays.
+   * A logged-in user's language stays too.
+   */
+  async loadConfigured(): Promise<void> {
+    try {
+      const response = await fetch(`${this.apiUrl}/config`, { signal: AbortSignal.timeout(2000) });
+      if (!response.ok) return;
+      const { ui_language } = (await response.json()) as { ui_language?: string | null };
+      if (!isLang(ui_language)) return;
+      this.configured = ui_language;
+      if (!this.chosen) this.lang.set(ui_language);
+    } catch {
+      // Backend not reachable or an old one without /config: the device's language stays.
+    }
   }
 
   /** The message for key in the current language; {name} placeholders are filled from params. */

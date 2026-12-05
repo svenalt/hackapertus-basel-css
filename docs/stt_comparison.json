@@ -55,7 +55,19 @@
       "prompted": true,
       "audio_seconds": 22.57,
       "processing_seconds": 2.81,
-      "wer": 0.255
+      "wer": 0.255,
+      "repeats": [
+        {
+          "text": "Guten Abend. Ich rufe an, weil ich zum ersten Mal selber Doktor Rechnung bezahlen muss und er hat gesagt, ich habe ganz verstanden, wie das läuft. Nach meiner Versicherung steht etwas für Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge bezahlen muss?",
+          "wer": 0.255,
+          "processing_seconds": 3.85
+        },
+        {
+          "text": "Guten Abend. Ich rufe an, weil ich zum ersten Mal selber Doktor Rechnung bezahlen muss und er hat gesagt, ich habe ganz verstanden, wie das läuft. Nach meiner Versicherung steht etwas für Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe ich diese Beträge bezahlen muss?",
+          "wer": 0.255,
+          "processing_seconds": 5.77
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "Guten Tag, ich rufe an, weil ich zum ersten Mal Sarah Doktorrechnung zahlen muss und er hat gesagt, ich verstand, wie das läuft. Auf meiner Versicherung steht etwas von Franchise und Selbstbehalt. Können Sie mir bitte einfach erklären, was der Unterschied ist und in welcher Reihe folgt ich diese Beträge zahlen muss?",
@@ -65,6 +77,46 @@
       "audio_seconds": 22.57,
       "processing_seconds": 1.96,
       "wer": 0.294
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "fritzl ich bitte dich du führst mich nicht noch ins einer dokter ich bin bestens informiert und ich weiss was auf mich zukommt pack mir noch ein zäfig z'chuepis auf die schueisse damit's halt stählt können sie mir bitte einfach erklären was da unterschiedlich is und wie mir ihre weise von irrtierbetäubung is z'haue",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 6.24,
+      "wer": 0.922,
+      "repeats": [
+        {
+          "text": "fritzl ich bitte dich du führst mich nicht noch ins einer dokter ich bin bestens informiert und ich weiss was auf mich zukommt pack mir noch ein zäfig z'chuepis auf die schueisse damit's halt stählt können sie mir bitte einfach erklären was da unterschiedlich is und wie mir ihre weise von irrtierbetäubung is z'haue",
+          "wer": 0.922,
+          "processing_seconds": 2.99
+        },
+        {
+          "text": "fritzl ich bitte dich du führst mich nicht noch ins einer dokter ich bin bestens informiert und ich weiss was auf mich zukommt pack mir noch ein zäfig z'chuepis auf die schueisse damit's halt stählt können sie mir bitte einfach erklären was da unterschiedlich is und wie mir ihre weise von irrtierbetäubung is z'haue",
+          "wer": 0.922,
+          "processing_seconds": 5.21
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "fritz rief an bei der kunden dienst von css und wollte mal fragen ob er jetzt zahlen muss oder ob das vielleicht erst zahlt wenn er den selbstbehalt erreicht hat können sie mir bitte einfach erklären was der unterschied ist und wie mehrere rechnungen von irgendwelchen behandlungen zusammen zählen",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "de",
+      "processing_seconds": 4.23,
+      "wer": 0.745,
+      "repeats": [
+        {
+          "text": "fritz rief an bei der kunden dienst von css und wollte mal fragen ob er jetzt zahlen muss oder ob das vielleicht erst zahlt wenn er den selbstbehalt erreicht hat können sie mir bitte einfach erklären was der unterschied ist und wie mehrere rechnungen von irgendwelchen behandlungen zusammen zählen",
+          "wer": 0.745,
+          "processing_seconds": 3.04
+        },
+        {
+          "text": "fritz rief an bei der kunden dienst von css und wollte mal fragen ob er jetzt zahlen muss oder ob das vielleicht erst zahlt wenn er den selbstbehalt erreicht hat können sie mir bitte einfach erklären was der unterschied ist und wie mehrere rechnungen von irgendwelchen behandlungen zusammen zählen",
+          "wer": 0.745,
+          "processing_seconds": 1.81
+        }
+      ]
     }
   },
   "02_basel_frage02.wav": {
@@ -123,7 +175,19 @@
       "prompted": true,
       "audio_seconds": 22.25,
       "processing_seconds": 1.98,
-      "wer": 0.245
+      "wer": 0.245,
+      "repeats": [
+        {
+          "text": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir an, mein Franchise ist 300 Franken und ich bekomme eine anerkannte Doktorrechnung von 1000 Franken. Wie viel müsste ich in diesem Beispiel selber zahlen und wie viel die Tätigversicherung übernehme? Können Sie mir auf dem Rechnungsweg bitte Schritt für Schritt erklären?",
+          "wer": 0.245,
+          "processing_seconds": 2.98
+        },
+        {
+          "text": "Ich würde gerne prüfen, ob ich das richtig verstanden habe. Nehmen wir an, mein Franchise ist 300 Franken und ich bekomme eine anerkannte Doktorrechnung von 1000 Franken. Wie viel müsste ich in diesem Beispiel selber zahlen und wie viel die Tätigversicherung übernehme? Können Sie mir auf dem Rechnungsweg bitte Schritt für Schritt erklären?",
+          "wer": 0.245,
+          "processing_seconds": 3.06
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "Ich würde gerne beriefen, ob ich das richtig verstanden habe. Nehmen wir an, meine Franchise ist 3,5 Franken und ich bekomme eine anerkannte Doktorrechnung von 1'000 Franken. Wie viel müsste ich in den Beispiel selber zahlen und wie viel die Tätversicherung übernehmen? Können Sie mir den Rechnungswerk bitte Schritt für Schritt erklären?",
@@ -133,6 +197,46 @@
       "audio_seconds": 22.25,
       "processing_seconds": 0.85,
       "wer": 0.245
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "hier geht es um die frage ob ich versuche die steuern da nach unten zu fahren und ich persönlich habe mir keine gedanken darüber gemacht in diesem sinne danke wie finde ich es wenn da beispielsweise eine initiative kommt die sagt wir wollen mehr geld für die kinderbetreuung und die kinder und die familie generell",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 5.4,
+      "wer": 0.981,
+      "repeats": [
+        {
+          "text": "hier geht es um die frage ob ich versuche die steuern da nach unten zu fahren und ich persönlich habe mir keine gedanken darüber gemacht in diesem sinne danke wie finde ich es wenn da beispielsweise eine initiative kommt die sagt wir wollen mehr geld für die kinder und die familie können wir sie notabene sagen bitte schritt für schritt erklären",
+          "wer": 0.962,
+          "processing_seconds": 4.56
+        },
+        {
+          "text": "hier geht es um die frage ob ich versuche die steuern da nach unten zu fahren und ich persönlich habe mir keine gedanken darüber gemacht in diesem sinne danke wie finde ich es wenn da beispielsweise eine initiative kommt die sagt wir wollen mehr geld für die kinderbetreuung und die kinder und die familie generell",
+          "wer": 0.981,
+          "processing_seconds": 5.1
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "hier geht es um die frage ob ich versichert bin bei der css und zwar bei der grundversicherung und ich bekomme eine andere antwort als ich auf der website finde und ich bin verwirrt können sie mir bitte helfen?",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "de",
+      "processing_seconds": 2.55,
+      "wer": 0.811,
+      "repeats": [
+        {
+          "text": "hier geht es um die frage ob ich versichert bin bei der css und zwar bei der grundversicherung und ich bekomme eine andere antwort als ich auf der website finde und ich bin verwirrt können sie mir bitte helfen?",
+          "wer": 0.811,
+          "processing_seconds": 4.26
+        },
+        {
+          "text": "hier geht es um die frage ob ich versichert bin bei der css und zwar bei der grundversicherung und ich bekomme eine andere antwort als ich auf der website finde und ich bin verwirrt können sie mir bitte helfen?",
+          "wer": 0.811,
+          "processing_seconds": 3.68
+        }
+      ]
     }
   },
   "03_french_frage03.wav": {
@@ -191,7 +295,19 @@
       "prompted": true,
       "audio_seconds": 28.13,
       "processing_seconds": 2.02,
-      "wer": 0.192
+      "wer": 0.192,
+      "repeats": [
+        {
+          "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10% de quote-part. Cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+          "wer": 0.192,
+          "processing_seconds": 2.86
+        },
+        {
+          "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10% de quote-part. Cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
+          "wer": 0.192,
+          "processing_seconds": 2.86
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "J'ai entendu dire qu'après la franchise, il faut encore payer 10 % de quote-part. Cela signifie-t-il que ces 10 % s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise ? Je voudrais simplement comprendre comment la facture est répartie. Merci pour la réponse.",
@@ -201,6 +317,46 @@
       "audio_seconds": 28.13,
       "processing_seconds": 0.73,
       "wer": 0.192
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "j'ai entendu dire qu'après la franchise il faut encore payer dix pourcent de quote part cela signifie-t-il que ces dix pourcent s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise je voudrais simplement comprendre comment la facture est répartie merci de votre réponse",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 4.32,
+      "wer": 0.154,
+      "repeats": [
+        {
+          "text": "j'ai entendu dire qu'après la franchise il faut encore payer dix pourcent de quote part cela signifie-t-il que ces dix pourcent s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise je voudrais simplement comprendre comment la facture est répartie merci de votre réponse",
+          "wer": 0.154,
+          "processing_seconds": 4.23
+        },
+        {
+          "text": "j'ai entendu dire qu'après la franchise il faut encore payer dix pourcent de quote part cela signifie-t-il que ces dix pourcent s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise je voudrais simplement comprendre comment la facture est répartie merci de votre réponse",
+          "wer": 0.154,
+          "processing_seconds": 4.4
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "j'ai entendu dire qu'après la franchise il faut encore payer 10% de quote-part cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise je voudrais simplement comprendre comment la facture est répartie merci de votre réponse",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "fr",
+      "processing_seconds": 2.56,
+      "wer": 0.192,
+      "repeats": [
+        {
+          "text": "j'ai entendu dire qu'après la franchise il faut encore payer 10% de quote-part cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise je voudrais simplement comprendre comment la facture est répartie merci de votre réponse",
+          "wer": 0.192,
+          "processing_seconds": 3.78
+        },
+        {
+          "text": "j'ai entendu dire qu'après la franchise il faut encore payer 10% de quote-part cela signifie-t-il que ces 10% s'appliquent déjà à la facture entière ou seulement au montant qui reste après la franchise je voudrais simplement comprendre comment la facture est répartie merci de votre réponse",
+          "wer": 0.192,
+          "processing_seconds": 3.37
+        }
+      ]
     }
   },
   "04_french_frage04.wav": {
@@ -259,7 +415,19 @@
       "prompted": true,
       "audio_seconds": 22.37,
       "processing_seconds": 5.21,
-      "wer": 0.077
+      "wer": 0.077,
+      "repeats": [
+        {
+          "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement ou l'assurance prend d'elle déjà une partie en charge?",
+          "wer": 0.077,
+          "processing_seconds": 3.53
+        },
+        {
+          "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement ou l'assurance prend d'elle déjà une partie en charge?",
+          "wer": 0.077,
+          "processing_seconds": 3.22
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "J'ai reçu une facture de médecin de 200 francs. Cette année, je suis à peine allée chez le médecin et je ne sais pas exactement combien de ma franchise il me reste. Dois-je payer ces 200 francs entièrement, moi-même, ou l'assurance prend d'elle déjà une partie en charge ?",
@@ -269,6 +437,46 @@
       "audio_seconds": 22.37,
       "processing_seconds": 0.74,
       "wer": 0.038
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "siree reçu une facture de médecin de deux cents francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise est me reste dois-je payer ces deux cents francs entièrement moi-même ou la assurance prend-elle déjà une partie en charge",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 4.33,
+      "wer": 0.154,
+      "repeats": [
+        {
+          "text": "siree reçu une facture de médecin de deux cents francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise est me reste dois-je payer ces deux cents francs entièrement moi-même ou la assurance prend-elle déjà une partie en charge",
+          "wer": 0.154,
+          "processing_seconds": 3.34
+        },
+        {
+          "text": "siree reçu une facture de médecin de deux cents francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise est me reste dois-je payer ces deux cents francs entièrement moi-même ou la assurance prend-elle déjà une partie en charge",
+          "wer": 0.154,
+          "processing_seconds": 3.89
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "j'ai reçu une facture de médecin de deux cents francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise est me reste dois-je payer ces deux cents francs entièrement moi-même ou l'assurance prend-elle déjà une partie en charge",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "fr",
+      "processing_seconds": 4.72,
+      "wer": 0.096,
+      "repeats": [
+        {
+          "text": "j'ai reçu une facture de médecin de deux cents francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise est modeste dois-je payer ces deux cents francs entièrement moi-même ou l'assurance prend-elle déjà une partie en charge",
+          "wer": 0.135,
+          "processing_seconds": 3.76
+        },
+        {
+          "text": "j'ai reçu une facture de médecin de deux cents francs cette année je suis à peine allé chez le médecin et je ne sais pas exactement combien de ma franchise est modeste dois-je payer ces deux cents francs entièrement moi-même ou l'assurance prend-elle déjà une partie en charge",
+          "wer": 0.135,
+          "processing_seconds": 3.59
+        }
+      ]
     }
   },
   "05_bern_frage05.wav": {
@@ -327,7 +535,19 @@
       "prompted": true,
       "audio_seconds": 15.97,
       "processing_seconds": 2.72,
-      "wer": 0.188
+      "wer": 0.188,
+      "repeats": [
+        {
+          "text": "Meine Franchise habe ich ja schon erreicht. Jetzt habe ich nochmals eine Rechnung der Arztpraxis erhalten. Muss ich diese Rechnung jetzt gar nicht mehr selbst bezahlen oder kommt da trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+          "wer": 0.167,
+          "processing_seconds": 1.94
+        },
+        {
+          "text": "Meine Franchise habe ich ja schon erreicht. Jetzt habe ich nochmals eine Rechnung der Arztpraxis erhalten. Muss ich diese Rechnung jetzt gar nicht mehr selbst bezahlen oder kommt da trotzdem noch ein Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr bezahlen muss?",
+          "wer": 0.167,
+          "processing_seconds": 2.49
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "Meine Franchise habe ich ja schon recht. Jetzt habe ich noch mal eine Rechnung von Arztpraxis bekommen. Muss ich die Rechnung jetzt gar nicht mehr selber zahlen oder kommt da gleich noch Selbstbehalt dazu? Und gibt es eine Grenze, wie viel Selbstbehalt ich im Jahr zahlen muss?",
@@ -337,6 +557,46 @@
       "audio_seconds": 15.97,
       "processing_seconds": 0.72,
       "wer": 0.312
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "meine grautschisse habe ich auch schon recht jetzt habe ich noch mal eine rechte grausprägung bekommen wo sie die rechte jetzt gar nicht mehr selber zahne oder vom taktik mal selbstbezahlte und gibt es eine grenze wie viel selbstbehalt das im jahr muss zahlen",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 3.44,
+      "wer": 0.542,
+      "repeats": [
+        {
+          "text": "meine grautschisse habe ich auch schon recht jetzt habe ich noch mal eine rechte grausprägung bekommen wo sie die rechte jetzt gar nicht mehr selber zahne oder vom taktik mal selbstbezahlte und gibt es eine grenze wie viel selbstbehalt pro jahr man zahlen muss",
+          "wer": 0.562,
+          "processing_seconds": 3.56
+        },
+        {
+          "text": "meine grautschisse habe ich auch schon recht jetzt habe ich noch mal eine rechte grausprägung bekommen wo sie die rechte jetzt gar nicht mehr selber zahne oder vom taktik mal selbstbezahlte und gibt es eine grenze wie viel selbstbehalt das im jahr muss zahlen",
+          "wer": 0.542,
+          "processing_seconds": 3.54
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "meine frau und ich sind alle ja vorletztes jahr in noawue recht in die ferien gefahren und jetzt habe ich noch mal eine rechnung von der css bekommen muss ich die recht jetzt gar nicht mehr selber zahlen oder kommt da vielleicht noch was auf mich zu zu zahlen und gibt es eine grenze wie viel ich überhaupt pro jahr selber zahlen muss",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "de",
+      "processing_seconds": 3.38,
+      "wer": 0.729,
+      "repeats": [
+        {
+          "text": "meine frau und ich sind alle ja vorletztes jahr in den noauwahres gange vorletztes jahr und jetzt ha mi no au e rechte chosspraxis gfunde, wo si die rechte gits gar nümme selber zahle oder chunnt das jetzt alles au zue dr css und git's e grenze wie viel's au z'bezahle isch im jahr us dr zahl",
+          "wer": 1.021,
+          "processing_seconds": 5.19
+        },
+        {
+          "text": "meine frau und ich sind alle ja vorletztes jahr in den noauwahres gange vorletztes jahr und jetzt ha mi no au e rechte chosspraxis gfunde, wo si die rechte gits gar nümme selber zahle oder chunnt das immer selbstbehalt dazu und git's e grenze wie viel selbstbehalt das im jahr uszahle",
+          "wer": 0.833,
+          "processing_seconds": 5.39
+        }
+      ]
     }
   },
   "06_bern_frage06.wav": {
@@ -386,7 +646,19 @@
       "prompted": true,
       "audio_seconds": 20.29,
       "processing_seconds": 2.61,
-      "wer": 0.212
+      "wer": 0.212,
+      "repeats": [
+        {
+          "text": "Ich war im Dezember beim Arzt und bekam die Rechnung erst im Januar. Im Januar hatte ich dann noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise vom letzten Jahr zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+          "wer": 0.212,
+          "processing_seconds": 2.25
+        },
+        {
+          "text": "Ich war im Dezember beim Arzt und bekam die Rechnung erst im Januar. Im Januar hatte ich dann noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise vom letzten Jahr zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
+          "wer": 0.212,
+          "processing_seconds": 2.83
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "Ich war im Dezember beim Arzt und die Rechnung bekam ich erst im Januar. Im Januar hatte ich dann noch einen zweiten Termin. Ich bin mir nicht sicher, ob die Kosten noch zur Franchise des letzten Jahres zählen oder schon zum neuen Jahr. Könnt ihr mir erklären, wie das grundsätzlich geregelt ist?",
@@ -396,6 +668,46 @@
       "audio_seconds": 20.29,
       "processing_seconds": 0.74,
       "wer": 0.212
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "ich bin letztes ende im januar erst gesehen und du hast mich am 1. januar schon im januar habe ich dich gehabt und jetzt im januar habe ich dich gerade noch zwei drittel im inhalt gesehen ich bin mir nicht sicher ob die kosten noch zu vorausschliessen von den letzten jahrzählen oder schon vom neuen jahr ich kann dir nur erklären wie das grundsätzlich geregelt ist",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 6.12,
+      "wer": 0.808,
+      "repeats": [
+        {
+          "text": "ich bin letztes ende im januar erst gesehen und du hast mich am 1. januar schon im januar habe ich dich gehabt und jetzt im januar habe ich dich gerade noch zwei drittel im inhalt gesehen ich bin mir nicht sicher ob die kosten noch zu vorausschliessen von den letzten jahrzählen oder schon vom neuen jahr ich kann dir nur erklären wie das grundsätzlich geregelt ist",
+          "wer": 0.808,
+          "processing_seconds": 4.24
+        },
+        {
+          "text": "ich bin letztes ende im januar erst gesehen und du hast mich am 1. januar schon im januar habe ich dich gehabt und jetzt im januar habe ich dich gerade noch zwei drittel im inhalt gesehen ich bin mir nicht sicher ob die kosten noch zu vorausschliessen von den letzten jahrzählen oder schon vom neuen jahr ich kann dir nur erklären wie das grundsätzlich geregelt ist",
+          "wer": 0.808,
+          "processing_seconds": 4.83
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "ich bin der sandro bimorst und gleich wie die kollegin im januar zuvor im januar habe ich ja gerade mal zwei termine gehabt ich bin mir nicht sicher ob die kosten noch zur franchise vom letzten jahr zählen oder schon zum neuen jahr könnt ihr mir erklären wie das grundsätzlich geregelt ist",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "de",
+      "processing_seconds": 5.41,
+      "wer": 0.462,
+      "repeats": [
+        {
+          "text": "ich bin der sandro bimorst und gleich wie die kollegin im januar zuvor im januar habe ich ja gerade mal zwei termine gehabt ich bin mir nicht sicher ob die kosten noch zur franchise vom letzten jahr zählen oder schon zum neuen jahr könnt ihr mir erklären wie das grundsätzlich geregelt ist",
+          "wer": 0.462,
+          "processing_seconds": 2.82
+        },
+        {
+          "text": "ich bin der sandro bimorst und träge mich am 1 januar neu bei der css versichert für die grundversicherung ich bin mir nicht sicher ob die frist noch zu verschieben ist von den letzten jahrzählern oder schon zum neuen jahr könnt ihr mir erklären wie das grundsätzlich geregelt ist",
+          "wer": 0.692,
+          "processing_seconds": 3.47
+        }
+      ]
     }
   },
   "07_wallis_frage07.wav": {
@@ -445,7 +757,19 @@
       "prompted": true,
       "audio_seconds": 18.09,
       "processing_seconds": 3.55,
-      "wer": 0.154
+      "wer": 0.154,
+      "repeats": [
+        {
+          "text": "Ich kann meine Franchise nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefere nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+          "wer": 0.154,
+          "processing_seconds": 2.2
+        },
+        {
+          "text": "Ich kann meine Franchise nächstes Jahr ändern und überlegen, ob ich eine höhere oder eine tiefere nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig bezahle?",
+          "wer": 0.154,
+          "processing_seconds": 2.15
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "Ich kann meine Franchise für next year ändern und überlegen, ob ich eine höhere oder tieferen nehmen soll. Ich war dieses Jahr nur selten beim Doktor. Welche Franchise würdet ihr mir empfehlen, damit ich insgesamt möglichst wenig zahlen würde?",
@@ -455,6 +779,46 @@
       "audio_seconds": 18.09,
       "processing_seconds": 0.66,
       "wer": 0.282
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "ich kann mich nicht mehr entscheiden zwischen dem action andro und dem lego ob ich den heli oder den tierfreenas hol ich bin dieses jahr nur selten beim doktor gewesen welche franchise würdet ihr mir empfehlen damit ich insgesamt möglichst wenig zahle",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 1.91,
+      "wer": 0.564,
+      "repeats": [
+        {
+          "text": "ich kann mich nicht mehr entscheiden zwischen dem action andro und dem lego ob ich den heli oder den tierfreenas hol ich bin dieses jahr nur selten beim doktor gewesen welche franchise würdet ihr mir empfehlen damit ich insgesamt möglichst wenig zahle",
+          "wer": 0.564,
+          "processing_seconds": 1.52
+        },
+        {
+          "text": "ich kann mich nicht mehr entscheiden zwischen dem action andro und dem lego ob ich den heli oder den tierfreenas hol ich bin dieses jahr nur selten beim doktor gewesen welche franchise würdet ihr mir empfehlen damit ich insgesamt möglichst wenig zahle",
+          "wer": 0.564,
+          "processing_seconds": 3.99
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "ich habe mich frau schyz vom action andro und du beletscht ob ich eine höhere oder tiefere franchise wählen soll ich bin dieses jahr nur selten beim doktor gewesen welche franchise würde ihr mir empfehlen damit ich insgesamt möglichst wenig bezahle",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "de",
+      "processing_seconds": 3.34,
+      "wer": 0.436,
+      "repeats": [
+        {
+          "text": "ich habe mich frau schyz vom action andro und du gsehech ob ich en hee freidritt giä für min ahnel ich bi das jahr nur sälte bi dr dr gsii welli frau schyz er würd mir empfahle damit ich insgesamt möglicherwiis weniger zahle",
+          "wer": 0.821,
+          "processing_seconds": 4.22
+        },
+        {
+          "text": "ich habe mich frau schyz vom action andro und du gsehech ob ich en hee freidritt giä für min ahnel ich bi das jahr nur sälte bi dr dr gsii welli frau schyz er würd mir empfahle damit ich insgesamt möglicherwiis weniger zahle",
+          "wer": 0.821,
+          "processing_seconds": 3.18
+        }
+      ]
     }
   },
   "08_wallis_frage08.wav": {
@@ -504,7 +868,19 @@
       "prompted": true,
       "audio_seconds": 17.29,
       "processing_seconds": 4.19,
-      "wer": 0.083
+      "wer": 0.083,
+      "repeats": [
+        {
+          "text": "Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+          "wer": 0.083,
+          "processing_seconds": 2.08
+        },
+        {
+          "text": "Ich habe gerade eine Rechnung bekommen und möchte wissen, wie viel ich davon selber bezahlen muss. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich bezahlen muss?",
+          "wer": 0.083,
+          "processing_seconds": 2.39
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "Ich habe gerade eine Rechnung bekommen und wollte wissen, wie viel ich davon selber zahlen müsse. Ich kenne aber den Unterschied zwischen Franchise und Selbstbehalt nicht so gut. Könnt ihr mir sagen, was ich zahlen müsse?",
@@ -514,6 +890,46 @@
       "audio_seconds": 17.29,
       "processing_seconds": 0.64,
       "wer": 0.167
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "ich hätte gerade nicht mehr nachgefragt und wollte wissen wieviel ich davon selber zahlen muss ich kenne aber den unterschied zwischen franchise und selbstbehalt nicht so gut könnt ihr mir sagen was ich zahlen muss",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 2.29,
+      "wer": 0.278,
+      "repeats": [
+        {
+          "text": "ich hätte gerade nicht mehr nachgefragt und wollte wissen wieviel ich davon selber zahlen muss ich kenne aber den unterschied zwischen franchise und selbstbehalt nicht so gut könnt ihr mir sagen was ich zahlen muss",
+          "wer": 0.278,
+          "processing_seconds": 3.03
+        },
+        {
+          "text": "ich hätte gerade nicht mehr nachgefragt und wollte wissen wieviel ich davon selber zahlen muss ich kenne aber den unterschied zwischen franchise und selbstbehalt nicht so gut könnt ihr mir sagen was ich zahlen muss",
+          "wer": 0.278,
+          "processing_seconds": 4.85
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "ich hätte gerade eine nachfrage für co und wollte wissen wieviel ich denn von selber zahlen muss ich kenne aber den unterschied zwischen franchise und selbstbehalt könnt ihr mir sagen was ich zahlen muss",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "de",
+      "processing_seconds": 6.25,
+      "wer": 0.417,
+      "repeats": [
+        {
+          "text": "ich hätte gerade eine nachfrage für co und wollte wissen wieviel ich denn von selber zahlen muss ich kenne aber den unterschied zwischen franchise und selbstbehalt könnt ihr mir sagen was ich zahlen muss",
+          "wer": 0.417,
+          "processing_seconds": 2.59
+        },
+        {
+          "text": "ich hätte gerade eine nachfrage für co und wollte wissen wieviel ich denn von selber zahlen muss ich kenne aber den unterschied zwischen franchise und selbstbehalt könnt ihr mir sagen was ich zahlen muss",
+          "wer": 0.417,
+          "processing_seconds": 2.43
+        }
+      ]
     }
   },
   "09_innerschweiz_frage09.wav": {
@@ -563,7 +979,19 @@
       "prompted": true,
       "audio_seconds": 17.01,
       "processing_seconds": 1.73,
-      "wer": 0.195
+      "wer": 0.195,
+      "repeats": [
+        {
+          "text": "Entschuldigung, könnten Sie mir das noch einmal einfacher erklären? Die Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+          "wer": 0.195,
+          "processing_seconds": 2.52
+        },
+        {
+          "text": "Entschuldigung, könnten Sie mir das noch einmal einfacher erklären? Die Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel. Wenn ich eine Rechnung über 1'000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
+          "wer": 0.195,
+          "processing_seconds": 3.28
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "Entschuldigung, könnte Sie mir das noch mal einfacher erklären? Die Versicherungsbegriffe verwirren mich. Vielleicht mit einem Beispiel, wenn ich eine Rechnung über 1000 Franken habe und meine Franchise 300 Franken ist, was zahle ich zuerst und was nimmt dann die Versicherung?",
@@ -573,6 +1001,46 @@
       "audio_seconds": 17.01,
       "processing_seconds": 0.7,
       "wer": 0.22
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "plötzlich kommt ziemlich eine einfache, aber klare lösung, die ich vielleicht viel zu spät verwirklicht habe, vielleicht mit meinem beispiel, wenn ich eine rechnung über 1000 franken habe und meine franchise bei der krankenkasse ist, was zahle ich zuerst aus meinem geld für sich selbst?",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 2.84,
+      "wer": 0.707,
+      "repeats": [
+        {
+          "text": "plötzlich kommt ziemlich eine einfache, aber klare lösung, die ich vielleicht viel zu spät verwirklicht habe, vielleicht mit meinem beispiel, wenn ich eine rechnung über 1000 franken habe und meine franchise bei der krankenkasse ist, was zahle ich zuerst aus meinem geld für sich selbst?",
+          "wer": 0.707,
+          "processing_seconds": 4.78
+        },
+        {
+          "text": "plötzlich kommt ziemlich eine einfache, aber klare lösung, die ich vielleicht viel zu spät verwirklicht habe, vielleicht mit meinem beispiel, wenn ich eine rechnung über 1000 franken habe und meine franchise bei der krankenkasse ist, was zahle ich zuerst aus meinem geld für sich selbst?",
+          "wer": 0.707,
+          "processing_seconds": 2.41
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "kundenberaterin das neue einfache klarere versicherungsmodell von css heisst mycss und ich möchte gerne wissen ob ich krankenkasse css habe und meine franchise und meinen selbstbehalt und meine kostenbeteiligung und meinen spitalbeitrag und meine prämie und meine police und meine grundversicherung und meine zusatzversicherung und meine arztrechnung und meine leistungsabrechnung und ob ich im hausarztmodell bin und ob ich im spital bin",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "de",
+      "processing_seconds": 8.44,
+      "wer": 1.415,
+      "repeats": [
+        {
+          "text": "kundenberaterin das neue einfache klammer die versicherungsbedingungen vielleicht nicht mehr beispiel wenn ich eine rechnung über 2000 chf habe und meine franchise 300 chf ist was zahle ich zuerst und was übernimmt die krankenversicherung",
+          "wer": 0.537,
+          "processing_seconds": 3.28
+        },
+        {
+          "text": "kundenberaterin das neue einfache klarere versicherungsmodell von css heisst mycss und ich möchte gerne wissen ob ich krankenkasse css habe und meine franchise und meinen selbstbehalt und meine kostenbeteiligung und meinen spitalbeitrag und meine prämie und meine police und meine grundversicherung und meine zusatzversicherung und meine arztrechnung und meine leistungsabrechnung und ob ich im hausarztmodell bin und ob ich im spital bin",
+          "wer": 1.415,
+          "processing_seconds": 8.86
+        }
+      ]
     }
   },
   "10_innerschweiz_frage10.wav": {
@@ -622,7 +1090,19 @@
       "prompted": true,
       "audio_seconds": 13.61,
       "processing_seconds": 1.93,
-      "wer": 0.086
+      "wer": 0.086,
+      "repeats": [
+        {
+          "text": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf vorlesen.",
+          "wer": 0.086,
+          "processing_seconds": 2.6
+        },
+        {
+          "text": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung gekostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versichertennummer und die Angaben darauf vorlesen.",
+          "wer": 0.086,
+          "processing_seconds": 2.0
+        }
+      ]
     },
     "whisper large-v3-turbo (MLX on the Mac, language + prompt)": {
       "text": "Könnten Sie bitte nachschauen, wie viel meine letzte Behandlung kostet hat und wie viel die CSS davon übernimmt? Ich habe die Rechnung auch vor mir und könnte Ihnen meine Versicherternummer und Angaben darauf vorlesen.",
@@ -632,6 +1112,46 @@
       "audio_seconds": 13.61,
       "processing_seconds": 0.63,
       "wer": 0.171
+    },
+    "apertus-v1-5-70b (CSCS)": {
+      "text": "findet sie bitte noch ein loch im film, in dem ich die kräfte tempel gefällt die css davon entnimmt? ihr habt nachher auch vor mehr und verschiedene universen zu nummern und da gäbts dann viel vorlagen",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": null,
+      "processing_seconds": 1.82,
+      "wer": 0.829,
+      "repeats": [
+        {
+          "text": "findet sie bitte noch ein loch im film, in dem ich die kräfte tempel gefällt die szene ist hervorragend ich hätte sie auch so gemacht und würde ihnen im gesicht die nummer und tag und telefon vorlesen",
+          "wer": 0.829,
+          "processing_seconds": 3.47
+        },
+        {
+          "text": "findet sie bitte noch ein loch im film, in dem ich die kräfte tempel gefällt die szene ist hervorragend ich hätte sie auch so gemacht und würde ihnen im gesicht die nummer und tag und telefon vorlesen",
+          "wer": 0.829,
+          "processing_seconds": 2.33
+        }
+      ]
+    },
+    "apertus-v1-5-70b (CSCS, language + prompt)": {
+      "text": "wenn sie bitte noch einmal würd erwähnen, wie viel sie mich belastet haben für den krankenhausaufenthalt, ich hab drei wochen auf der intensivstation gelegen und hab jetzt eine rechnung von 35'000 franken erhalten, ich hab eine franchise von 2'500 und einen selbstbehalt von 10 prozent, wie wird das jetzt verrechnet?",
+      "model": "swiss-ai/Apertus-v1.5-70B",
+      "audio_part": "input_audio",
+      "language": "de",
+      "processing_seconds": 6.26,
+      "wer": 1.229,
+      "repeats": [
+        {
+          "text": "wenn sie bitte noch einmal würd erwähnen, wie viel sie pro monat an die krankenkasse css zu bezahlen haben, ich hab die franken auch vor mir und würd ihnen gerne die nummer und tag auf dem schein vorgelesen",
+          "wer": 0.8,
+          "processing_seconds": 3.21
+        },
+        {
+          "text": "wenn sie bitte noch einmal würd erwähnen, wie viel sie pro monat an die krankenkasse css zu bezahlen haben, ich hab die franken auch vor mir und würd ihnen gerne die nummer und tag auf dem schein vorgelesen",
+          "wer": 0.8,
+          "processing_seconds": 1.48
+        }
+      ]
     }
   }
 }

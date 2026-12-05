@@ -36,7 +36,7 @@ export type VadFactory = (callbacks: VadCallbacks) => VoiceActivityDetector;
 export const VAD_SETTINGS = {
   /** Silero's speech probability, 0 to 1. */
   listening: { positiveSpeechThreshold: 0.5, negativeSpeechThreshold: 0.35 },
-  botSpeaking: { positiveSpeechThreshold: 0.8, negativeSpeechThreshold: 0.6 },
+  botSpeaking: { positiveSpeechThreshold: 0.9, negativeSpeechThreshold: 0.6 },
   redemptionMs: 700,
   preSpeechPadMs: 300,
   minSpeechMs: 250,

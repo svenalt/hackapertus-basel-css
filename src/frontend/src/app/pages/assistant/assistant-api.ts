@@ -74,10 +74,24 @@ export type RatingReason = (typeof RATING_REASONS)[number];
 /** Longest comment the backend takes (src/backend/schemas.py MAX_COMMENT_CHARS). */
 export const MAX_COMMENT_CHARS = 500;
 
-/** What a person adds to a rating down; both are optional. */
+/** Longest shared question or answer the backend takes (src/backend/schemas.py MAX_SHARED_CHARS). */
+export const MAX_SHARED_CHARS = 4000;
+
+/** A question and the answer to it. */
+export interface Exchange {
+  question: string;
+  answer: string;
+}
+
+/** What a person adds to a rating down; all of it is optional. */
 export interface RatingDetails {
   reason?: RatingReason;
   comment?: string;
+  /**
+   * The rated turn, only when the person agreed in the rating sheet to share it for
+   * improving the assistant. The backend takes personal data out before it keeps it.
+   */
+  shared?: Exchange;
 }
 
 /** A message of a stored chat, as GET /chats/{id}/messages returns it (src/backend/history.py). */
@@ -260,6 +274,10 @@ export class AssistantApi {
         rating,
         reason: details.reason ?? null,
         comment: details.comment?.trim() || null,
+        ...(details.shared && {
+          question: details.shared.question.trim().slice(0, MAX_SHARED_CHARS),
+          answer: details.shared.answer.trim().slice(0, MAX_SHARED_CHARS),
+        }),
       }),
     });
     if (!response.ok) throw new Error(`POST /feedback failed with ${response.status}`);

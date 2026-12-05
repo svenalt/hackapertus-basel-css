@@ -36,7 +36,7 @@ import uuid
 from contextlib import nullcontext
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
-from typing import Annotated
+from typing import Annotated, get_args
 
 import httpx
 from dotenv import load_dotenv
@@ -103,9 +103,28 @@ def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
         raise HTTPException(401, "missing or wrong X-API-Key header")
 
 
+def ui_language() -> str | None:
+    """The interface language UI_LANGUAGE sets (de, fr, it or en); None: the device's language decides."""
+    value = os.environ.get("UI_LANGUAGE", "").strip().lower()
+    if not value:
+        return None
+    if value not in get_args(Language):
+        raise ValueError(f"UI_LANGUAGE must be one of {', '.join(get_args(Language))} or empty, not {value!r}")
+    return value
+
+
+ui_language()  # fail at startup, not when the app loads, when UI_LANGUAGE is wrong
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "version": interactions.version()}
+
+
+@app.get("/config")
+def config() -> dict:
+    """Settings the frontend reads at its start: the interface language from UI_LANGUAGE."""
+    return {"ui_language": ui_language()}
 
 
 @app.post("/feedback", status_code=204, dependencies=[Depends(require_api_key)])

@@ -26,7 +26,7 @@ import { MicGlyph } from '../../shared/mic-glyph';
 import { SalusGlyph } from '../../shared/salus-glyph';
 import { Auth, downloadDocument } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
-import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink, sourceLinks, StoredMessage } from './assistant-api';
+import { AssistantApi, Exchange, Question, Rating, RatingDetails, Reply, SourceLink, sourceLinks, StoredMessage } from './assistant-api';
 import { CallBar } from './call-bar';
 import { openDocumentPicker } from './document-picker';
 import { listDocuments } from '../../shared/documents';
@@ -76,6 +76,11 @@ interface VoiceMessage {
   attachments: Attachment[];
   /** The user's stored documents the question is about ("Meine Dokumente"). */
   documents?: StoredRef[];
+  /**
+   * In a call, the caller went on speaking before the answer began: this turn waits for
+   * the rest, which is added to its recording, and is then sent as one question.
+   */
+  continuing?: boolean;
 }
 
 /** A document stored in the backend, by its id (GET /documents). */
@@ -324,6 +329,12 @@ export class Assistant implements OnDestroy {
   protected readonly attachments = signal<Attachment[]>([]);
   /** Documents from "Meine Dokumente" for the next question, sent along with the files. */
   protected readonly linked = signal<StoredRef[]>([]);
+  /**
+   * Questions whose answer has not fully arrived. While one is pending nothing more is
+   * sent (recording and typing still work): the next question then goes out with this
+   * one and its answer in the history, and the answers stay in order.
+   */
+  protected readonly answering = signal(0);
   protected readonly canSend = computed(
     () => !!this.draft().trim() || this.attachments().length > 0 || this.linked().length > 0,
   );
@@ -424,6 +435,8 @@ export class Assistant implements OnDestroy {
   private playFrame = 0;
   private destroyed = false;
   private sending = false;
+  /** The call's voice bubble waiting for the rest of its turn (see continueTurn). */
+  private continued?: number;
 
   // Pointer gesture on the microphone.
   private downAt = 0;
@@ -715,6 +728,11 @@ export class Assistant implements OnDestroy {
 
   async sendVoice(): Promise<void> {
     if (this.sending) return;
+    if (this.answering()) {
+      // Not yet: a recording still running is stopped and kept for review, to send later.
+      if (this.recording()) await this.stopRecording();
+      return;
+    }
     this.sending = true;
     const recording = this.recording() ? await this.stopRecording() : this.review();
     this.sending = false;
@@ -758,7 +776,7 @@ export class Assistant implements OnDestroy {
   }
 
   sendText(): void {
-    if (!this.canSend()) return;
+    if (!this.canSend() || this.answering()) return;
     const text = this.draft().trim();
     const attachments = this.attachments();
     const documents = this.linked();
@@ -930,6 +948,15 @@ export class Assistant implements OnDestroy {
    * changed the text), it is typed again from there.
    */
   private async answer(question: Question, voiceId?: number): Promise<void> {
+    this.answering.update((n) => n + 1);
+    try {
+      await this.answerOnce(question, voiceId);
+    } finally {
+      this.answering.update((n) => n - 1);
+    }
+  }
+
+  private async answerOnce(question: Question, voiceId?: number): Promise<void> {
     const aiId = this.nextId++;
     this.messages.update((list) => [
       ...list,
@@ -992,6 +1019,20 @@ export class Assistant implements OnDestroy {
     this.messages.update((list) => list.filter((m) => m.id !== aiId && m.id !== voiceId));
   }
 
+  /**
+   * The caller kept speaking before the answer began: its pending answer goes, but the
+   * question stays, marked as being added to. The next turn of the call (this audio and
+   * the rest) takes its place, in the same bubble.
+   */
+  private continueTurn(aiId: number, voiceId: number): void {
+    this.messages.update((list) =>
+      list
+        .filter((m) => m.id !== aiId)
+        .map((m) => (m.id === voiceId && m.kind === 'voice' ? { ...m, continuing: true } : m)),
+    );
+    this.continued = voiceId;
+  }
+
   // --- Conversation ------------------------------------------------------------
 
   /** Starts a hands-free call: the chat stays, the dock becomes the call bar. */
@@ -1008,6 +1049,9 @@ export class Assistant implements OnDestroy {
 
   hangUp(): void {
     this.conversation.stop();
+    // A question still waiting for the rest is never sent: it leaves the chat.
+    if (this.continued !== undefined) this.takeBack(-1, this.continued);
+    this.continued = undefined;
   }
 
   /** One turn of the call becomes a voice message, sent like a recorded one. */
@@ -1023,6 +1067,20 @@ export class Assistant implements OnDestroy {
       durationMs: (audio.length / 16000) * 1000,
       levels: loudness(audio),
     };
+    const bars = toBars(recording.levels, 30, 5, 30);
+    const kept = this.continued;
+    this.continued = undefined;
+    const previous = this.messages().find((m) => m.id === kept);
+    if (previous?.kind === 'voice') {
+      // The rest of a turn: the same bubble, now with the whole recording and transcript.
+      URL.revokeObjectURL(previous.recording.url);
+      this.updateMessage(previous.id, (m) =>
+        m.kind === 'voice'
+          ? { ...m, recording, bars, transcript: '', shown: 0, transcribing: true, continuing: false }
+          : m,
+      );
+      return this.answerStreaming({ audio: blob }, previous.id, signal, sentence);
+    }
     const id = this.nextId++;
     this.messages.update((list) => [
       ...list,
@@ -1030,7 +1088,7 @@ export class Assistant implements OnDestroy {
         kind: 'voice',
         id,
         recording,
-        bars: toBars(recording.levels, 30, 5, 30),
+        bars,
         transcript: '',
         shown: 0,
         transcribing: true,
@@ -1103,7 +1161,7 @@ export class Assistant implements OnDestroy {
       );
     } catch {
       if (signal.aborted && !said) {
-        this.takeBack(aiId, voiceId);
+        this.continueTurn(aiId, voiceId);
         return null;
       }
       failed = !preview;
@@ -1123,7 +1181,7 @@ export class Assistant implements OnDestroy {
     }
     if (this.destroyed) return null;
     if (signal.aborted && !said) {
-      this.takeBack(aiId, voiceId);
+      this.continueTurn(aiId, voiceId);
       return null;
     }
     this.showTranscript(voiceId, reply.transcript);
@@ -1156,17 +1214,28 @@ export class Assistant implements OnDestroy {
 
   /**
    * Thumbs below an answer. A rating down also asks what was wrong: the thumb is sent
-   * at once, so closing the sheet loses nothing, and the reason follows if given.
+   * at once, so closing the sheet loses nothing, and the reason follows if given. The
+   * sheet also offers to share the question and the answer: they leave the chat with
+   * the rating only when the person ticks that box.
    */
   protected rate(message: AiMessage, rating: Rating): void {
     if (message.rating !== rating) void this.sendRating(message, rating);
     if (rating === 'up' || this.ratingSheet) return;
-    const sheet = openRatingSheet(this.bottomSheet, this.t);
+    const sheet = openRatingSheet(this.bottomSheet, this.t, this.turnOf(message));
     this.ratingSheet = sheet;
     sheet.afterDismissed().subscribe((details) => {
       this.ratingSheet = undefined;
       if (details && !this.destroyed) void this.sendRating(message, 'down', details);
     });
+  }
+
+  /** The question an answer replies to (the transcript of a spoken one) and the answer. */
+  private turnOf(answer: AiMessage): Exchange | undefined {
+    const all = this.messages();
+    const asked = all[all.findIndex((m) => m.id === answer.id) - 1];
+    const question =
+      asked?.kind === 'voice' ? asked.transcript : asked?.kind === 'text' ? asked.text : '';
+    return question.trim() && answer.text.trim() ? { question, answer: answer.text } : undefined;
   }
 
   private async sendRating(
