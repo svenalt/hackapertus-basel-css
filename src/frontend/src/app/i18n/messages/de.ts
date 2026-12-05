@@ -281,6 +281,8 @@ export const de = {
   'call.thinking.sub': 'Ich suche die Antwort.',
   'call.botSpeaking': 'Ich antworte',
   'call.botSpeaking.sub': 'Sie können mich jederzeit unterbrechen.',
+  'call.muted': 'Mikrofon aus',
+  'call.muted.sub': 'Tippen Sie auf das Mikrofon, um weiterzusprechen.',
   // Said while the answer is still being written, and when it cannot be read aloud
   'call.filler1': 'Einen Moment, bitte.',
   'call.filler2': 'Ich schaue kurz nach.',

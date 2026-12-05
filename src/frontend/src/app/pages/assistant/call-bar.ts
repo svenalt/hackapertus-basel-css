@@ -6,19 +6,27 @@ import { I18n } from '../../i18n/i18n';
 import { CallState } from './conversation';
 
 /**
- * In place of the composer during a call: who is speaking, "Fertig", mute and "Auflegen".
- * "Fertig" and mute are hidden for now (showDone, showMute); they still work when shown.
+ * In place of the composer during a call: the microphone (tap to mute), who is speaking,
+ * "Fertig" and "Auflegen". The microphone pulses blue while it records and is grey and
+ * crossed out while muted. "Fertig" is hidden for now (showDone); it still works when shown.
  */
 @Component({
   selector: 'app-call-bar',
   imports: [MatButtonModule, MatIconModule, MatRippleModule],
   template: `
     <div class="inner">
-      <div class="orb" [class]="state()" aria-hidden="true">
-        @for (b of bars(); track $index) {
-          <span [style.height.px]="b"></span>
-        }
-      </div>
+      <button
+        class="ka-round mic"
+        matRipple
+        [class]="state()"
+        [class.is-muted]="muted()"
+        [style.--level]="level()"
+        [attr.aria-label]="t(muted() ? 'call.unmute' : 'call.mute')"
+        [attr.aria-pressed]="muted()"
+        (click)="mute.emit()"
+      >
+        <mat-icon>{{ muted() ? 'mic_off' : 'mic' }}</mat-icon>
+      </button>
       <div class="status" aria-live="polite">
         <strong>{{ status()[0] }}</strong>
         <span>{{ status()[1] }}</span>
@@ -26,18 +34,6 @@ import { CallState } from './conversation';
       @if (showDone && state() === 'userSpeaking') {
         <button mat-stroked-button class="ka-pill done pop" (click)="done.emit()">
           {{ t('call.done') }}
-        </button>
-      }
-      @if (showMute) {
-        <button
-          class="ka-round mute"
-          matRipple
-          [class.is-on]="muted()"
-          [attr.aria-label]="t(muted() ? 'call.unmute' : 'call.mute')"
-          [attr.aria-pressed]="muted()"
-          (click)="mute.emit()"
-        >
-          <mat-icon>{{ muted() ? 'mic_off' : 'mic' }}</mat-icon>
         </button>
       }
       <button
@@ -64,20 +60,16 @@ export class CallBar {
 
   /** Hidden: the call ends a turn on a pause, or after 30 seconds of speech. */
   protected readonly showDone = false;
-  /** Hidden: Conversation.setMuted still works. */
-  protected readonly showMute = false;
 
   protected readonly t = inject(I18n).t;
   protected readonly status = computed(() => {
     const state = this.state();
-    return state === 'off'
-      ? ['', '']
-      : [this.t(`call.${state}` as const), this.t(`call.${state}.sub` as const)];
+    if (state === 'off') return ['', ''];
+    if (this.muted()) return [this.t('call.muted'), this.t('call.muted.sub')];
+    return [this.t(`call.${state}` as const), this.t(`call.${state}.sub` as const)];
   });
-  /** The last 5 loudness values as bar heights; the bot's turn pulses on its own (scss). */
-  protected readonly bars = computed(() =>
-    this.levels()
-      .slice(-5)
-      .map((level) => Math.round(6 + Math.min(1, level * 1.6) * 22)),
+  /** The latest loudness, 0..1: the halo around the microphone grows with the voice. */
+  protected readonly level = computed(() =>
+    this.muted() ? 0 : Math.min(1, (this.levels().at(-1) ?? 0) * 1.6),
   );
 }

@@ -276,6 +276,8 @@ export const en: Messages = {
   'call.thinking.sub': 'I’m looking for the answer.',
   'call.botSpeaking': 'I’m answering',
   'call.botSpeaking.sub': 'You can interrupt me at any time.',
+  'call.muted': 'Microphone off',
+  'call.muted.sub': 'Tap the microphone to speak again.',
   // Said while the answer is still being written, and when it cannot be read aloud
   'call.filler1': 'One moment, please.',
   'call.filler2': 'Let me check.',

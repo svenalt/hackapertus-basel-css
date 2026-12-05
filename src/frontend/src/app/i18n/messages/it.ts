@@ -281,6 +281,8 @@ export const it: Messages = {
   'call.thinking.sub': 'Cerco la risposta.',
   'call.botSpeaking': 'Rispondo',
   'call.botSpeaking.sub': 'Potete interrompermi in qualsiasi momento.',
+  'call.muted': 'Microfono spento',
+  'call.muted.sub': 'Toccate il microfono per riprendere a parlare.',
   'call.filler1': 'Un momento, per favore.',
   'call.filler2': 'Verifico subito.',
   'call.filler3': 'Controllo le mie fonti.',

@@ -739,7 +739,7 @@ mat-icon {
   background: #fff;
   border-top: 1px solid var(--ka-line);
   box-shadow: 0 -8px 24px rgba(98, 104, 116, 0.05);
-  padding: 6px 16px calc(8px + var(--ka-safe-bottom));
+  padding: 6px 16px calc(24px + var(--ka-safe-bottom));
 
   // The compact row with the keyboard up: only as tall as the row.
   &.is-typing {

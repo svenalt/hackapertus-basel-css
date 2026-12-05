@@ -238,12 +238,31 @@ describe('Assistant in a call', () => {
     expect(el.querySelectorAll('.user-voice')).toHaveLength(0);
   });
 
-  it('shows neither "Fertig" nor mute: only hanging up', async () => {
+  it('shows the microphone and hanging up, no "Fertig"', async () => {
     const { el } = await inCall();
     vad.callbacks.onSpeechStart();
     vad.callbacks.onSpeechConfirmed();
     const buttons = [...el.querySelectorAll('app-call-bar button')];
-    expect(buttons).toEqual([el.querySelector('.hang-up')]);
+    expect(buttons).toEqual([el.querySelector('.mic'), el.querySelector('.hang-up')]);
+  });
+
+  it('mutes and unmutes with the microphone, crossed out and saying so while muted', async () => {
+    const { harness, el } = await inCall();
+    const mic = el.querySelector<HTMLButtonElement>('.mic')!;
+    expect(mic.textContent).toContain('mic');
+    expect(mic.classList).not.toContain('is-muted');
+
+    mic.click();
+    harness.fixture.detectChanges();
+    expect(mic.classList).toContain('is-muted');
+    expect(mic.textContent).toContain('mic_off');
+    expect(mic.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('app-call-bar')?.textContent).toContain('Mikrofon aus');
+
+    mic.click();
+    harness.fixture.detectChanges();
+    expect(mic.classList).not.toContain('is-muted');
+    expect(el.querySelector('app-call-bar')?.textContent).not.toContain('Mikrofon aus');
   });
 
   it('hangs up with the button and with Escape, back to the normal composer', async () => {
