@@ -4,8 +4,8 @@
 - **Challenge:** Voicebot for Swiss Health Insurance Customers
 - **Event:** On-site Basel
 - **Team:** No Risk, No Prompt — Sven Altermatt, Joaquin Renz, Alba Ferrer, Reto Wyss, Daniele Dal Santo
-- **Demo:** **TODO:** link to video
-- **Code:** this repository, commit **TODO:** commit of the submission
+- **Demo:** <https://vimeo.com/reviews/6f21dc35-02ee-452c-8239-09f9edd3efb4/videos/1252917624>
+- **Code:** <https://github.com/svenalt/hackapertus-basel-css>
 
 ## 1. Summary
 
