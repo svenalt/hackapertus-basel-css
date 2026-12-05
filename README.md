@@ -55,8 +55,11 @@ existing one, by asking only for what matters:
 
 - what answers (`CSS_APP_BACKEND`: `dummy`, `apertus` or `claude`) and its key;
 - speech-to-text (`STT_BACKEND`: `local` or `hf`);
-- text-to-speech (`TTS_BACKEND`: `hf_endpoint` with its `HF_TTS_ENDPOINT_URL`,
-  `hf_provider` or `hf_space`); `HF_TOKEN` is asked once when any of these needs it;
+- text-to-speech (`TTS_BACKEND`: `hf_endpoint`, `hf_provider` or `hf_space`); `HF_TOKEN`
+  is asked once when any of these needs it. `hf_endpoint` also needs `HF_TTS_ENDPOINT_URL`,
+  the address of a Qwen3-TTS server you create once in your own Hugging Face account
+  (`src/tts/README.md`, "Inference Endpoint"); `hf_provider` and `hf_space` need no such
+  server, so without one leave the URL empty and pick one of them;
 - the default language of the app (`UI_LANGUAGE`: `de`, `fr`, `it`, `en`, or the device's);
 - whether `docker compose` opens the app to other devices on the network (`BIND_ADDRESS`);
 - whether the demo users, whose passwords are public, are added (`NO_MOCK_DB`).
