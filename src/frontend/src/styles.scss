@@ -307,6 +307,32 @@ html:has(app-assistant) .ka-sheet-backdrop {
   box-shadow: var(--ka-shadow-card), 0 4px 12px rgba(0, 50, 125, 0.08);
 }
 
+// Language list on the first screen: the same white card as the menus, the current
+// language in navy and medium weight instead of a grey row with a check mark.
+.ka-language-panel.mat-mdc-select-panel {
+  --mat-select-panel-background-color: #fff;
+  --mat-option-label-text-color: var(--ka-navy);
+  --mat-option-label-text-size: 15px;
+  --mat-option-selected-state-label-text-color: var(--ka-navy);
+  --mat-option-selected-state-layer-color: transparent;
+  --mat-option-hover-state-layer-color: rgba(0, 50, 125, 0.05);
+  --mat-option-focus-state-layer-color: rgba(0, 50, 125, 0.08);
+  min-width: 140px;
+  margin-top: 4px;
+  padding: 4px 0;
+  border-radius: 10px !important;
+  border: 1px solid var(--ka-chip-line);
+  box-shadow: 0 4px 12px rgba(0, 50, 125, 0.08) !important;
+
+  .mat-mdc-option {
+    min-height: 44px;
+  }
+
+  .mat-mdc-option.mdc-list-item--selected {
+    font-weight: 500;
+  }
+}
+
 // Toast ("Aufnahme gelöscht"): small navy pill at the top.
 .ka-toast.mat-mdc-snack-bar-container {
   --mat-snack-bar-container-color: var(--ka-navy);

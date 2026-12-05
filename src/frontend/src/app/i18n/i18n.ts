@@ -7,6 +7,8 @@ import { it } from './messages/it';
 
 export const LANGS = ['de', 'fr', 'it', 'en'] as const;
 export type Lang = (typeof LANGS)[number];
+/** Each language in its own name, as language pickers show them. */
+export const LANGUAGE_NAMES: Record<Lang, string> = { de: 'Deutsch', fr: 'Français', it: 'Italiano', en: 'English' };
 export type MessageKey = keyof Messages;
 
 const MESSAGES: Record<Lang, Messages> = { de, en, fr, it };

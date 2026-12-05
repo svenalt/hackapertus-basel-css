@@ -12,9 +12,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { I18n, MessageKey } from '../../i18n/i18n';
+import { I18n, LANGUAGE_NAMES, MessageKey } from '../../i18n/i18n';
 import { ApiError, Auth } from '../../shared/auth';
-import { LANGUAGE_NAMES } from '../../shared/language-switch/language-switch';
 
 export const MIN_PASSWORD = 8;
 

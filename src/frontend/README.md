@@ -118,8 +118,8 @@ network settings) and accept the certificate warning: the certificate is self-si
 
 The interface is in German, French, Italian and English. After login, the user's
 preferred language decides (set at registration, changed in the settings), also for the
-questions sent. Before login and after logout, the language drop-down at the top left of
-the welcome page (`shared/language-switch/`) decides; the choice is kept on the device
+questions sent. Before login and after logout, the language select at the top right of
+the welcome page, next to the help button, decides; the choice is kept on the device
 and becomes the language of a new account. Without one, `UI_LANGUAGE` in `.env` at the
 repo root (`de`, `fr`, `it` or `en`) decides: the backend passes it on in `GET /config`,
 which the app reads once at its start (`I18n.loadConfigured`). Unset, or when the backend

@@ -21,14 +21,22 @@ describe('Welcome', () => {
     expect(el.querySelector('button.login')?.textContent).toContain('Login');
   });
 
-  it('changes the language with the drop-down', async () => {
+  it('switches the interface language from the language select next to the help button', async () => {
     const harness = await RouterTestingHarness.create('/');
-    const el = harness.routeNativeElement as HTMLElement;
-    el.querySelector<HTMLButtonElement>('app-language-switch .trigger')!.click();
-    harness.detectChanges();
     await harness.fixture.whenStable();
-    document.querySelector<HTMLButtonElement>('[role=menuitemradio][lang=fr]')!.click();
-    harness.detectChanges();
+    harness.fixture.detectChanges();
+    const el = harness.routeNativeElement as HTMLElement;
+    expect(el.querySelector('.top mat-select.language')?.textContent).toContain('DE');
+
+    el.querySelector<HTMLElement>('mat-select.language .mat-mdc-select-trigger')!.click();
+    harness.fixture.detectChanges();
+    const options = [...document.querySelectorAll<HTMLElement>('mat-option')];
+    expect(options.map((o) => o.textContent?.trim())).toEqual(['Deutsch', 'Français', 'Italiano', 'English']);
+    options[1].click();
+    harness.fixture.detectChanges();
+
+    expect(TestBed.inject(I18n).lang()).toBe('fr');
+    expect(localStorage.getItem('css.lang')).toBe('fr');
     expect(el.querySelector('h1')?.textContent).toContain('Bienvenue');
     localStorage.clear();
   });

@@ -1,8 +1,25 @@
 <main class="welcome">
-  <app-language-switch class="languages" />
-  <button mat-icon-button class="help" [attr.aria-label]="t('welcome.help')" (click)="openHelp()">
-    <mat-icon>help</mat-icon>
-  </button>
+  <div class="top">
+    <mat-select
+      class="language"
+      panelWidth=""
+      panelClass="ka-language-panel"
+      hideSingleSelectionIndicator
+      [attr.aria-label]="t('language.choose')"
+      [value]="lang()"
+      (valueChange)="setLang($event)"
+    >
+      <mat-select-trigger>
+        {{ lang().toUpperCase() }}<mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
+      </mat-select-trigger>
+      @for (language of languages; track language[0]) {
+        <mat-option [value]="language[0]">{{ language[1] }}</mat-option>
+      }
+    </mat-select>
+    <button mat-icon-button class="help" [attr.aria-label]="t('welcome.help')" (click)="openHelp()">
+      <mat-icon>help</mat-icon>
+    </button>
+  </div>
 
   <img class="logo" src="css-logo.png" alt="CSS" width="140" height="59" />
   <h1>{{ t('welcome.title') }}</h1>
