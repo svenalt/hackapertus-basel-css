@@ -659,7 +659,7 @@ def test_unusable_model_output_is_retried_with_the_fields_in_the_prompt(kb, monk
     bodies = gateway(monkeypatch, ["{ \n", 'Hier ist die Antwort: {"text": "ok", "art": "a"}'])
     assert chat() == {"text": "ok", "art": "a"}
     assert bodies[0]["response_format"]["json_schema"]["strict"] is True
-    assert bodies[0]["stop"] == ["\n\n", "\n \n"]
+    assert bodies[0]["stop"] == ["\n\n\n", "\n \n \n"]
     assert "response_format" not in bodies[1]
     assert bodies[1]["messages"][0]["content"].endswith(
         'mit genau diesen Feldern: "text" (Text); "art" (einer von: a, b, None).'
@@ -2048,3 +2048,35 @@ def test_a_timeout_is_not_asked_again(kb, monkeypatch):
     with pytest.raises(pipeline.LLMError):
         ask()
     assert calls == ["antwort"]
+
+
+def test_an_answer_cut_off_by_blank_lines_after_its_text_is_closed():
+    """Apertus writes blank lines after the text; the stop sequence leaves the object open."""
+    schema = {
+        "type": "object",
+        "properties": {"text": {"type": "string"}, "rueckfrage": {"type": ["string", "null"]}},
+        "required": ["text", "rueckfrage"],
+    }
+    assert llm._parse_json('{ "text": "Die Franchise ist ein Jahresbetrag.", ', schema) == {
+        "text": "Die Franchise ist ein Jahresbetrag.",
+        "rueckfrage": None,
+    }
+    # Cut inside the text, or without a field that may not be null: still unusable.
+    with pytest.raises(ValueError):
+        llm._parse_json('{ "text": "Die Franchise ist', schema)
+    with pytest.raises(ValueError, match="text is missing"):
+        llm._parse_json('{ "rueckfrage": null, ', schema)
+    with pytest.raises(ValueError):
+        llm._parse_json("text: Die Franchise", schema)
+
+
+def test_a_date_is_not_cut_in_two_while_the_answer_is_written():
+    split = pipeline._SENTENCE_END
+    assert split.split("Sie gilt ab dem 1. Januar. Sie zahlen 300. Danach nichts.") == [
+        "Sie gilt ab dem 1. Januar.",
+        "Sie zahlen 300.",
+        "Danach nichts.",
+    ]
+    # Still being written: a full stop after a number waits for the whole next word.
+    assert not list(split.finditer("Sie gilt ab dem 1. "))
+    assert not list(split.finditer("Sie gilt ab dem 1. Jan"))

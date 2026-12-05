@@ -290,7 +290,6 @@ export const de = {
   'call.filler2': 'Ich schaue kurz nach.',
   'call.filler3': 'Ich prüfe das in meinen Quellen.',
   // Said when the checked answer differs from what was already read aloud
-  'call.correction': 'Ich korrigiere mich.',
   'call.continuing': 'Wird ergänzt…',
   'call.cannotSpeak': 'Ich kann die Antwort gerade nicht vorlesen. Sie steht im Chat.',
 };

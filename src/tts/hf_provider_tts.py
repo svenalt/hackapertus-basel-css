@@ -2,8 +2,8 @@
 
 Serverless, no endpoint to create: only Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice is
 served, by Together, so there is no voice clone here; it reads with
-QWEN_TTS_SPEAKER even when a reference audio is configured. Needs HF_TOKEN
-("Make calls to Inference Providers"); Together bills per character through
+QWEN_TTS_SPEAKER even when a reference audio is configured. Needs HF_TTS_TOKEN
+(else HF_TOKEN) with the permission ("Make calls to Inference Providers"); Together bills per character through
 your Hugging Face account. Together is a US provider: for testing, not for the
 sovereign deployment.
 
@@ -20,7 +20,7 @@ import re
 
 import httpx
 
-from common import ConfigError, TTSError, Voice, hf_token, instruct_for, model_size_from_env, pcm16_to_wav
+from common import ConfigError, TTSError, Voice, instruct_for, tts_token, tts_token_name, model_size_from_env, pcm16_to_wav
 
 HF_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
 PROVIDER = "together"
@@ -48,7 +48,7 @@ class Backend:
 
     def synthesize(self, text: str, language: str, voice: Voice) -> bytes:
         self.model(voice)
-        token = hf_token()
+        token = tts_token()
         body = {
             "model": f"{HF_MODEL}:{PROVIDER}",
             "input": text,
@@ -67,7 +67,9 @@ class Backend:
             raise TTSError(f"the Hugging Face router is not reachable: {error}") from error
         status = response.status_code
         if status in (401, 403):
-            raise ConfigError("HF_TOKEN is not accepted (it needs the permission \"Make calls to Inference Providers\")")
+            raise ConfigError(
+                f"{tts_token_name()} is not accepted (it needs the permission \"Make calls to Inference Providers\")"
+            )
         if status == 402:
             raise TTSError("the Inference Providers credit of the Hugging Face account is used up")
         if status == 429:

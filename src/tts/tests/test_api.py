@@ -121,6 +121,7 @@ def test_health_shows_backend_model_and_voice(client, fake):
         "voice": {"mode": "speaker", "speaker": "Aiden"},
         "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
         "speed": 1.0,
+        "german": "hochdeutsch",
     }
 
 

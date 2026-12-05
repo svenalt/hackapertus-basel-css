@@ -13,6 +13,7 @@ import httpx
 import numpy as np
 import pytest
 
+import common
 import hf_endpoint_tts
 import hf_provider_tts
 import hf_space_tts
@@ -402,3 +403,24 @@ def test_handler_custom_voice_and_bad_requests(handler_module, monkeypatch):
         handler({"inputs": "x", "parameters": {"model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base"}})
     with pytest.raises(ValueError, match="inputs"):
         handler({"parameters": {}})
+
+
+def test_qwen_uses_its_own_token_when_set(monkeypatch):
+    """HF_TTS_TOKEN is for the Qwen voice; the Swiss German voice keeps HF_TOKEN."""
+    monkeypatch.setenv("HF_TOKEN", "hf_swiss")
+    monkeypatch.setenv("HF_TTS_TOKEN", "hf_qwen")
+    seen = {}
+
+    def handler(request):
+        seen["auth"] = request.headers["authorization"]
+        return httpx.Response(403)
+
+    with pytest.raises(TTSError, match="HF_TTS_TOKEN is not accepted"):
+        provider_backend(handler).synthesize("Bonjour", "fr", Voice(speaker="Ryan"))
+    assert seen["auth"] == "Bearer hf_qwen"
+    assert common.hf_token() == "hf_swiss"
+
+
+def test_qwen_falls_back_to_hf_token(monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_both")
+    assert common.tts_token() == "hf_both"

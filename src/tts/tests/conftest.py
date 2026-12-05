@@ -10,6 +10,7 @@ import os
 TTS_VARIABLES = (
     "TTS_BACKEND",
     "HF_TOKEN",
+    "HF_TTS_TOKEN",
     "HF_TTS_ENDPOINT_URL",
     "HF_SPACE_ALLOW_CLONE",
     "QWEN_TTS_MODEL",
@@ -18,6 +19,12 @@ TTS_VARIABLES = (
     "QWEN_TTS_REF_TEXT",
     "QWEN_TTS_INSTRUCT",
     "TTS_SPEED",
+    "TTS_GERMAN",
+    "ORPHEUS_BACKEND",
+    "ORPHEUS_VOICE",
+    "HF_ORPHEUS_ENDPOINT_URL",
+    "ORPHEUS_MLX_BITS",
+    "ORPHEUS_MLX_MODEL",
 )
 for name in TTS_VARIABLES:
     os.environ[name] = ""

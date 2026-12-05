@@ -413,8 +413,10 @@ def _text_so_far(so_far: str) -> tuple[str, bool] | None:
         return None
 
 
-# Where the checks split a text into sentences (privacy.py, wording.py).
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+# Where the checks split a text into sentences (privacy.py, wording.py). The full stop
+# of a date ("ab dem 1. Januar") ends no sentence; while the text is still being written,
+# a full stop after a number waits for the next word, so a date is not cut in two.
+_SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\d\.)\s+|(?<=\d\.)\s+(?=\S+[\s.,;:!?])(?!(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)")
 
 
 class _Preview:

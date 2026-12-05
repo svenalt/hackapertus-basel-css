@@ -43,7 +43,7 @@ class Backend:
                     from gradio_client import Client
                 except ImportError as error:
                     raise ConfigError("gradio_client is missing: run uv sync --extra space") from error
-                token = os.environ.get("HF_TOKEN", "").strip() or None
+                token = (os.environ.get("HF_TTS_TOKEN", "") or os.environ.get("HF_TOKEN", "")).strip() or None
                 try:
                     self._client = Client(SPACE, token=token, verbose=False, analytics_enabled=False)
                 except Exception as error:  # Space asleep, building or gone
