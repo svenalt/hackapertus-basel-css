@@ -185,9 +185,18 @@ total.
   Keera gateway, through the OpenAI-compatible API (`LLM_BASE_URL`, `LLM_NAME`,
   `LLM_API_KEY`). For offline development, `src/apertus` runs the 8B model on a
   Mac with MLX. At about 70 s per answer, that is too slow for a voicebot.
-- **Tried and not used:** Apertus audio input for speech recognition. On the 10
-  test recordings its word error rate was 59 % (70B) and 67 % (8B), against 16 to
-  22 % for Whisper (`docs/stt_comparison.md`).
+- **Tried and not used:** Apertus audio input for speech recognition
+  (`docs/stt_comparison.md`, made by `src/stt/compare.py`). The 10 test
+  recordings, 3 runs each; Whisper as the voicebot uses it against Apertus 70B
+  on CSCS, both given the language and the same list of insurance terms. Swiss
+  German has no fixed spelling, so three blind judges compared each transcript
+  with the question by meaning (`docs/stt_meaning_review.json`). Same question:
+  Swiss German Whisper 23/24, Apertus 1/24; French 6/6 and 4/6. Amounts right in
+  the Swiss German questions with amounts: Whisper 6/6, Apertus 0/6, which
+  also wrote amounts nobody said (a CHF 2,000 bill instead of 1,000, an invented
+  CHF 35,000 bill). Things added that were not said: Whisper 0/30, Apertus 17/30;
+  with the term list, Apertus copied the terms into the transcript. Word error
+  rate, which counts rewordings as errors: Whisper 17 %, Apertus 64 %.
 
 | Model | Version | Licence | Role | Runs on | Known limits |
 | --- | --- | --- | --- | --- | --- |

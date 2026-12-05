@@ -34,7 +34,21 @@ def _audio_parts(path: Path) -> list[dict]:
     ]
 
 
-def transcribe(audio: str | Path, model: str) -> dict:
+LANGUAGE_NAMES = {"de": "Deutsch (oft Schweizerdeutsch)", "fr": "Französisch", "it": "Italienisch", "en": "Englisch"}
+
+
+def instruction(language: str | None = None, vocabulary: str | None = None) -> str:
+    """The transcription prompt, with the same help Whisper gets in the app: the
+    user's language and the insurance terms from stt_prompts.py."""
+    text = PROMPT
+    if language:
+        text += f" Die Aufnahme ist auf {LANGUAGE_NAMES.get(language, language)}."
+    if vocabulary:
+        text += f" Zusammenhang und Fachbegriffe, die vorkommen können: {vocabulary}"
+    return text
+
+
+def transcribe(audio: str | Path, model: str, language: str | None = None, vocabulary: str | None = None) -> dict:
     api_key = os.environ.get("LLM_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("LLM_API_KEY is not set (put it in .env at the repo root)")
@@ -51,7 +65,7 @@ def transcribe(audio: str | Path, model: str) -> dict:
                     "temperature": 0,
                     "max_tokens": 512,
                     "messages": [
-                        {"role": "user", "content": [audio_part, {"type": "text", "text": PROMPT}]}
+                        {"role": "user", "content": [audio_part, {"type": "text", "text": instruction(language, vocabulary)}]}
                     ],
                 },
             )
@@ -61,6 +75,7 @@ def transcribe(audio: str | Path, model: str) -> dict:
                     "text": text.strip(),
                     "model": model,
                     "audio_part": audio_part["type"],
+                    "language": language,
                     "processing_seconds": round(time.perf_counter() - started, 2),
                 }
             last_error = f"HTTP {response.status_code} with {audio_part['type']}: {response.text[:300]}"
