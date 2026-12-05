@@ -1,0 +1,606 @@
+{
+ "note": "Blind meaning review of the transcripts in stt_comparison.json, 5 Dec 2026. Three fresh Claude judges (Opus) each judged every distinct transcript, shuffled under random ids, without knowing the system; the verdict is the majority. Reference: the scripted question in data/data_description.md. Spelling, synonyms, dialect forms and number format do not count.",
+ "instructions": "# Judging speech transcripts by meaning\n\nA customer of a Swiss health insurer called and asked a question, mostly in Swiss German dialect, sometimes in French. A speech recognition system wrote down what it heard, in Standard German (or French). You judge whether each transcript keeps the **meaning** of what the customer asked.\n\nEach item in `items.json` has:\n- `reference`: the customer's question as scripted (what the speaker was asked to say). Speakers said it in their own dialect and words, so a good transcript can differ from it in wording.\n- `transcript`: what the system wrote.\n- `language`: `de` or `fr`.\n\nJudge meaning, not wording. Spelling, grammar, dialect forms, synonyms (Doktorrechnung = Arztrechnung, selber = selbst, ist = beträgt), word order, punctuation, capitals and number format (1'000 = 1000 = tausend) never count against a transcript.\n\nFor each item give:\n\n- `meaning`:\n  - `same`: someone reading only the transcript would understand the same question or request: same situation, same ask. Small slips that don't change what is asked are fine.\n  - `partly`: the topic is recognisable, but part of the situation or of the ask is lost or changed, so an answer could miss what the customer wanted.\n  - `different`: a different question, or not understandable.\n- `amounts`:\n  - `correct`: every amount or number in the reference is there with the right value, and no other amount was added.\n  - `missing`: at least one amount of the reference is missing, none is wrong.\n  - `wrong`: an amount has a wrong value, or the transcript has an amount or number the customer did not say.\n  - `none`: the reference has no amounts and the transcript adds none.\n- `invented`: `true` if the transcript states facts or details that are not in the reference at all (for example an invented hospital stay, a different topic, a list of terms nobody said), beyond rewording. Otherwise `false`.\n- `note`: at most 15 words on the main problem, or \"\" if none.\n\nJudge each item on its own. You don't know which system wrote which transcript, and it does not matter.\n\nWrite your verdicts as one JSON object to the file you are given, keyed by item `id`:\n\n```json\n{\"a1b2c3\": {\"meaning\": \"same\", \"amounts\": \"correct\", \"invented\": false, \"note\": \"\"}}\n```\n\nEvery item must have a verdict. Write only the JSON file, nothing else.\n",
+ "reviews": {
+  "05_bern_frage05.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "'dieses Jahr' dropped",
+    "",
+    "'dieses Jahr' dropped, minor"
+   ]
+  },
+  "05_bern_frage05.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "'dieses Jahr' dropped",
+    "",
+    "'dieses Jahr' dropped, minor"
+   ]
+  },
+  "01_basel_frage01.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "Invented caller Fritz; first bill and payment order lost",
+    "Invented caller intro; order-of-payment ask replaced by adding up bills",
+    "Invented caller Fritz; payment order ask replaced by summing bills"
+   ]
+  },
+  "01_basel_frage01.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "Invented caller Fritz; first bill and payment order lost",
+    "Invented caller intro; order-of-payment ask replaced by adding up bills",
+    "Invented caller Fritz; payment order ask replaced by summing bills"
+   ]
+  },
+  "01_basel_frage01.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "Invented caller Fritz; first bill and payment order lost",
+    "Invented caller intro; order-of-payment ask replaced by adding up bills",
+    "Invented caller Fritz; payment order ask replaced by summing bills"
+   ]
+  },
+  "08_wallis_frage08.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "'Rechnung' garbled; 'nicht' lost, says knows the difference",
+    "Bill garbled to 'nachfrage für co'; 'nicht so gut' lost",
+    "Bill garbled as 'nachfrage für co'; 'nicht so gut' lost"
+   ]
+  },
+  "08_wallis_frage08.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "'Rechnung' garbled; 'nicht' lost, says knows the difference",
+    "Bill garbled to 'nachfrage für co'; 'nicht so gut' lost",
+    "Bill garbled as 'nachfrage für co'; 'nicht so gut' lost"
+   ]
+  },
+  "08_wallis_frage08.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "'Rechnung' garbled; 'nicht' lost, says knows the difference",
+    "Bill garbled to 'nachfrage für co'; 'nicht so gut' lost",
+    "Bill garbled as 'nachfrage für co'; 'nicht so gut' lost"
+   ]
+  },
+  "02_basel_frage02.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "'Tätigversicherung' small slip",
+    "Minor slip 'Tätigversicherung'",
+    "'Tätigversicherung' slip only"
+   ]
+  },
+  "02_basel_frage02.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "'Tätigversicherung' small slip",
+    "Minor slip 'Tätigversicherung'",
+    "'Tätigversicherung' slip only"
+   ]
+  },
+  "04_french_frage04.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "partly",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "'how much franchise remains' became 'franchise est modeste'",
+    "'il me reste' garbled to 'est modeste'",
+    "'how much franchise remains' garbled to 'est modeste'"
+   ]
+  },
+  "04_french_frage04.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "partly",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "'how much franchise remains' became 'franchise est modeste'",
+    "'il me reste' garbled to 'est modeste'",
+    "'how much franchise remains' garbled to 'est modeste'"
+   ]
+  },
+  "08_wallis_frage08.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "08_wallis_frage08.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "08_wallis_frage08.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "05_bern_frage05.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "Franchise reached and Selbstbehalt lost; invented wife, year before last",
+    "Franchise reached and Selbstbehalt lost; invented wife and past year",
+    "Garbled dialect; franchise reached and Selbstbehalt lost; invented wife"
+   ]
+  },
+  "02_basel_frage02.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "'Tätversicherung' small slip",
+    "Minor slip 'Tätversicherung'",
+    "'Tätversicherung' slip only"
+   ]
+  },
+  "10_innerschweiz_frage10.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "different",
+   "amounts": "wrong",
+   "invented": true,
+   "notes": [
+    "Invented intensive care stay, 35'000 bill, franchise 2'500",
+    "Invented ICU stay, 35'000 bill, franchise 2'500, 10%",
+    "Invented ICU stay, 35000 bill, franchise 2500, 10%"
+   ]
+  },
+  "09_innerschweiz_frage09.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "09_innerschweiz_frage09.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "09_innerschweiz_frage09.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "07_wallis_frage07.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "different",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "Garbled dialect; franchise choice lost, invented name",
+    "Garbled; franchise choice question not recognisable",
+    "Mostly unintelligible; franchise choice not recognisable"
+   ]
+  },
+  "07_wallis_frage07.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "different",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "Garbled dialect; franchise choice lost, invented name",
+    "Garbled; franchise choice question not recognisable",
+    "Mostly unintelligible; franchise choice not recognisable"
+   ]
+  },
+  "06_bern_frage06.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "December visit lost; invented name and colleague",
+    "December visit lost; invented name, two January appointments",
+    "December visit/January bill lost; invented name"
+   ]
+  },
+  "06_bern_frage06.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "December visit lost; invented name and colleague",
+    "December visit lost; invented name, two January appointments",
+    "December visit/January bill lost; invented name"
+   ]
+  },
+  "06_bern_frage06.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "06_bern_frage06.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "06_bern_frage06.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "07_wallis_frage07.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "07_wallis_frage07.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "07_wallis_frage07.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "02_basel_frage02.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "different",
+   "amounts": "missing",
+   "invented": true,
+   "notes": [
+    "Different question about coverage and website",
+    "Entirely different question about coverage and website",
+    "Unrelated question about coverage and website"
+   ]
+  },
+  "02_basel_frage02.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "different",
+   "amounts": "missing",
+   "invented": true,
+   "notes": [
+    "Different question about coverage and website",
+    "Entirely different question about coverage and website",
+    "Unrelated question about coverage and website"
+   ]
+  },
+  "02_basel_frage02.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "different",
+   "amounts": "missing",
+   "invented": true,
+   "notes": [
+    "Different question about coverage and website",
+    "Entirely different question about coverage and website",
+    "Unrelated question about coverage and website"
+   ]
+  },
+  "06_bern_frage06.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "different",
+   "amounts": "wrong",
+   "invented": true,
+   "notes": [
+    "Invented new insurance from 1 January; visit and bill lost",
+    "Invented new insurance from 1 January; deadline question instead",
+    "Invented new enrolment on 1 January; ask garbled"
+   ]
+  },
+  "09_innerschweiz_frage09.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "different",
+   "amounts": "missing",
+   "invented": true,
+   "notes": [
+    "List of insurance terms nobody said; example lost",
+    "List of insurance terms nobody said; example lost",
+    "Invented list of insurance terms; example amounts lost"
+   ]
+  },
+  "09_innerschweiz_frage09.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "different",
+   "amounts": "missing",
+   "invented": true,
+   "notes": [
+    "List of insurance terms nobody said; example lost",
+    "List of insurance terms nobody said; example lost",
+    "Invented list of insurance terms; example amounts lost"
+   ]
+  },
+  "03_french_frage03.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "03_french_frage03.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "03_french_frage03.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "09_innerschweiz_frage09.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "partly",
+   "amounts": "wrong",
+   "invented": false,
+   "notes": [
+    "Bill 2000 instead of 1000; garbled opening",
+    "Bill 2000 instead of 1000",
+    "Bill 2000 instead of 1000; opening garbled"
+   ]
+  },
+  "03_french_frage03.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "03_french_frage03.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "03_french_frage03.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "10_innerschweiz_frage10.wav|apertus-v1-5-70b (CSCS, language + prompt)|2": {
+   "meaning": "different",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "Asks monthly premium instead of treatment cost and coverage",
+    "Asks monthly premium instead of treatment cost and coverage",
+    "Asks monthly premium instead of treatment cost coverage"
+   ]
+  },
+  "10_innerschweiz_frage10.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "different",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "Asks monthly premium instead of treatment cost and coverage",
+    "Asks monthly premium instead of treatment cost and coverage",
+    "Asks monthly premium instead of treatment cost coverage"
+   ]
+  },
+  "05_bern_frage05.wav|apertus-v1-5-70b (CSCS, language + prompt)|3": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "Franchise reached lost; invented wife, year before last",
+    "Franchise reached lost; invented wife and past year",
+    "Franchise reached lost; invented wife, year before last"
+   ]
+  },
+  "05_bern_frage05.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "'erreicht' became 'recht'; franchise reached unclear",
+    "'erreicht' garbled to 'recht'; franchise reached unclear",
+    "'erreicht' misheard as 'recht', inferable"
+   ]
+  },
+  "04_french_frage04.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "Small slip 'est me reste'",
+    "Minor slip 'est me reste'",
+    "Small slip 'est me reste'"
+   ]
+  },
+  "05_bern_frage05.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "partly",
+   "amounts": "none",
+   "invented": true,
+   "notes": [
+    "Invented holiday, bill from CSS; franchise and Selbstbehalt lost",
+    "Invented vacation, bill from CSS; franchise and Selbstbehalt lost",
+    "Invented holiday, bill from CSS; Selbstbehalt and franchise lost"
+   ]
+  },
+  "10_innerschweiz_frage10.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "10_innerschweiz_frage10.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "10_innerschweiz_frage10.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "04_french_frage04.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "'moi-même' dropped",
+    "",
+    ""
+   ]
+  },
+  "04_french_frage04.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "'moi-même' dropped",
+    "",
+    ""
+   ]
+  },
+  "04_french_frage04.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "correct",
+   "invented": false,
+   "notes": [
+    "'moi-même' dropped",
+    "",
+    ""
+   ]
+  },
+  "07_wallis_frage07.wav|apertus-v1-5-70b (CSCS, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "Garbled opening words; question intact",
+    "Garbled opening; 'next year' lost",
+    "Garbled opening; 'next year' lost but ask intact"
+   ]
+  },
+  "01_basel_frage01.wav|whisper large-v3 (HF fal-ai, language + prompt)|1": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "Says understood instead of not understood",
+    "'not understanding' garbled into 'understood'",
+    "'not understood' turned into 'understood', minor"
+   ]
+  },
+  "01_basel_frage01.wav|whisper large-v3 (HF fal-ai, language + prompt)|2": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "Says understood instead of not understood",
+    "'not understanding' garbled into 'understood'",
+    "'not understood' turned into 'understood', minor"
+   ]
+  },
+  "01_basel_frage01.wav|whisper large-v3 (HF fal-ai, language + prompt)|3": {
+   "meaning": "same",
+   "amounts": "none",
+   "invented": false,
+   "notes": [
+    "Says understood instead of not understood",
+    "'not understanding' garbled into 'understood'",
+    "'not understood' turned into 'understood', minor"
+   ]
+  }
+ }
+}
