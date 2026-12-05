@@ -1,6 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable } from '@angular/core';
 
-/** Moments the user feels (vibration) and, if switched on, hears (a short tone). */
+/** Moments the user feels (vibration) and hears (a short tone). */
 export type Cue = 'start' | 'stop' | 'send' | 'problem';
 
 const VIBRATION: Record<Cue, number | number[]> = {
@@ -17,23 +17,14 @@ const TONE: Partial<Record<Cue, number[]>> = {
   problem: [330, 330],
 };
 
-const SOUND_KEY = 'ka-sound';
-
 /**
  * Confirms recording and sending without the assistant speaking: a short vibration
- * (phones that support it; not iPhones) and an optional soft tone, off by default.
- * The setting is kept on this device.
+ * (phones that support it; not iPhones) and a soft tone. There is no switch in the app:
+ * the device decides, so the tone is silent when the phone is muted or its volume is down.
  */
 @Injectable({ providedIn: 'root' })
 export class Cues {
-  readonly sound = signal(readSound());
   private context?: AudioContext;
-
-  toggleSound(): void {
-    this.sound.update((on) => !on);
-    writeSound(this.sound());
-    if (this.sound()) this.play('start');
-  }
 
   play(cue: Cue): void {
     try {
@@ -42,7 +33,7 @@ export class Cues {
       // Vibration blocked (no user gesture yet, or a frame without permission).
     }
     const tone = TONE[cue];
-    if (this.sound() && tone) this.tone(tone);
+    if (tone) this.tone(tone);
   }
 
   /** Two soft sine notes of 70 ms each. */
@@ -70,19 +61,3 @@ export class Cues {
   }
 }
 
-function readSound(): boolean {
-  try {
-    return localStorage.getItem(SOUND_KEY) === 'on';
-  } catch {
-    return false;
-  }
-}
-
-function writeSound(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(SOUND_KEY, 'on');
-    else localStorage.removeItem(SOUND_KEY);
-  } catch {
-    // Storage blocked: the choice lasts until the page reloads.
-  }
-}

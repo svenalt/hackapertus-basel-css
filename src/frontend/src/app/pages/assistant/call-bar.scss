@@ -2,7 +2,7 @@
   display: block;
   flex: none;
   background: #fff;
-  border-top: 1px solid var(--ka-line-2);
+  border-top: 1px solid var(--ka-line);
   padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
   animation: ka-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -75,13 +75,13 @@
 
   strong {
     font-size: 15px;
-    line-height: 20px;
+    line-height: 1.333;
     font-weight: 600;
   }
 
   span {
     font-size: 13px;
-    line-height: 18px;
+    line-height: 1.385;
     font-weight: 300;
     color: var(--ka-mid);
   }

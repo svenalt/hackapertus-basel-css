@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Auth } from '../shared/auth';
 import { deviceLang, I18n } from './i18n';
 import { de } from './messages/de';
 import { en } from './messages/en';
@@ -49,5 +50,37 @@ describe('I18n', () => {
 
     TestBed.tick();
     expect(document.documentElement.lang).toBe('fr');
+  });
+
+  it('uses the preferred language of the logged-in user, the phone language after logout', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+    localStorage.setItem(
+      'css.auth',
+      JSON.stringify({
+        token: 't',
+        user: {
+          id: 5,
+          first_name: 'Daniele',
+          last_name: 'Daniele',
+          email: 'daniele@example.ch',
+          insurance_number: '5555',
+          preferred_language: 'it',
+        },
+      }),
+    );
+    try {
+      const auth = TestBed.inject(Auth);
+      const i18n = TestBed.inject(I18n);
+      expect(i18n.lang()).toBe('it');
+      expect(i18n.t('welcome.title')).toBe(italian['welcome.title']);
+
+      window.dispatchEvent(new Event('languagechange'));
+      expect(i18n.lang()).toBe('it');
+
+      auth.logout();
+      expect(i18n.lang()).toBe('de');
+    } finally {
+      localStorage.removeItem('css.auth');
+    }
   });
 });

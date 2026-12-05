@@ -68,7 +68,7 @@ describe('Assistant in a call', () => {
   async function inCall() {
     const harness = await RouterTestingHarness.create('/assistent');
     const el = harness.routeNativeElement as HTMLElement;
-    el.querySelector<HTMLButtonElement>('.call-start')!.click();
+    el.querySelector<HTMLButtonElement>('.call-dock')!.click();
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
       expect(el.querySelector('app-call-bar')?.textContent).toContain('Ich höre zu');
@@ -79,7 +79,7 @@ describe('Assistant in a call', () => {
   it('starts from the start screen and the header, and hides the microphone stage', async () => {
     const { el } = await inCall();
     expect(el.querySelector('.big-mic')).toBeNull();
-    expect(el.querySelector('.call-start')).toBeNull();
+    expect(el.querySelector('.call-dock')).toBeNull();
     expect(el.querySelector('.empty')?.textContent).toContain('Sprechen Sie einfach los');
     expect(vad.start).toHaveBeenCalled();
   });
@@ -90,10 +90,14 @@ describe('Assistant in a call', () => {
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
       expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('300 und 2500');
-      expect(el.querySelector('.user-voice .transcript')?.textContent).toContain(
-        'Was kostet die Franchise?',
-      );
     });
+    // The transcript stays folded until it is asked for.
+    expect(el.querySelector('.user-voice .transcript')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.user-voice .chip')!.click();
+    harness.fixture.detectChanges();
+    expect(el.querySelector('.user-voice .transcript')?.textContent).toContain(
+      'Was kostet die Franchise?',
+    );
     const [question, , options] = ask.mock.calls[0] as [{ audio: Blob }, Progress, AskOptions];
     expect(question.audio.type).toBe('audio/wav');
     expect(options.signal).toBeInstanceOf(AbortSignal);
@@ -146,9 +150,7 @@ describe('Assistant in a call', () => {
       expect(el.querySelector('.ai .bubble.bot:not(.working)')).not.toBeNull();
     });
     vad.say();
-    await vi.waitFor(() =>
-      expect(spoken()).toContain('Grüezi! Zwischen 300 und 2500 Franken.'),
-    );
+    await vi.waitFor(() => expect(spoken()).toContain('Grüezi! Zwischen 300 und 2500 Franken.'));
   });
 
   it('corrects itself when a check changed what was already said', async () => {
@@ -207,23 +209,12 @@ describe('Assistant in a call', () => {
     });
   });
 
-  it('mutes the microphone with the button left of hanging up', async () => {
-    const { harness, el } = await inCall();
+  it('shows neither "Fertig" nor mute: only hanging up', async () => {
+    const { el } = await inCall();
+    vad.callbacks.onSpeechStart();
+    vad.callbacks.onSpeechConfirmed();
     const buttons = [...el.querySelectorAll('app-call-bar button')];
-    const mute = el.querySelector<HTMLButtonElement>('app-call-bar .mute')!;
-    expect(buttons.indexOf(mute)).toBe(buttons.indexOf(el.querySelector('.hang-up')!) - 1);
-    expect(mute.getAttribute('aria-label')).toBe('Stummschalten');
-
-    mute.click();
-    harness.fixture.detectChanges();
-    expect(mute.getAttribute('aria-pressed')).toBe('true');
-    expect(mute.getAttribute('aria-label')).toBe('Stummschaltung aufheben');
-    vad.say();
-    expect(ask).not.toHaveBeenCalled();
-
-    mute.click();
-    harness.fixture.detectChanges();
-    expect(mute.getAttribute('aria-pressed')).toBe('false');
+    expect(buttons).toEqual([el.querySelector('.hang-up')]);
   });
 
   it('hangs up with the button and with Escape, back to the normal composer', async () => {
@@ -233,7 +224,7 @@ describe('Assistant in a call', () => {
     expect(el.querySelector('app-call-bar')).toBeNull();
     expect(vad.destroy).toHaveBeenCalledTimes(1);
 
-    el.querySelector<HTMLButtonElement>('.call-start')!.click();
+    el.querySelector<HTMLButtonElement>('.call-dock')!.click();
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
       expect(el.querySelector('app-call-bar')).not.toBeNull();

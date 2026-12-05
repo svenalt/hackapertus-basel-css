@@ -1,4 +1,4 @@
-<header class="header" [class.has-call]="!inCall()">
+<header class="header">
   <button mat-icon-button class="back" [attr.aria-label]="t('assistant.back')" (click)="goBack()">
     <mat-icon>arrow_back_ios_new</mat-icon>
   </button>
@@ -6,45 +6,22 @@
     <h1>{{ t('assistant.name') }}</h1>
     <p>{{ t('assistant.tagline') }}</p>
   </div>
-  <button
-    mat-icon-button
-    class="sound"
-    [attr.aria-label]="t(cues.sound() ? 'assistant.soundOff' : 'assistant.soundOn')"
-    [attr.aria-pressed]="cues.sound()"
-    (click)="cues.toggleSound()"
-  >
-    <mat-icon>{{ cues.sound() ? 'volume_up' : 'volume_off' }}</mat-icon>
-  </button>
-  @if (!inCall()) {
-    <button
-      mat-icon-button
-      class="call-start"
-      [attr.aria-label]="t('call.start')"
-      [title]="t('call.start')"
-      (click)="startCall()"
-    >
-      <mat-icon>headset_mic</mat-icon>
-    </button>
-  }
+  <span class="header-spacer" aria-hidden="true"></span>
 </header>
 
 <!-- A tap in the chat while typing closes the keyboard (iOS keeps it open otherwise). -->
-<div class="body" (pointerdown)="closeKeyboard()">
+<main class="body" (pointerdown)="closeKeyboard()">
   @if (empty() && inCall()) {
     <div class="empty fade">
-      <app-salus-glyph class="hero"></app-salus-glyph>
+      <img class="hero" src="salus.svg" alt="" />
       <h2>{{ t('call.title') }}</h2>
       <p>{{ t('call.intro') }}</p>
     </div>
   } @else if (empty()) {
     <div class="empty fade">
-      <app-salus-glyph class="hero"></app-salus-glyph>
+      <img class="hero" src="salus.svg" alt="" />
       <h2>{{ t('status.idle.title') }}</h2>
       <p>{{ t('assistant.emptyText') }}</p>
-      <button mat-stroked-button class="ka-pill call-pill" (click)="startCall()">
-        <mat-icon>headset_mic</mat-icon>
-        {{ t('call.start') }}
-      </button>
     </div>
   }
 
@@ -133,7 +110,7 @@
             @case ('ai') {
               <div class="ai" [class.ai-in]="!m.restored">
                 <div class="avatar" aria-hidden="true" [class.glow]="!written(m)">
-                  <app-salus-glyph></app-salus-glyph>
+                  <img src="salus.svg" alt="" />
                 </div>
                 @if (m.working) {
                   <div class="bubble bot working">
@@ -232,6 +209,25 @@
                         {{ t('help.medical') }}
                       </a>
                     }
+                    @if (offerDocument() === m.id && written(m)) {
+                      <!-- The answer asks for the document: what is picked here goes at once. -->
+                      <div class="offer-document pop" role="group" [attr.aria-label]="t('files.attach')">
+                        <button mat-stroked-button class="ka-pill" (click)="chooseFile(docInput, true)">
+                          <mat-icon>upload_file</mat-icon>
+                          {{ t('files.upload') }}
+                        </button>
+                        <button mat-stroked-button class="ka-pill" (click)="chooseFile(cameraInput, true)">
+                          <mat-icon>photo_camera</mat-icon>
+                          {{ t('files.camera') }}
+                        </button>
+                        @if (auth.loggedIn()) {
+                          <button mat-stroked-button class="ka-pill" (click)="pickDocument(true)">
+                            <mat-icon>folder_open</mat-icon>
+                            {{ t('files.fromDocuments') }}
+                          </button>
+                        }
+                      </div>
+                    }
                     @if (m.turnId && written(m)) {
                       <!-- A tap on a thumb keeps the keyboard up: closing it (the body's
                            pointerdown) moves the chat, and the tap would miss the thumb. -->
@@ -270,11 +266,13 @@
       </div>
     </div>
   }
-</div>
+</main>
 
 <!-- During a call, the call bar takes the dock's place. -->
 @if (inCall()) {
   <app-call-bar
+    role="region"
+    [attr.aria-label]="t('call.title')"
     [state]="conversation.state()"
     [levels]="conversation.levels()"
     [muted]="conversation.muted()"
@@ -285,12 +283,24 @@
 } @else {
   <!-- Dock: the big microphone, always here, bottom centre, always the same height.
      Typing is the row above it; while typing, that row is all there is. -->
-  <div class="dock" [class.is-rec]="recording()" [class.is-typing]="typing()">
+  <section
+    class="dock"
+    [class.is-rec]="recording()"
+    [class.is-typing]="typing()"
+    [attr.aria-label]="t('assistant.input')"
+  >
     <!-- Over the chat, just above the dock, so the dock keeps its height:
        files waiting to be sent, and notices that come with buttons. -->
-    <div class="dock-float">
+    <div #dockFloat class="dock-float">
       @if ((attachments().length || linked().length) && !recording()) {
         <ng-container *ngTemplateOutlet="pendingFiles"></ng-container>
+        <!-- Speaking: the files can also go without a question (typing has its send button). -->
+        @if (voice() && rec() === 'idle') {
+          <button mat-flat-button class="ka-cta send-files pop" (click)="sendText()">
+            <mat-icon>arrow_upward</mat-icon>
+            {{ t('files.send') }}
+          </button>
+        }
       }
       @if (!typing() && actionNotice()) {
         <ng-container *ngTemplateOutlet="feedback"></ng-container>
@@ -339,7 +349,7 @@
                   matRipple
                   [attr.aria-label]="t('files.camera')"
                   (pointerdown)="$event.preventDefault()"
-                  (click)="cameraInput.click()"
+                  (click)="chooseFile(cameraInput)"
                 >
                   <mat-icon>photo_camera</mat-icon>
                 </button>
@@ -492,7 +502,9 @@
             }
           </div>
 
-          <!-- Right: attach a file, or send at once while hands-free -->
+          <!-- Right: start a conversation, add a file to the recording under review, or send
+               at once while hands-free. Files are also added by typing (+), or below an
+               answer that asks for one. -->
           <div class="control">
             @switch (rec()) {
               @case ('locked') {
@@ -506,13 +518,21 @@
                 </button>
                 <span>{{ t('rec.sendShort') }}</span>
               }
-              @case ('press') {
-                <span class="ka-round placeholder" aria-hidden="true"></span>
-                <span aria-hidden="true">&nbsp;</span>
-              }
-              @default {
+              @case ('idle') {
                 <button
-                  class="ka-round is-quiet"
+                  class="ka-round is-quiet call-dock"
+                  matRipple
+                  [attr.aria-label]="t('call.start')"
+                  (click)="startCall()"
+                >
+                  <mat-icon>call</mat-icon>
+                </button>
+                <span>{{ t('assistant.call') }}</span>
+              }
+              @case ('review') {
+                <!-- Spoken first, the document comes to mind: it goes with the recording. -->
+                <button
+                  class="ka-round is-quiet attach-review"
                   matRipple
                   [attr.aria-label]="t('files.attach')"
                   [matMenuTriggerFor]="attachMenu"
@@ -520,6 +540,10 @@
                   <mat-icon>attach_file</mat-icon>
                 </button>
                 <span>{{ t('assistant.file') }}</span>
+              }
+              @default {
+                <span class="ka-round placeholder" aria-hidden="true"></span>
+                <span aria-hidden="true">&nbsp;</span>
               }
             }
           </div>
@@ -531,15 +555,15 @@
         </p>
       }
     </div>
-  </div>
+  </section>
 }
 
 <mat-menu #attachMenu="matMenu" class="ka-menu" xPosition="before" yPosition="above">
-  <button mat-menu-item (click)="docInput.click()">
+  <button mat-menu-item (click)="chooseFile(docInput)">
     <mat-icon>upload_file</mat-icon>
     {{ t('files.upload') }}
   </button>
-  <button mat-menu-item (click)="cameraInput.click()">
+  <button mat-menu-item (click)="chooseFile(cameraInput)">
     <mat-icon>photo_camera</mat-icon>
     {{ t('files.camera') }}
   </button>
@@ -560,10 +584,20 @@
   (change)="addFiles(cameraInput, true)"
 />
 
+<!-- At most two rows; the files that do not fit are behind "+N", which opens the whole list. -->
 <ng-template #pendingFiles>
-  <ul class="pending-files" [attr.aria-label]="t('files.pending')">
-    @for (doc of linked(); track doc.id) {
-      <li class="file-chip pop" [title]="t('files.picked', { name: doc.filename })">
+  <ul
+    #pendingList
+    class="pending-files"
+    [class.is-open]="filesOpen()"
+    [attr.aria-label]="t('files.pending')"
+  >
+    @for (doc of linked(); track doc.id; let i = $index) {
+      <li
+        class="file-chip pop"
+        [class.is-cut]="isCut(i)"
+        [title]="t('files.picked', { name: doc.filename })"
+      >
         <mat-icon aria-hidden="true">folder_open</mat-icon>
         <span class="file-name">{{ doc.filename }}</span>
         <button
@@ -576,8 +610,8 @@
         </button>
       </li>
     }
-    @for (a of attachments(); track a.id) {
-      <li class="file-chip pop" [title]="a.name">
+    @for (a of attachments(); track a.id; let i = $index) {
+      <li class="file-chip pop" [class.is-cut]="isCut(linked().length + i)" [title]="a.name">
         <ng-container *ngTemplateOutlet="fileIcon; context: { $implicit: a }"></ng-container>
         <span class="file-name">{{ a.name }}</span>
         <button
@@ -587,6 +621,26 @@
           (click)="removeAttachment(a.id)"
         >
           <mat-icon>close</mat-icon>
+        </button>
+      </li>
+    }
+    @if (filesShown() < pendingCount()) {
+      <li class="file-more">
+        <button
+          class="file-toggle"
+          matRipple
+          [attr.aria-expanded]="filesOpen()"
+          [attr.aria-label]="
+            filesOpen() ? t('files.showLess') : t('files.showAll', { count: pendingCount() })
+          "
+          (click)="filesOpen.set(!filesOpen())"
+        >
+          @if (filesOpen()) {
+            <mat-icon aria-hidden="true">expand_less</mat-icon>
+            {{ t('files.showLess') }}
+          } @else {
+            +{{ pendingCount() - filesShown() }}
+          }
         </button>
       </li>
     }

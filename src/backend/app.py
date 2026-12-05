@@ -56,6 +56,7 @@ import documents  # noqa: E402
 import interactions  # noqa: E402
 import history as chat_history  # noqa: E402
 import pipeline  # noqa: E402  (reads its configuration from the environment loaded above)
+import prompts  # noqa: E402
 from models import Chat  # noqa: E402
 from schemas import (  # noqa: E402
     AnswerEvent,
@@ -128,7 +129,7 @@ class Asked:
     """The form fields of one question, checked and read."""
 
     language: Language
-    question: str  # empty for a spoken question
+    question: str  # empty for a spoken question, and for documents sent alone
     audio: bytes
     audio_name: str
     audio_type: str | None
@@ -181,8 +182,6 @@ async def read_question(
     audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else b""
     if len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(413, f"audio is larger than {MAX_AUDIO_BYTES // (1024 * 1024)} MB")
-    if bool(question) == bool(audio_bytes):
-        raise HTTPException(422, "send exactly one of the form fields 'text' or 'audio'")
     uploads = []
     for upload in document or []:
         data = b"" if isinstance(upload, str) else await upload.read(MAX_DOCUMENT_BYTES + 1)
@@ -192,6 +191,9 @@ async def read_question(
             raise HTTPException(413, f"document {upload.filename!r} is larger than {MAX_DOCUMENT_BYTES // (1024 * 1024)} MB")
         uploads.append(Upload(data, upload.filename, upload.content_type))
     document_ids = list(dict.fromkeys(document_id or []))  # the same document once
+    # Documents may come alone: they then answer the question that asked for them (_stored_turn).
+    if (question and audio_bytes) or not (question or audio_bytes or uploads or document_ids):
+        raise HTTPException(422, "send exactly one of the form fields 'text' or 'audio', or only documents")
     if len(uploads) + len(document_ids) > MAX_DOCUMENTS:
         raise HTTPException(413, f"at most {MAX_DOCUMENTS} documents per question")
     return Asked(
@@ -252,6 +254,9 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
         earlier_documents = chat_history.chat_documents(session, chat) if chat is not None else []
     elif asked.document_ids:
         raise HTTPException(401, "document_id needs a login", headers={"WWW-Authenticate": "Bearer"})
+    if not question and not asked.audio:
+        # Documents sent alone: about the question that asked for them, else to be explained.
+        question = prompts.question_for_documents(turns, language, len(asked.uploads) + len(asked.document_ids))
     timings: dict[str, float] = {}
     dummy = pipeline.backend() == "dummy"
     # The user's documents: their text was read when they arrived, so they are not read again.
@@ -334,6 +339,7 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
         turn_id=str(uuid.uuid4()),
         input_type="audio" if transcript else "text",
         transcript=transcript,
+        question=question,
         document=read,
         documents=reads,
         answer=result,

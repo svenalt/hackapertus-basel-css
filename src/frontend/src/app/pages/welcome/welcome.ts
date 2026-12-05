@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, computed, inject, OnInit } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +7,13 @@ import { I18n } from '../../i18n/i18n';
 import { Auth } from '../../shared/auth';
 import { assistantEntry, openHelpSheet } from '../../shared/help-sheet/help-sheet';
 
-/** Login screen of the myCSS app: login, registration, and help with the KI-Assistent. */
+/** The CSS privacy statement (it covers cookies too): German, else English. */
+export const PRIVACY_URL = {
+  de: 'https://www.css.ch/de/ueber-css/story/unternehmen/css-gruppe/datenschutz.html',
+  other: 'https://www.css.ch/en/about-css/who-we-are/company/css-group/privacy-policy.html',
+} as const;
+
+/** Login screen of the myCSS app: login, registration, and help with the assistant Salus. */
 @Component({
   selector: 'app-welcome',
   imports: [MatButtonModule, MatIconModule, RouterLink],
@@ -18,7 +24,11 @@ export class Welcome implements OnInit {
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly auth = inject(Auth);
   private readonly router = inject(Router);
-  protected readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly privacyUrl = computed(() =>
+    this.i18n.lang() === 'de' ? PRIVACY_URL.de : PRIVACY_URL.other,
+  );
   /** Back from the assistant, which was opened from the help sheet. */
   private readonly returning =
     this.router.currentNavigation()?.previousNavigation?.finalUrl?.toString() === '/assistent' &&

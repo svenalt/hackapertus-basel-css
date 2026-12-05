@@ -22,7 +22,7 @@ mat-icon {
   box-sizing: border-box;
   padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
   background: #fff;
-  border-bottom: 1px solid var(--ka-line-2);
+  border-bottom: 1px solid var(--ka-line);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -40,40 +40,33 @@ mat-icon {
 
 .heading {
   flex: 1;
+  min-width: 0;
   text-align: center;
 
   h1 {
     margin: 0;
     font-size: 17px;
-    line-height: 22px;
+    line-height: 1.294;
     font-weight: 500;
   }
 
+  // One line, so the header is as high as on the other pages (shared/page.scss).
   p {
     margin: 0;
     font-size: 13px;
-    line-height: 18px;
+    line-height: 1.385;
     font-weight: 300;
     color: var(--ka-mid);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
-.sound {
-  color: var(--ka-mid);
-
-  &[aria-pressed='true'] {
-    color: var(--ka-navy);
-  }
-}
-
-// Starts the hands-free conversation (call-bar.ts).
-.call-start {
-  color: var(--ka-navy);
-}
-
-// Two buttons on the right: the same room on the left keeps the title centred.
-.header.has-call .back {
-  margin-right: 48px;
+// Nothing on the right: the same room as the back button keeps the title centred.
+.header-spacer {
+  flex: none;
+  width: 48px;
 }
 
 // --- Body and chat ------------------------------------------------------------
@@ -90,13 +83,18 @@ mat-icon {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  // Centred in the room the files above the dock leave free (--ka-float, assistant.ts);
+  // scrolls when that is too little (small phones, large text).
+  justify-content: safe center;
+  overflow-y: auto;
   gap: 8px;
-  padding: 0 40px;
+  padding: 16px 40px calc(16px + var(--ka-float, 0px));
+  box-sizing: border-box;
+  // Its free height decides what is shown (the @container rules below).
+  container-type: size;
   text-align: center;
 
   .hero {
-    --salus-fill: var(--ka-bg);
     width: 128px;
     height: 128px;
     margin-bottom: 16px;
@@ -105,7 +103,7 @@ mat-icon {
   h2 {
     margin: 0;
     font-size: 26px;
-    line-height: 32px;
+    line-height: 1.231;
     font-weight: 300;
   }
 
@@ -113,13 +111,16 @@ mat-icon {
     margin: 0;
     max-width: 320px;
     font-size: 15px;
-    line-height: 22px;
+    line-height: 1.467;
     font-weight: 300;
     color: var(--ka-mid);
   }
+}
 
-  .call-pill {
-    margin-top: 16px;
+// Little room (a small phone, large text, files waiting above the dock): the figure goes.
+@container (max-height: 400px) {
+  .empty .hero {
+    display: none;
   }
 }
 
@@ -140,14 +141,15 @@ mat-icon {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 16px 16px 18px;
+  // The last message stays above the files floating over the chat (--ka-float).
+  padding: 16px 16px calc(18px + var(--ka-float, 0px));
 }
 
 .day {
   margin: 0 0 2px;
   text-align: center;
   font-size: 13px;
-  line-height: 16px;
+  line-height: 1.231;
   font-weight: 300;
   color: var(--ka-mid);
 }
@@ -155,7 +157,7 @@ mat-icon {
 .bubble {
   box-sizing: border-box;
   font-size: 15px;
-  line-height: 22px;
+  line-height: 1.467;
 
   p {
     margin: 0;
@@ -264,7 +266,7 @@ mat-icon {
 .duration {
   margin: 2px 0 0 50px;
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.333;
   color: rgba(255, 255, 255, 0.78);
   font-variant-numeric: tabular-nums;
 }
@@ -326,7 +328,7 @@ mat-icon {
   border: 1px solid var(--ka-chip-line);
   font: inherit;
   font-size: 13px;
-  line-height: 16px;
+  line-height: 1.231;
   font-weight: 700;
   color: var(--ka-mid);
   cursor: pointer;
@@ -353,22 +355,15 @@ mat-icon {
   width: 30px;
   height: 30px;
   flex: none;
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: #fff;
-  border: 1px solid var(--ka-chip-line);
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 
-  app-salus-glyph {
-    width: 22px;
-    height: 22px;
-    margin-top: 3px;
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
-  &.glow {
+  // While the answer is still coming, the bubble's outline glows.
+  &.glow img {
     animation: glow 1.4s ease-out infinite;
   }
 }
@@ -376,6 +371,18 @@ mat-icon {
 .hotline {
   margin-top: 12px;
   width: 100%;
+}
+
+// Below an answer that asks for the missing document: each button sends what is picked.
+.offer-document {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .ka-pill {
+    width: 100%;
+  }
 }
 
 // The pages an answer rests on, below its text: one link per page.
@@ -421,13 +428,13 @@ mat-icon {
 
 .source-publisher {
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.429;
   font-weight: 500;
 }
 
 .source-topic {
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.333;
   font-weight: 300;
   color: var(--ka-mid);
   overflow-wrap: anywhere;
@@ -491,8 +498,62 @@ mat-icon {
 }
 
 .pending-files {
+  position: relative;
   max-width: calc(var(--chat-width) - 32px);
   margin: 0 auto 10px;
+
+  // Opened: all files, still two rows high (40px chips, 8px gap); the rest scrolls.
+  // The padding keeps the chips' shadow inside the scrolling box.
+  &.is-open {
+    max-height: calc(2 * 40px + 8px + 2 * 12px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+  }
+
+  // Behind "+N": out of the layout, but still measured for its width.
+  .is-cut {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.file-more {
+  display: flex;
+}
+
+// "+N" opens the list, "Weniger" closes it: a chip like the files, without a file.
+.file-toggle {
+  position: relative;
+  overflow: hidden;
+  height: 40px;
+  min-width: 48px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 20px;
+  background: var(--ka-soft);
+  border: 1px solid var(--ka-chip-line);
+  color: var(--ka-navy);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ka-cyan);
+    outline-offset: 2px;
+  }
 }
 
 .sent-files {
@@ -594,7 +655,7 @@ mat-icon {
     font-size: 11px;
     width: 14px;
     height: 14px;
-    line-height: 14px;
+    line-height: 1.273;
     text-align: center;
     border-radius: 50%;
     background: var(--ka-navy);
@@ -603,11 +664,13 @@ mat-icon {
   }
 }
 
+// As tall as its chip, so it is easy to hit; the chip's own padding is taken back.
 .file-remove {
   position: relative;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
+  margin: 0 -4px 0 -4px;
   border: 0;
   border-radius: 50%;
   padding: 0;
@@ -650,16 +713,16 @@ mat-icon {
 // It fits the text row (or waveform), two lines about the microphone, the
 // microphone row and the disclaimer; anything taller floats above it.
 .dock {
-  --dock-height: 252px;
+  --dock-height: 224px;
   flex: none;
   position: relative;
   z-index: 2;
   box-sizing: border-box;
   height: calc(var(--dock-height) + var(--ka-safe-bottom));
   background: #fff;
-  border-top: 1px solid var(--ka-line-2);
+  border-top: 1px solid var(--ka-line);
   box-shadow: 0 -8px 24px rgba(98, 104, 116, 0.05);
-  padding: 10px 16px calc(14px + var(--ka-safe-bottom));
+  padding: 6px 16px calc(8px + var(--ka-safe-bottom));
 
   // The compact row with the keyboard up: only as tall as the row.
   &.is-typing {
@@ -674,7 +737,7 @@ mat-icon {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 6px;
 }
 
 // Above the microphone row, filled from the bottom: free space stays on top.
@@ -684,7 +747,7 @@ mat-icon {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 6px;
 }
 
 // Files to send and notices with buttons, over the chat just above the dock.
@@ -710,9 +773,20 @@ mat-icon {
     align-self: stretch;
     justify-content: flex-start;
     margin: 0;
+
+    &.is-open {
+      margin: -12px;
+    }
   }
 
-  .file-chip {
+  .file-chip,
+  .file-toggle {
+    box-shadow: 0 4px 12px rgba(98, 104, 116, 0.12);
+  }
+
+  // Speaking: the files go without a question, under their chips on the right.
+  .send-files {
+    align-self: flex-end;
     box-shadow: 0 4px 12px rgba(98, 104, 116, 0.12);
   }
 }
@@ -784,7 +858,7 @@ mat-icon {
 
 // Live waveform while recording, the recording itself while reviewing.
 .meter {
-  height: 44px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -893,7 +967,7 @@ mat-icon {
     margin: 0;
     max-width: 380px;
     font-size: 15px;
-    line-height: 20px;
+    line-height: 1.333;
     font-weight: 300;
     color: var(--ka-mid);
   }
@@ -931,15 +1005,6 @@ mat-icon {
   }
 }
 
-.ka-cta.mat-mdc-unelevated-button {
-  --mat-button-filled-container-shape: 22px;
-  --mat-button-filled-container-height: 44px;
-  --mat-button-filled-label-text-weight: 500;
-  --mat-button-filled-label-text-color: #fff;
-  --mat-button-filled-icon-spacing: 8px;
-  background: var(--ka-login-gradient);
-}
-
 // Side button, microphone, side button: the microphone never moves.
 .controls {
   display: grid;
@@ -967,7 +1032,7 @@ mat-icon {
   > span {
     min-height: 16px;
     font-size: 13px;
-    line-height: 16px;
+    line-height: 1.231;
     font-weight: 300;
     color: var(--ka-mid);
   }
@@ -1012,7 +1077,7 @@ mat-icon {
   border-radius: 50%;
   overflow: hidden;
   background: #fff;
-  border: 1px solid var(--ka-line-2);
+  border: 1px solid var(--ka-line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1094,7 +1159,7 @@ mat-icon {
 
   text-align: center;
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.333;
   font-weight: 300;
   color: var(--ka-mid);
 }
@@ -1190,10 +1255,10 @@ mat-icon {
 @keyframes glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(0, 164, 224, 0.5);
+    filter: drop-shadow(0 0 0 rgba(0, 164, 224, 0));
   }
   50% {
-    box-shadow: 0 0 0 7px rgba(0, 164, 224, 0);
+    filter: drop-shadow(0 0 4px rgba(0, 164, 224, 0.8));
   }
 }
 @keyframes grow-y {

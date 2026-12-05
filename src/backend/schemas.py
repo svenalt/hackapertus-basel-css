@@ -140,6 +140,11 @@ class AskResponse(BaseModel):
     turn_id: str = Field(description="Random id of this answer; POST /feedback names it to rate the answer")
     input_type: Literal["text", "audio"]
     transcript: Transcript | None = Field(None, description="Only set for audio input")
+    question: str | None = Field(
+        None,
+        description="The question that was answered: the text, the transcript, or for documents sent "
+        "alone the question they answer (prompts.question_for_documents)",
+    )
     document: DocumentText | None = Field(
         None, description="Only set when a document was sent: the text read from it; the first one of several"
     )

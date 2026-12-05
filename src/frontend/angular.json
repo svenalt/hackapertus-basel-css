@@ -30,6 +30,10 @@
                 "input": "public"
               },
               {
+                "glob": "salus.svg",
+                "input": "assets"
+              },
+              {
                 "glob": "{silero_vad_v5.onnx,vad.worklet.bundle.min.js}",
                 "input": "node_modules/@ricky0123/vad-web/dist",
                 "output": "vad"

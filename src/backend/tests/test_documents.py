@@ -396,7 +396,7 @@ def answered(monkeypatch):
     monkeypatch.setenv("CSS_APP_BACKEND", "apertus")  # the demo backend (default) skips pipeline.answer
     calls = []
 
-    async def answer(question, language, session_id, history=(), document=None, source=None):
+    async def answer(question, language, session_id, history=(), document=None, source=None, **_):
         calls.append({"question": question, "document": document})
         return Answer(text="Antwort", type="answer", language="de")
 
@@ -434,11 +434,41 @@ def test_ask_without_a_document(answered):
     assert answered[0]["document"] is None
 
 
-def test_a_document_needs_a_question(answered):
-    response = client.post(
-        "/ask", data={"language": "de"}, files={"document": ("rechnung.pdf", text_pdf(BILL), "application/pdf")}
-    )
-    assert response.status_code == 422
+def _alone(history: list[dict] | None = None, language="de", count=1):
+    """POST /ask with documents and neither text nor audio."""
+    data = {"language": language, **({"history": json.dumps(history)} if history else {})}
+    files = [("document", (f"rechnung{i}.pdf", text_pdf(BILL), "application/pdf")) for i in range(count)]
+    return client.post("/ask", data=data, files=files)
+
+
+def test_a_document_alone_is_explained(answered):
+    response = _alone()
+    assert response.status_code == 200
+    assert answered[0]["question"] == "Bitte erklären Sie mir dieses Dokument."
+    assert answered[0]["document"] is not None
+    assert response.json()["question"] == "Bitte erklären Sie mir dieses Dokument."
+    assert response.json()["input_type"] == "text"
+
+
+def test_documents_alone_in_the_app_language(answered):
+    assert _alone(language="fr", count=2).status_code == 200
+    assert answered[0]["question"] == "Pouvez-vous m'expliquer ces documents ?"
+
+
+def test_a_document_alone_answers_the_question_that_asked_for_it(answered):
+    history = [
+        {"role": "user", "text": "Wie viel muss ich bei der Rechnung, die ich geschickt habe, selber zahlen?"},
+        {"role": "assistant", "text": prompts.SEND_DOCUMENT["de"]},
+    ]
+    response = _alone(history)
+    assert response.status_code == 200
+    assert answered[0]["question"] == history[0]["text"]
+
+
+def test_a_document_alone_after_another_answer_is_explained(answered):
+    history = [{"role": "user", "text": "Was ist die Franchise?"}, {"role": "assistant", "text": "Die Franchise ist ..."}]
+    assert _alone(history).status_code == 200
+    assert answered[0]["question"] == "Bitte erklären Sie mir dieses Dokument."
 
 
 @pytest.mark.parametrize(

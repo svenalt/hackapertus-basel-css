@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectorRef,
   Component,
   computed,
@@ -23,7 +24,6 @@ import { Capacitor } from '@capacitor/core';
 import { I18n, MessageKey } from '../../i18n/i18n';
 import { Cues } from '../../shared/cues';
 import { MicGlyph } from '../../shared/mic-glyph';
-import { SalusGlyph } from '../../shared/salus-glyph';
 import { Auth, downloadDocument } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
 import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink, sourceLinks, StoredMessage } from './assistant-api';
@@ -31,6 +31,7 @@ import { CallBar } from './call-bar';
 import { openDocumentPicker } from './document-picker';
 import { listDocuments } from '../../shared/documents';
 import { Conversation } from './conversation';
+import { chipsThatFit } from './file-rows';
 import { AudioPlayer } from './player';
 import { openRatingSheet, RatingSheet } from './rating-sheet/rating-sheet';
 import {
@@ -134,6 +135,8 @@ interface AiMessage {
   turnId?: string;
   /** The person's rating, shown on the thumbs. */
   rating?: Rating;
+  /** The answer asks for a document that did not come: buttons below it send one. */
+  askDocument?: boolean;
 }
 
 export type Message = VoiceMessage | TextMessage | AiMessage;
@@ -142,6 +145,9 @@ export type Message = VoiceMessage | TextMessage | AiMessage;
 const MAX_FILE_MB = 15;
 /** Files and stored documents per question, like the backend's MAX_DOCUMENTS. */
 const MAX_FILES = 10;
+/** Rows of files to send above the input, and their gap (`.pending-files` in the styles). */
+const FILE_ROWS = 2;
+const FILE_GAP = 8;
 
 /** Accepted files: PDF documents and photos. `accept=` only filters the picker. */
 const FILE_TYPES: Record<string, { kind: FileKind; mime: string[] }> = {
@@ -267,7 +273,8 @@ function platform(): 'ios' | 'android' | 'desktop' | 'iosApp' | 'androidApp' {
 
 /**
  * Back (browser, Android or the header arrow) first steps back inside the assistant:
- * an open sheet closes, a recording is deleted. Only then does it leave the page.
+ * an open sheet closes, a call ends, a recording is deleted, text input goes back to
+ * voice. Only then does it leave the page.
  */
 export const stepBackBeforeLeaving: CanDeactivateFn<Assistant> = (assistant) =>
   !assistant.stepBack();
@@ -283,7 +290,6 @@ export const stepBackBeforeLeaving: CanDeactivateFn<Assistant> = (assistant) =>
     MatRippleModule,
     MicGlyph,
     NgTemplateOutlet,
-    SalusGlyph,
   ],
   providers: [Recorder, Conversation, AudioPlayer],
   templateUrl: './assistant.html',
@@ -324,6 +330,17 @@ export class Assistant implements OnDestroy {
   protected readonly attachments = signal<Attachment[]>([]);
   /** Documents from "Meine Dokumente" for the next question, sent along with the files. */
   protected readonly linked = signal<StoredRef[]>([]);
+  protected readonly pendingCount = computed(() => this.linked().length + this.attachments().length);
+  /** How many of them fit in FILE_ROWS rows next to the "+N" chip; the rest show when opened. */
+  protected readonly filesShown = signal(MAX_FILES);
+  protected readonly filesOpen = signal(false);
+  private readonly pendingList = viewChild<ElementRef<HTMLUListElement>>('pendingList');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Files waiting to be sent and notices, floating over the chat just above the dock. */
+  private readonly dockFloat = viewChild<ElementRef<HTMLElement>>('dockFloat');
+  /** Width of the "+N" chip, kept from when it was last on screen. */
+  private moreWidth = 48;
+  private readonly onResize = (): void => this.fitFiles();
   protected readonly canSend = computed(
     () => !!this.draft().trim() || this.attachments().length > 0 || this.linked().length > 0,
   );
@@ -431,6 +448,28 @@ export class Assistant implements OnDestroy {
   private ignoreUp = false;
 
   constructor() {
+    // The files to send take at most FILE_ROWS rows: measured again when the list or the width changes.
+    afterRenderEffect(() => {
+      if (!this.pendingCount()) this.filesOpen.set(false);
+      this.pendingList();
+      this.fitFiles();
+    });
+    // What floats above the dock covers the bottom of the chat: --ka-float is its height,
+    // kept free below the start screen and the last message (assistant.scss).
+    afterRenderEffect((onCleanup) => {
+      const float = this.dockFloat()?.nativeElement;
+      const host = this.host.nativeElement;
+      if (!float || typeof ResizeObserver === 'undefined') {
+        host.style.removeProperty('--ka-float');
+        return;
+      }
+      const observer = new ResizeObserver(() =>
+        host.style.setProperty('--ka-float', `${float.offsetHeight}px`),
+      );
+      observer.observe(float);
+      onCleanup(() => observer.disconnect());
+    });
+    window.addEventListener('resize', this.onResize);
     // The chat opens empty, so the backend must not see the turns of an earlier visit.
     this.api.newConversation();
     // /assistent?chat=<id>: a logged-in user continues a stored chat.
@@ -782,6 +821,8 @@ export class Assistant implements OnDestroy {
 
   /** Files from the document picker or the camera. */
   addFiles(input: HTMLInputElement, fromCamera = false): void {
+    const send = this.sendPicked;
+    this.sendPicked = false;
     const files = Array.from(input.files ?? []);
     input.value = '';
     const rejected: Rejection[] = [];
@@ -815,8 +856,33 @@ export class Assistant implements OnDestroy {
     }
     if (added.length) this.attachments.update((list) => [...list, ...added]);
     if (rejected.length) showToast(this.snackBar, this.rejectionMessage(rejected), 6000);
+    if (send && added.length) {
+      this.sendText();
+      return;
+    }
     if (!this.voice()) this.draftInput()?.nativeElement.focus();
   }
+
+  /**
+   * Opens the file or camera picker. From the buttons below an answer that asks for a
+   * document (send), what is picked goes at once, without a question of its own: it
+   * answers the question before (src/backend prompts.question_for_documents).
+   */
+  chooseFile(input: HTMLInputElement, send = false): void {
+    this.sendPicked = send;
+    input.click();
+  }
+
+  /** The next files picked are sent at once (chooseFile, which sets it on every pick). */
+  private sendPicked = false;
+
+  /** The answer below which to offer sending the missing document: the latest, if it asks for one. */
+  protected readonly offerDocument = computed(() => {
+    const last = this.messages().at(-1);
+    return last?.kind === 'ai' && last.askDocument && !this.inCall() && this.rec() === 'idle'
+      ? last.id
+      : null;
+  });
 
   /** Which file was refused and why; several are listed with a short reason each. */
   private rejectionMessage(rejected: Rejection[]): string {
@@ -836,7 +902,7 @@ export class Assistant implements OnDestroy {
   }
 
   /** "Aus Meine Dokumente" in the attach menu (logged in): pick stored documents. */
-  pickDocument(): void {
+  pickDocument(send = false): void {
     const linked = this.linked();
     openDocumentPicker(this.bottomSheet, this.t, {
       selected: linked.map((d) => d.id),
@@ -848,6 +914,7 @@ export class Assistant implements OnDestroy {
         // The picker shows what is linked already: its choice replaces it.
         this.linked.set([]);
         this.link(documents);
+        if (send && this.linked().length) this.sendText();
       });
   }
 
@@ -981,6 +1048,7 @@ export class Assistant implements OnDestroy {
       nextStep: reply.nextStep,
       uncertainty: reply.uncertainty,
       turnId: reply.turnId,
+      askDocument: reply.askDocument,
     }));
     this.ensureStream();
   }
@@ -1034,7 +1102,7 @@ export class Assistant implements OnDestroy {
         transcript: '',
         shown: 0,
         transcribing: true,
-        open: true,
+        open: false,
         fresh: true,
         attachments: [],
       },
@@ -1147,6 +1215,7 @@ export class Assistant implements OnDestroy {
       nextStep: reply.nextStep,
       uncertainty: reply.uncertainty,
       turnId: reply.turnId,
+      askDocument: reply.askDocument,
     });
     return { id: aiId, text };
   }
@@ -1385,7 +1454,11 @@ export class Assistant implements OnDestroy {
       this.trash();
       return true;
     }
-    // Text input is not a step: it stays when the keyboard closes, so back leaves at once.
+    // Text input is a step, like a call: back returns to the microphone first.
+    if (!this.voice()) {
+      this.toVoice();
+      return true;
+    }
     return false;
   }
 
@@ -1400,6 +1473,7 @@ export class Assistant implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    window.removeEventListener('resize', this.onResize);
     this.conversation.stop();
     this.ratingSheet?.dismiss();
     this.clearTimers();
@@ -1410,6 +1484,24 @@ export class Assistant implements OnDestroy {
   }
 
   protected readonly formatDuration = formatDuration;
+
+  /** A file to send that is behind "+N" while the list is closed. */
+  protected isCut(index: number): boolean {
+    return !this.filesOpen() && index >= this.filesShown();
+  }
+
+  /** Lays the chips out as the list wraps them and keeps those that fit in FILE_ROWS rows. */
+  private fitFiles(): void {
+    const list = this.pendingList()?.nativeElement;
+    if (!list) return;
+    const more = list.querySelector<HTMLElement>(':scope > .file-more');
+    if (more) this.moreWidth = more.getBoundingClientRect().width;
+    const widths = [...list.querySelectorAll<HTMLElement>(':scope > .file-chip')].map(
+      (chip) => chip.getBoundingClientRect().width,
+    );
+    const shown = chipsThatFit(widths, this.moreWidth, list.clientWidth, FILE_GAP, FILE_ROWS);
+    if (shown !== this.filesShown()) this.filesShown.set(shown);
+  }
 
   private updateMessage(id: number, change: (m: Message) => Message): void {
     this.messages.update((list) => list.map((m) => (m.id === id ? change(m) : m)));

@@ -37,7 +37,7 @@ export function openHelpSheet(
       (click)="openAssistant($event)"
     >
       <span class="text">
-        <span class="title">{{ t('help.assistant') }}</span>
+        <span class="title">{{ t('assistant.name') }}</span>
         <span class="sub">{{ t('assistant.tagline') }}</span>
       </span>
       <mat-icon>chevron_right</mat-icon>
@@ -56,6 +56,7 @@ export function openHelpSheet(
     <a class="row row-in" style="--i: 3" matRipple href="tel:+41582777777">
       <span class="text">
         <span class="title">{{ t('help.medical') }}</span>
+        <span class="sub nowrap">{{ t('help.medicalAvailability') }}</span>
         <span class="sub">+41 58 277 77 77</span>
       </span>
       <mat-icon>chevron_right</mat-icon>
@@ -77,7 +78,7 @@ export function openHelpSheet(
       padding: 0 33px;
       border-bottom: 1px solid var(--ka-line);
       font-size: 20px;
-      line-height: 26px;
+      line-height: 1.3;
       font-weight: 500;
     }
     .row {
@@ -124,7 +125,7 @@ export function openHelpSheet(
     }
     .title {
       font-size: 17px;
-      line-height: 22px;
+      line-height: 1.294;
       font-weight: 500;
     }
     small {
@@ -134,9 +135,12 @@ export function openHelpSheet(
     }
     .sub {
       font-size: 15px;
-      line-height: 20px;
+      line-height: 1.333;
       font-weight: 300;
       color: var(--ka-mid);
+    }
+    .nowrap {
+      white-space: nowrap;
     }
     mat-icon {
       flex: none;
