@@ -109,6 +109,12 @@
                     </div>
                   }
                 </div>
+                @if (m.continuing) {
+                  <div class="continuing" role="status">
+                    <span class="working-dot" aria-hidden="true"></span>
+                    {{ t('call.continuing') }}
+                  </div>
+                }
                 <button class="chip" [attr.aria-expanded]="m.open" (click)="toggleTranscript(m.id)">
                   <mat-icon>notes</mat-icon>
                   {{ t(m.open ? 'chat.hideText' : 'chat.showText') }}

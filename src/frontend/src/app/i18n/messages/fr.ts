@@ -279,5 +279,6 @@ export const fr: Messages = {
   'call.filler3': 'Je consulte mes sources.',
   // Said when the checked answer differs from what was already read aloud
   'call.correction': 'Je me corrige.',
+  'call.continuing': 'Complément en cours…',
   'call.cannotSpeak': 'Je ne peux pas lire la réponse pour le moment. Elle se trouve dans le chat.',
 };

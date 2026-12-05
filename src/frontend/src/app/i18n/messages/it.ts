@@ -280,5 +280,6 @@ export const it: Messages = {
   'call.filler3': 'Controllo le mie fonti.',
   // Said when the checked answer differs from what was already read aloud
   'call.correction': 'Mi correggo.',
+  'call.continuing': 'Completamento in corso…',
   'call.cannotSpeak': 'Al momento non posso leggere la risposta ad alta voce. La trovate nella chat.',
 };
