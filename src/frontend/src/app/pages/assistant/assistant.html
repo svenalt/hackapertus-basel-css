@@ -277,12 +277,10 @@
       <!-- Text row, live waveform or recording, and the line about the microphone. -->
       <div class="stage">
         @if (!voice() && rec() === 'idle') {
-          <!-- While the field has focus: + · field with camera · microphone or send, nothing below. -->
+          <!-- Typing: + · field with camera · microphone or send, nothing below. -->
           <div
             class="text-row fade"
             [class.is-typing]="typing()"
-            (focusin)="typingFocus.set(true)"
-            (focusout)="onRowFocusOut($event)"
             (mousedown)="keepFieldFocus($event)"
           >
             @if (typing()) {

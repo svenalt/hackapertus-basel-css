@@ -350,12 +350,11 @@ export class Assistant implements OnDestroy {
     const notice = this.recording() ? null : this.notice();
     return notice === 'primer' || notice === 'denied' || notice === 'busy' ? notice : null;
   });
-  /** Focus is in the text row (field, its buttons, or the attach menu opened from it). */
-  protected readonly typingFocus = signal(false);
-  /** Typing: the compact row (+ · field · microphone) and nothing below it. */
-  protected readonly typing = computed(
-    () => this.typingFocus() && !this.voice() && this.rec() === 'idle',
-  );
+  /**
+   * Typing: the compact row (+ · field · microphone) and nothing below it. It stays when
+   * the keyboard closes; the microphone in the row goes back to voice.
+   */
+  protected readonly typing = computed(() => !this.voice() && this.rec() === 'idle');
   protected readonly recording = computed(() => this.rec() === 'press' || this.rec() === 'locked');
   protected readonly elapsed = computed(() => formatDuration(this.recorder.elapsedMs()));
 
@@ -1193,20 +1192,7 @@ export class Assistant implements OnDestroy {
   }
 
   toVoice(): void {
-    this.typingFocus.set(false);
     this.inputMode.set('voice');
-  }
-
-  /**
-   * Focus left the text row (keyboard closed, tap elsewhere, a file picker opened):
-   * back to voice, so the field never shows without the keyboard. The draft stays for
-   * the next "Tippen". Not while the attach menu opened from the row has focus.
-   */
-  onRowFocusOut(event: FocusEvent): void {
-    const row = event.currentTarget as HTMLElement;
-    if (row.contains(event.relatedTarget as Node | null)) return;
-    if (this.attachTrigger()?.menuOpen) return;
-    this.toVoice();
   }
 
   /**
@@ -1219,9 +1205,8 @@ export class Assistant implements OnDestroy {
   }
 
   /**
-   * A tap in the chat while typing: the field lets go, the keyboard closes and the
-   * dock goes back to voice (onRowFocusOut). iOS does not blur a field for a tap on
-   * text or empty space by itself.
+   * A tap in the chat while typing: the field lets go and the keyboard closes; the text
+   * row stays. iOS does not blur a field for a tap on text or empty space by itself.
    */
   closeKeyboard(): void {
     if (this.typing()) this.draftInput()?.nativeElement.blur();

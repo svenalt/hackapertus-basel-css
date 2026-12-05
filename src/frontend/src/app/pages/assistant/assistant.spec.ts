@@ -109,7 +109,7 @@ describe('Assistant', () => {
     expect(el.querySelector('.controls')?.textContent).toContain('Type');
   });
 
-  it('shows the compact row while the field has focus, and sends a typed question', async () => {
+  it('shows the compact row while typing, also with the keyboard closed, and sends a typed question', async () => {
     const { harness, el } = await open();
     leftButton(el).click();
     // Focused within the tap itself, so phones open the keyboard.
@@ -132,15 +132,16 @@ describe('Assistant', () => {
 
     expect(api.ask).toHaveBeenCalledWith({ text: 'Was ist eine Franchise?' }, expect.anything());
 
-    // A tap in the chat closes the keyboard: the full dock is back, without the field.
+    // A tap in the chat closes the keyboard; text input stays, in the compact row.
+    el.querySelector<HTMLInputElement>('#ka-draft')!.focus();
     el.querySelector('.body')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await harness.fixture.whenStable();
-    expect(el.querySelector('#ka-draft')).toBeNull();
-    leftButton(el).click();
-    await harness.fixture.whenStable();
+    expect(document.activeElement?.id).not.toBe('ka-draft');
+    expect(el.querySelector('.text-row.is-typing #ka-draft')).not.toBeNull();
+    expect(el.querySelector('.dock .controls')).toBeNull();
 
-    // Focus elsewhere (keyboard closed): the full dock is back, without the field.
-    el.querySelector<HTMLInputElement>('#ka-draft')!.blur();
+    // The microphone in the row goes back to voice: the full dock, without the field.
+    el.querySelector<HTMLButtonElement>('.text-row .to-voice')!.click();
     await harness.fixture.whenStable();
     expect(el.querySelector('.dock .big-mic')).not.toBeNull();
     expect(el.querySelector('#ka-draft')).toBeNull();
