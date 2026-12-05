@@ -20,6 +20,14 @@ and sample-bill cases pass in all three runs, the amounts are exact in every
 run, and no answer recommended a deductible. All models have open weights, so
 the system can run in a Swiss cloud or on-premise.
 
+**After login.** A logged-in customer can reopen an earlier chat and go on
+speaking where it stopped: the API gives the model the last turns of the stored
+chat, and Salus does not greet again. Their statements of benefits from CSS are
+under "My documents", and they can ask about one directly, spoken or typed. The
+preferred language in "Settings" becomes the language of the app: speech
+recognition expects it, and the answer uses it when the question does not show
+its own language.
+
 ## 2. Architecture
 
 Following arc42 in short: context and building blocks in the diagram, the
