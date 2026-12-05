@@ -4,7 +4,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { I18n, Lang, LANGS } from '../../i18n/i18n';
 
 /** Each language in its own words, for the menu and for screen readers. */
-const NAMES: Record<Lang, string> = { de: 'Deutsch', fr: 'Français', it: 'Italiano', en: 'English' };
+export const LANGUAGE_NAMES: Record<Lang, string> = { de: 'Deutsch', fr: 'Français', it: 'Italiano', en: 'English' };
 
 /**
  * A drop-down to choose the language before login, at the top left of the welcome
@@ -75,5 +75,5 @@ export class LanguageSwitch {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly langs = LANGS;
-  protected readonly names = NAMES;
+  protected readonly names = LANGUAGE_NAMES;
 }

@@ -58,6 +58,7 @@ export const en: Messages = {
   'register.repeatRequired': 'Please repeat the password.',
   'register.mismatch': 'The passwords do not match.',
   'register.submit': 'Create account',
+  'register.language': 'Your preferred language: {language}. You can change it later in Settings.',
   'register.toLogin': 'Already registered? Log in',
   'register.taken': 'There is already an account for this insurance number or email address.',
   'register.failed': 'Registering is not possible right now. Please check your details or try again later.',

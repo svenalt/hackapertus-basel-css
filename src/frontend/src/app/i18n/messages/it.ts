@@ -58,6 +58,7 @@ export const it: Messages = {
   'register.repeatRequired': 'Ripetete la password.',
   'register.mismatch': 'Le password non corrispondono.',
   'register.submit': 'Creare il conto',
+  'register.language': 'La vostra lingua preferita: {language}. Potrete cambiarla più tardi nelle impostazioni.',
   'register.toLogin': 'Già registrati? Al login',
   'register.taken': 'Esiste già un conto per questo numero d’assicurato o indirizzo e-mail.',
   'register.failed':

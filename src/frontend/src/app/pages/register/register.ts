@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -14,6 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { I18n, MessageKey } from '../../i18n/i18n';
 import { ApiError, Auth } from '../../shared/auth';
+import { LANGUAGE_NAMES } from '../../shared/language-switch/language-switch';
 
 export const MIN_PASSWORD = 8;
 
@@ -44,6 +45,8 @@ export class Register {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
+  /** The language the account gets: the one the app shows now (see the note under the form). */
+  protected readonly languageName = computed(() => LANGUAGE_NAMES[this.i18n.lang()]);
   protected readonly minPassword = MIN_PASSWORD;
 
   protected readonly form = new FormGroup(

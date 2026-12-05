@@ -52,6 +52,15 @@ describe('Register', () => {
     expect(navigate).toHaveBeenCalledWith('/konto', { replaceUrl: true });
   });
 
+  it('says under the form which language the account gets', async () => {
+    TestBed.inject(I18n).lang.set('it');
+    const harness = await RouterTestingHarness.create('/registrieren');
+    const el = harness.routeNativeElement as HTMLElement;
+    expect(el.querySelector('form ~ .language')?.textContent).toContain(
+      'La vostra lingua preferita: Italiano.',
+    );
+  });
+
   it('does not send different passwords', async () => {
     TestBed.inject(I18n).lang.set('de');
     const harness = await RouterTestingHarness.create('/registrieren');
