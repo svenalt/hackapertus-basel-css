@@ -9,11 +9,13 @@ from pathlib import Path
 
 import pytest
 
+import combine
 import explanation
 import knowledge
 import llm
 import pipeline
 import prompts
+import statement
 from schemas import Turn
 
 ENTRY = """---
@@ -1507,7 +1509,6 @@ def test_preview_hands_on_each_sentence_once_it_is_complete(kb, monkeypatch):
     assert result.guardrails == []
 
 
-
 # The phone call asks for the short spoken format (spoken=True): the answer type and the
 # sources before the text, without naechster_schritt and unsicherheit.
 
@@ -1677,3 +1678,152 @@ def test_answer_reply_of_the_phone_call_has_only_the_spoken_fields():
     found = prompts.AnswerReply.model_validate(spoken, context={"labels": {"franchise"}})
     assert (found.naechster_schritt, found.unsicherheit) == (None, None)
     assert found.text == "Die Franchise ist ein fester Jahresbetrag."
+
+
+# --- Several documents in one question (combine.py) -------------------------------------
+
+SECOND_STATEMENT = """\
+Versicherte Person: Anna Beispiel
+Behandlung: 02.12.2026
+Total 300.00 0.00 30.00 270.00
+Ihr Anteil in dieser Abrechnung: CHF 30.00
+Vergütung durch Ihre Krankenversicherung: CHF 270.00
+Franchise im Kalenderjahr 2026: CHF 500.00 von CHF 500.00 ausgeschöpft
+Selbstbehalt im Kalenderjahr 2026: CHF 100.00 von max. CHF 700.00
+"""
+
+
+def ask_several(question, documents, history=()):
+    """pipeline.answer with several documents."""
+    turns = [Turn(role=role, text=text) for role, text in history]
+    return asyncio.run(pipeline.answer(question, None, None, turns, None, documents=documents))
+
+
+def fake_several(monkeypatch, answer: dict, extracted: dict[str, dict]) -> list[dict]:
+    """The number extraction gives extracted[key] for the document whose text holds key; the answer call answer."""
+    calls = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        calls.append({"name": name, "user": user})
+        if name == "zahlen":
+            return next(value for key, value in extracted.items() if key in user)
+        return parse(answer) if parse else answer
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    return calls
+
+
+def document_numbers(rechnung, franchise=None, angerechnet=None, unsicher=()):
+    return {
+        **numbers(rechnung, franchise, angerechnet),
+        "rechnung_laut_dokument_chf": rechnung,
+        "rechnung_herkunft": "dokument",
+        "franchise_herkunft": None,
+        "unsicher": list(unsicher),
+        "sprache": "de",
+    }
+
+
+def test_two_statements_are_added_up_in_code(kb, monkeypatch):
+    calls = fake_several(monkeypatch, reply("RECHENWEG"), {})
+    result = ask_several("Was muss ich von diesen Abrechnungen selbst zahlen?", [STATEMENT, SECOND_STATEMENT])
+    assert [call["name"] for call in calls] == ["antwort"]  # statements are read in code
+    assert "BERECHNUNG ÜBER MEHRERE DOKUMENTE" in calls[0]["user"]
+    assert "--- Dokument 2 von 2 ---" in calls[0]["user"]
+    assert result.type == "answer"
+    assert result.text.startswith(
+        "Dokument 1, Kosten von 1'200 Franken: davon 500 Franken Franchise und 70 Franken Selbstbehalt. "
+        "Sie zahlen 570 Franken, die Versicherung übernimmt 630 Franken."
+    )
+    assert "Abrechnung für die Behandlung vom 02.12.2026, Kosten von 300 Franken" in result.text
+    assert "Zusammen zahlen Sie 600 Franken, die Versicherung übernimmt 900 Franken." in result.text
+    assert result.calculation is None  # Calculation describes one bill
+    assert result.uncertainty.startswith("Die Berechnung gilt für ambulante Behandlungen")
+
+
+def test_two_bills_carry_the_deductible_over(kb, monkeypatch):
+    calls = fake_several(
+        monkeypatch,
+        reply("Sie zahlen 400 Franken."),  # the model's own sum is not used
+        {"Arzt A": document_numbers(200, franchise=300), "Arzt B": document_numbers(200, franchise=300)},
+    )
+    result = ask_several(
+        "Meine Franchise ist 300 Franken. Was zahle ich für diese zwei Rechnungen?",
+        ["Rechnung Arzt A, Total CHF 200.00", "Rechnung Arzt B, Total CHF 200.00"],
+    )
+    assert [call["name"] for call in calls] == ["zahlen", "zahlen", "antwort"]
+    assert "Zusammen zahlen Sie 310 Franken, die Versicherung übernimmt 90 Franken." in result.text
+    assert "400" not in result.text
+
+
+def test_a_bill_and_its_statement_count_once(kb, monkeypatch):
+    fake_several(monkeypatch, reply("RECHENWEG"), {"Praxis": document_numbers(1200)})
+    result = ask_several("Was zahle ich?", ["Rechnung Praxis, Total CHF 1'200.00", STATEMENT])
+    assert "Dokument 1 ist schon in Dokument 2 enthalten und zählt nur einmal." in result.text
+    assert "Zusammen zahlen Sie 570 Franken" in result.text
+
+
+def test_an_uncertain_amount_on_one_of_the_documents_is_asked_about(kb, monkeypatch):
+    calls = fake_several(
+        monkeypatch,
+        reply("RECHENWEG"),
+        {"Arzt A": document_numbers(245.3, franchise=300, unsicher=["rechnung_chf"]), "Arzt B": document_numbers(200, franchise=300)},
+    )
+    result = ask_several(
+        "Meine Franchise ist 300 Franken. Was zahle ich?",
+        ["Foto Arzt A, Total CHF 245.30", "Rechnung Arzt B, Total CHF 200.00"],
+    )
+    assert result.type == "clarify"
+    assert "245.30" in result.text
+    assert "antwort" not in [call["name"] for call in calls]
+
+
+def test_bills_without_a_deductible_are_not_calculated(kb, monkeypatch):
+    asked = "Wie hoch ist Ihre Franchise?"
+    fake_several(
+        monkeypatch,
+        reply("Das hängt von Ihrer Franchise ab.", antwortart="rueckfrage", rueckfrage=asked),
+        {"Arzt A": document_numbers(200), "Arzt B": document_numbers(300)},
+    )
+    result = ask_several(
+        "Was zahle ich für diese Rechnungen?", ["Rechnung Arzt A, Total CHF 200.00", "Rechnung Arzt B, Total CHF 300.00"]
+    )
+    assert result.type == "clarify"
+    assert result.text.endswith(asked)
+
+
+def test_statements_of_two_people_are_not_added_up(kb, monkeypatch):
+    lea = SECOND_STATEMENT.replace("Anna Beispiel", "Lea Beispiel")
+    fake_several(monkeypatch, reply("RECHENWEG"), {})
+    result = ask_several("Was zahlen wir?", ["Versicherte Person: Anna Beispiel\n" + STATEMENT, lea])
+    assert result.text.startswith("Die Abrechnungen gehören zu verschiedenen versicherten Personen.")
+    assert "Zusammen" not in result.text
+
+
+TWO_STATEMENTS = combine.combine(
+    [combine.Item(printed=statement.read(STATEMENT)), combine.Item(printed=statement.read(SECOND_STATEMENT))]
+)
+
+
+def test_a_follow_up_that_explains_an_amount_of_one_document_gets_the_breakdown_again(kb, monkeypatch):
+    first = combine.steps(TWO_STATEMENTS, "de")
+    fake_several(
+        monkeypatch,
+        reply("Bei Dokument 1 zahlen Sie mehr, weil die Franchise schon erreicht war: nur 70 Franken Selbstbehalt."),
+        {},
+    )
+    result = ask_several(
+        "Warum zahle ich beim ersten Dokument mehr?",
+        [STATEMENT, SECOND_STATEMENT],
+        history=[("user", "Was zahle ich?"), ("assistant", first)],
+    )
+    assert result.text.startswith("Dokument 1, Kosten von 1'200 Franken: davon 500 Franken Franchise")
+
+
+def test_a_follow_up_about_something_else_is_answered_by_the_model(kb, monkeypatch):
+    first = combine.steps(TWO_STATEMENTS, "de")
+    fake_several(monkeypatch, reply("Die Franchise ist der feste Jahresbetrag, den Sie selbst zahlen."), {})
+    result = ask_several(
+        "Was ist eine Franchise?", [STATEMENT, SECOND_STATEMENT], history=[("user", "Was zahle ich?"), ("assistant", first)]
+    )
+    assert result.text.startswith("Die Franchise ist der feste Jahresbetrag")

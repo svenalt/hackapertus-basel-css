@@ -101,7 +101,7 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | `language` | yes | `de`, `fr`, `it` or `en`: the user's app language. Speech recognition expects this language and gets its vocabulary prompt. The answer comes in the language of the question; the app language decides when the question does not show it ("300") |
 | `session_id` | no | Random id per conversation, e.g. `crypto.randomUUID()`, max. 100 characters. Only ties the log lines of a conversation together; it identifies no person and nothing is stored under it |
 | `history` | no | The earlier turns of the conversation as a JSON array, oldest first: `[{"role": "user", "text": "..."}, {"role": "assistant", "text": "..."}]`. Each text max. 2000 characters; the latest 10 turns are used |
-| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Can come several times, together with `document_id` at most 10 per question (`MAX_DOCUMENTS`); the answer is still about the first one (see [Documents](#documents)). Only together with `text` or `audio` |
+| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Can come several times, together with `document_id` at most 10 per question (`MAX_DOCUMENTS`); the answer is about all of them (see [Several documents](#several-documents)). Only together with `text` or `audio` |
 | `chat_id` | no | Logged in: the stored chat to continue, max. 100 characters; a new id starts a chat. The earlier turns then come from the chat, not from `history` |
 | `document_id` | no | Logged in: one of the user's documents (`GET /documents`) the question is about; can come several times, and along with `document` (the stored ones count first). The text read when it arrived is used again and the document is not stored twice; another user's id answers 404, without a login 401 |
 
@@ -312,9 +312,8 @@ app language is transcribed badly. The French test questions need `language=fr`.
 With `document`, the question can be about a bill or a letter.
 [documents.py](documents.py) turns it into text before the answer step. Several
 documents are read at the same time; one that cannot be read fails the question,
-with its file name in the error. The answer is about the first document for now:
-answering about all of them is the next step of "Several documents per question"
-in [IDEAS.md](../../IDEAS.md).
+with its file name in the error. With two or more, the answer is about all of
+them (see [Several documents](#several-documents)).
 
 - A PDF with a text layer is read locally with pypdf; nothing leaves the server for that.
 - A Word document (.docx) is read locally too: headers, body and footers, a
@@ -363,6 +362,36 @@ Both are fixed texts of type `clarify` in four languages
 [prompts.py](prompts.py)), and no answer call follows. The next turn settles
 it, without asking again: "ja" or a new amount is calculated with, and a
 "nein" without an amount means the answer comes without a calculation.
+
+#### Several documents
+
+One document goes through the steps above, unchanged. Two or more
+(`pipeline.answer(documents=...)`) are read one by one and then calculated
+together in code ([combine.py](combine.py)), so the total agrees with the parts:
+
+1. Each document on its own, at the same time: a statement of benefits is read in
+   code ([statement.py](statement.py), also who it is for and the treatment date);
+   another document goes to the number extraction, one call per document, and its
+   bill amount counts only if it is printed on that document. An amount read off a
+   photo that the reading is unsure of is asked about first, as for one document.
+2. Combined: a statement counts with the amounts it prints. A bill whose amount is
+   the total of a statement is that statement's and counts once, as does the same
+   statement sent twice. The other bills are calculated in the order sent, starting
+   from the state of the year on the newest statement (else from what the person
+   said, else from nothing paid), each passing on what it used of the deductible and
+   the co-payment: two bills of 200 with a deductible of 300 cost 310, not 400.
+   The deductible the person names wins over the statement's. Statements of
+   different people or calendar years are not added up.
+3. The text is written by code in the four languages, as the steps of one bill:
+   each document with its costs, deductible and co-payment, then the total and
+   what is left of the deductible or of the co-payment cap; the assumptions go into
+   `uncertainty`. Without a deductible to calculate bills with, nothing is
+   calculated and the model asks for it. `calculation` stays `null`: it describes
+   one bill.
+
+A follow-up whose text names an amount of the combination gets the breakdown again
+from code: the model's own account of why one statement cost more than another got
+the order of the deductible wrong.
 
 Without a login the API keeps no state, so the frontend sends the same file
 again with every follow-up about it (`form.set('document', file)`), e.g. when the

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -114,3 +115,12 @@ def test_statement_with_rules_the_calculator_does_not_model():
     read = statement.read(lines(1000, 500, 100, 400, (500, 500), (100, 700)))
     assert read.own_share == 600
     assert statement.split(read) is None
+
+
+def test_who_and_when_are_read_too():
+    anna = statement.read(pdf_text("synthetic_leistungsabrechnung.pdf"))
+    lea = statement.read(pdf_text("synthetic_leistungsabrechnung_v2.pdf"))
+    assert (anna.person, anna.treated, anna.year) == ("Anna Beispiel", date(2026, 11, 10), 2026)
+    assert lea.person == "Lea Beispiel"
+    # A photo's table without the header: the amounts are read, who and when are not.
+    assert (statement.read(PHOTO).person, statement.read(PHOTO).treated) == (None, None)

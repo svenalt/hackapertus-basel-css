@@ -33,7 +33,7 @@ def recorded_answers(monkeypatch):
     monkeypatch.delenv("API_KEY", raising=False)
     calls = []
 
-    async def answer(question, language, session_id, history, document=None, **_options):
+    async def answer(question, language, session_id, history, document=None, documents=(), **_options):
         calls.append(
             {
                 "question": question,
@@ -41,6 +41,7 @@ def recorded_answers(monkeypatch):
                 "history": history,
                 "document": document,
                 "document_text": document.text if document is not None else None,
+                "documents_text": [d.text for d in documents],
             }
         )
         return Answer(text=f"Antwort auf: {question}", type="answer", language="de")
@@ -475,8 +476,9 @@ def test_several_documents_are_read_stored_and_linked_in_order(read_by_name, rec
     assert [d["filename"] for d in body["documents"]] == ["a.pdf", "b.pdf", "c.pdf"]
     assert body["document"]["filename"] == "a.pdf"
     assert sorted(read_by_name) == ["a.pdf", "b.pdf", "c.pdf"]
-    # Until the answer is about all of them (IDEAS.md), it is about the first.
-    assert recorded_answers[-1]["document_text"] == "Text von a.pdf"
+    # The answer is about all of them, in the order sent (pipeline.answer, combine.py).
+    assert recorded_answers[-1]["document"] is None
+    assert recorded_answers[-1]["documents_text"] == ["Text von a.pdf", "Text von b.pdf", "Text von c.pdf"]
 
     messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
     assert [d["filename"] for d in messages[0]["documents"]] == ["a.pdf", "b.pdf", "c.pdf"]
@@ -506,7 +508,7 @@ def test_follow_up_gets_the_documents_of_the_latest_question_with_any(read_by_na
     ask(token, "Erste", chat_id, files=[pdf("a.pdf")])
     ask(token, "Zweite", chat_id, files=[pdf("b.pdf"), pdf("c.pdf")])
     ask(token, "Und warum?", chat_id)
-    assert recorded_answers[-1]["document_text"] == "Text von b.pdf"
+    assert recorded_answers[-1]["documents_text"] == ["Text von b.pdf", "Text von c.pdf"]
 
 
 def test_too_many_documents_are_refused(read_by_name):
@@ -519,6 +521,13 @@ def test_several_documents_without_a_login(read_by_name, recorded_answers):
     response = ask(None, "Was muss ich zahlen?", files=[pdf("a.pdf"), pdf("b.pdf")])
     assert response.status_code == 200
     assert [d["filename"] for d in response.json()["documents"]] == ["a.pdf", "b.pdf"]
+    assert recorded_answers[-1]["documents_text"] == ["Text von a.pdf", "Text von b.pdf"]
+
+
+def test_one_document_takes_the_one_document_path(read_by_name, recorded_answers):
+    ask(None, "Was muss ich zahlen?", files=[pdf("a.pdf")])
+    assert recorded_answers[-1]["document_text"] == "Text von a.pdf"
+    assert recorded_answers[-1]["documents_text"] == []
 
 
 def test_one_unreadable_document_names_itself(monkeypatch):

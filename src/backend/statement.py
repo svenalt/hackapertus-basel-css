@@ -14,6 +14,10 @@ counted before, and the calculator then left the deductible out: CHF 120
 instead of CHF 570 for the sample bill. What counted before is therefore worked
 out here, as the year's amount minus the part of this statement.
 
+Who the statement is for and the date of the treatment are read too, when the
+statement prints them: with several documents in one question, statements of
+different people or years are not added up (combine.py).
+
 Only the layout of the CSS sample statements (data/synthetic_leistungsabrechnung*.pdf)
 is read, from the text layer of the PDF or from the Markdown table Apertus
 writes for a photo of it. Any other document is not a statement for this module.
@@ -22,7 +26,8 @@ writes for a photo of it. Any other document is not a statement for this module.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
 from calculator import COPAY_CAP_ADULT, COPAY_CAP_CHILD, CostShare, cost_share
@@ -42,6 +47,9 @@ _COPAY_YEAR = re.compile(
     rf"Selbstbehalt\s+im\s+Kalenderjahr\s+\d{{4}}{_LABEL_END}{_AMOUNT}\s+von\s+(?:max\.?)?{_LABEL_END}{_AMOUNT}",
     re.IGNORECASE,
 )
+_PERSON = re.compile(r"Versicherte\s+Person[\s:*|]+([^\n|*]+)", re.IGNORECASE)
+_TREATED = re.compile(r"Behandlung[\s:*|]+(\d{1,2})\.(\d{1,2})\.(\d{4})", re.IGNORECASE)
+_YEAR = re.compile(r"(?:Franchise|Selbstbehalt)\s+im\s+Kalenderjahr\s+(\d{4})", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -54,6 +62,10 @@ class Statement:
     deductible_used: Decimal  # of it, used this calendar year, this statement included
     copay_used: Decimal  # co-payment this calendar year, this statement included
     copay_cap: Decimal
+    # Not compared: a photo's reading may leave out the header, and the amounts are the statement.
+    person: str | None = field(default=None, compare=False)  # "Versicherte Person", if printed
+    treated: date | None = field(default=None, compare=False)  # date of the treatment, if printed
+    year: int | None = None  # the calendar year of the amounts for the year
 
     @property
     def own_share(self) -> Decimal:
@@ -81,7 +93,9 @@ def read(text: str) -> Statement | None:
     copay_year = _amounts(_COPAY_YEAR, text)
     if not (total_row and own_share and reimbursed and deductible_year and copay_year):
         return None
-    found = Statement(*total_row, deductible_year[1], deductible_year[0], *copay_year)
+    found = Statement(
+        *total_row, deductible_year[1], deductible_year[0], *copay_year, *_who_and_when(text)
+    )
     adds_up = (
         found.own_share == own_share[0]
         and found.reimbursed == reimbursed[0]
@@ -90,6 +104,24 @@ def read(text: str) -> Statement | None:
         and found.copay_part <= found.copay_used <= found.copay_cap
     )
     return found if adds_up else None
+
+
+def _who_and_when(text: str) -> tuple[str | None, date | None, int | None]:
+    """The insured person, the treatment date and the calendar year the statement prints; None for what it does not."""
+    people = {match.group(1).strip() for match in _PERSON.finditer(text)}
+    treated = None
+    if found := _TREATED.search(text):
+        day, month, year = (int(part) for part in found.groups())
+        try:
+            treated = date(year, month, day)
+        except ValueError:
+            treated = None
+    years = {int(match.group(1)) for match in _YEAR.finditer(text)}
+    return (
+        people.pop() if len(people) == 1 else None,
+        treated,
+        years.pop() if len(years) == 1 else None,
+    )
 
 
 def split(statement: Statement) -> CostShare | None:

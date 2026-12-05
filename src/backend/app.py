@@ -265,9 +265,6 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
         reads += await asyncio.gather(*(_read_document(upload, len(asked.uploads) > 1) for upload in asked.uploads))
         timings["document_seconds"] = round(time.perf_counter() - step, 3)
     read = reads[0] if reads else None
-    if len(reads) > 1:
-        # Step B of "Several documents per question" (IDEAS.md) answers about all of them.
-        log.info("session %s: %d documents, the answer is about the first", asked.session_id or "-", len(reads))
     transcript = None
     if asked.audio and dummy:
         # The demo plays its script: the recording stands for the next script question.
@@ -301,12 +298,15 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
         if dummy:
             result = demo.answer(question, with_document=read is not None)
         else:
+            # A follow-up question is about the documents of the latest question that had any.
+            about = reads or [chat_history.document_text(d) for d in earlier_documents if d.extracted_text]
             result = await pipeline.answer(
                 question,
                 language,
                 session_id,
                 turns,
-                read or next((chat_history.document_text(d) for d in earlier_documents if d.extracted_text), None),
+                about[0] if len(about) == 1 else None,
+                **({"documents": about} if len(about) > 1 else {}),
                 **({"preview": preview} if emit else {}),
                 **({"spoken": True} if asked.spoken else {}),
             )
