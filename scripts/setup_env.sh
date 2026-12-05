@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Creates or updates .env at the repo root by asking for the settings that matter:
-# what answers, its key, speech-to-text and whether the app is open to the network.
+# what answers, its key, speech-to-text, the app's language and whether the app is
+# open to the network.
 # Every other value keeps its default from .env.example (or its current value in .env).
 # Keys are read without being shown on screen.
 #
@@ -12,7 +13,7 @@ ENV_FILE="$ROOT/.env"
 EXAMPLE="$ROOT/.env.example"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-    sed -n '2,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
 fi
 
@@ -93,6 +94,15 @@ stt="$(choose "Speech-to-text: Whisper in the container (local) or on Hugging Fa
 set_var STT_BACKEND "$stt"
 if [[ "$stt" == "hf" ]]; then
     ask_secret HF_TOKEN "Hugging Face token (HF_TOKEN)"
+fi
+
+current="$(get_var UI_LANGUAGE)"
+language="$(choose "Language of the app: the phone's or browser's (device), or always de, fr, it or en?" \
+    "${current:-device}" device de fr it en)"
+if [[ "$language" != "device" ]]; then
+    set_var UI_LANGUAGE "$language"
+elif [[ -n "$current" ]]; then
+    set_var UI_LANGUAGE ""
 fi
 
 current=no
