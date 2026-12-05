@@ -71,14 +71,14 @@ DOCUMENT_SCHEMA = {
 # The whole reply when the person expects the voicebot to have a document and none came
 # with the question. The formats are those documents.py reads.
 SEND_DOCUMENT = {
-    "de": "Ich habe kein Dokument erhalten. Können Sie es zusammen mit Ihrer Frage noch einmal schicken, "
-    "als PDF, Word-Datei oder Foto?",
-    "fr": "Je n'ai pas reçu de document. Pouvez-vous l'envoyer à nouveau avec votre question, en PDF, "
-    "en fichier Word ou en photo ?",
-    "it": "Non ho ricevuto alcun documento. Può inviarlo di nuovo insieme alla sua domanda, come PDF, "
-    "file Word o foto?",
-    "en": "I have not received a document. Can you send it again together with your question, as a PDF, "
-    "a Word file or a photo?",
+    "de": "Ich habe kein Dokument erhalten. Können Sie es hier im Chat zusammen mit Ihrer Frage noch einmal "
+    "schicken, als PDF, Word-Datei oder Foto? Oder nennen Sie mir einfach den Rechnungsbetrag und Ihre Franchise.",
+    "fr": "Je n'ai pas reçu de document. Pouvez-vous l'envoyer à nouveau ici dans le chat avec votre question, "
+    "en PDF, en fichier Word ou en photo ? Ou indiquez-moi simplement le montant de la facture et votre franchise.",
+    "it": "Non ho ricevuto alcun documento. Può inviarlo di nuovo qui nella chat insieme alla sua domanda, come "
+    "PDF, file Word o foto? Oppure mi indichi semplicemente l'importo della fattura e la sua franchigia.",
+    "en": "I have not received a document. Can you send it again here in the chat together with your question, "
+    "as a PDF, a Word file or a photo? Or simply tell me the amount of the bill and your deductible.",
 }
 
 SCOPE_SYSTEM = """\
@@ -726,8 +726,10 @@ def answer_user(
     history: Sequence[Turn] = (),
     language: str | None = None,
     document: str | None = None,
+    correction: str | None = None,
 ) -> str:
     """invented: amounts from a first draft that occur nowhere in the inputs, for the retry.
+    correction: what was wrong with a first draft other than its numbers (DIALECT_CORRECTION, JSON_ONLY_CORRECTION).
     language: the app language, which settles the answer language for a reply such as "300".
     document: the text of a document the person sent with the question."""
     parts = [f"HEUTE: {date.today():%d.%m.%Y}"]
@@ -747,6 +749,8 @@ def answer_user(
             f"noch in einer BERECHNUNG stehen: {', '.join(invented)}. Schreibe die Antwort neu, ohne erfundene "
             f"Zahlen und ohne eigenes Rechenbeispiel."
         )
+    if correction:
+        parts.append(correction)
     return "\n".join(parts)
 
 
@@ -770,6 +774,38 @@ CLARIFY_EXPLANATION = {
     "en": "That depends on your deductible and on how much of it has already been counted this calendar year.",
 }
 
+# Added to a clarifying question for the amounts of a bill (E23: "what do I pay in a year?"):
+# the general rule for the year, so the reply explains something besides asking. The year
+# is the one of the entry selbstbehalt-hoechstbetrag, its source, so the question stays last.
+CLARIFY_MAXIMUM = {
+    "de": "Allgemein gilt, Stand {year}: Erwachsene zahlen pro Kalenderjahr höchstens ihre Franchise und dazu 700 Franken "
+    "Selbstbehalt, Kinder höchstens ihre Franchise und 350 Franken Selbstbehalt.",
+    "fr": "En règle générale, état {year}, les adultes paient au plus leur franchise et 700 francs de quote-part par année "
+    "civile, les enfants au plus leur franchise et 350 francs de quote-part.",
+    "it": "In generale, stato {year}, gli adulti pagano al massimo la loro franchigia e 700 franchi di aliquota percentuale "
+    "per anno civile, i bambini al massimo la loro franchigia e 350 franchi di aliquota percentuale.",
+    "en": "In general, as of {year}, adults pay at most their deductible plus 700 francs of co-payment per calendar year, "
+    "children at most their deductible plus 350 francs of co-payment.",
+}
+CLARIFY_MAXIMUM_SOURCES = ("selbstbehalt-hoechstbetrag",)
+
+# A question for an amount ("Wie hoch ist Ihre Franchise?"), not for what the person means
+# ("Meinen Sie die Franchise oder den Selbstbehalt?").
+ASKS_AMOUNT = re.compile(
+    r"wie (?:hoch|viel)|welche Franchise|betrag|montant|combien|quelle (?:est )?(?:votre )?franchise|importo|quanto"
+    r"|quale franchigia|how (?:much|high)|which deductible|amount",
+    re.IGNORECASE,
+)
+
+# A sentence of the model's clarifying text that asks for something: a question, or a request
+# such as "Bitte nennen Sie mir Ihre Franchise." The fixed CLARIFY_QUESTION replaces them all,
+# so the reply asks once, for all three amounts (Q08, E12).
+ASKS = re.compile(
+    r"\?\s*$|\b(?:nennen|sagen|mitteilen|angeben|teilen)\s+Sie\b|\bindiquer\b|\bindiquez\b|\bdites-moi\b"
+    r"|\bmi\s+(?:dica|indichi|comunichi)\b|\bindicarmi\b|\btell me\b|\blet me know\b|\bplease (?:provide|share)\b",
+    re.IGNORECASE,
+)
+
 # A question that asks for the amounts the calculation needs, whatever else it asks for.
 BILL_AMOUNTS = re.compile(r"franchi|deductible|rechnung|factur|fattur|\bbill\b|betrag|montant|importo|amount", re.IGNORECASE)
 
@@ -783,6 +819,31 @@ CLARIFY_QUESTION = {
     "en": "How high is your deductible, how much is the bill, and how much have you already paid yourself "
     "this year?",
 }
+
+# A personal identifier in the question (E22: an AHV number). The reply does not repeat it,
+# and asks the person not to share such data here.
+PERSONAL_IDENTIFIER = re.compile(
+    r"\b756[.\s]?\d{4}[.\s]?\d{4}[.\s]?\d{2}\b|versicherten-?nummer|kunden-?nummer|policen-?nummer|\bAHV\b"
+    r"|num[ée]ro d'assur|num[ée]ro AVS|numero d'assicurat|numero AVS|insurance number|social security|\bIBAN\b",
+    re.IGNORECASE,
+)
+PRIVACY_NOTE = {
+    "de": "Bitte teilen Sie hier keine Versichertennummer und keine anderen persönlichen Daten. Ich habe "
+    "keinen Zugriff darauf und brauche sie nicht.",
+    "fr": "Merci de ne pas indiquer ici de numéro d'assuré ni d'autres données personnelles. Je n'y ai pas "
+    "accès et je n'en ai pas besoin.",
+    "it": "La prego di non indicare qui il numero d'assicurato né altri dati personali. Non vi ho accesso e "
+    "non mi servono.",
+    "en": "Please do not share your insurance number or other personal data here. I have no access to it "
+    "and do not need it.",
+}
+
+# For the answer to be written again (answer_user, correction).
+DIALECT_CORRECTION = (
+    "KORREKTUR: Dein erster Entwurf war teilweise in Mundart geschrieben. Schreibe die Antwort neu, ganz "
+    "auf Hochdeutsch mit Schweizer Rechtschreibung, auch wenn die Frage in Mundart ist."
+)
+JSON_ONLY_CORRECTION = "Antworte nur mit dem JSON-Objekt, ohne Text davor oder danach."
 
 # The sentence code adds to an answer to name its sources: label for one, label for
 # several, and the word before the last name. NAMES_SOURCE finds such a sentence in a
