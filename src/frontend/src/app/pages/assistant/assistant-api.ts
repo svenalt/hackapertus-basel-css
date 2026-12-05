@@ -4,7 +4,11 @@ import { API_URL } from '../../shared/api-url';
 import { Auth } from '../../shared/auth';
 
 /** A question, typed (optionally with documents or photos) or spoken. */
-export type Question = ({ text: string } | { audio: Blob }) & { files?: File[] };
+export type Question = ({ text: string } | { audio: Blob }) & {
+  files?: File[];
+  /** Logged in: one of the user's stored documents (GET /documents), instead of files. */
+  documentId?: number;
+};
 
 /** A page an answer rests on, linked below it. */
 export interface SourceLink {
@@ -189,7 +193,8 @@ export class AssistantApi {
     if (options.spoken) form.set('spoken', 'true');
     // The backend reads one document per question: the first attachment.
     const document = question.files?.[0];
-    if (document) form.set('document', document, document.name);
+    if (question.documentId !== undefined) form.set('document_id', String(question.documentId));
+    else if (document) form.set('document', document, document.name);
 
     const response = await fetch(`${this.apiUrl}/ask/stream`, {
       method: 'POST',

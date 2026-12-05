@@ -791,4 +791,36 @@ describe('Assistant, stored chat', () => {
     await RouterTestingHarness.create('/assistent?chat=chat-1');
     expect(api.openChat).not.toHaveBeenCalled();
   });
+
+  it('asks about a document from "Meine Dokumente" by its id', async () => {
+    const statement = {
+      id: 8,
+      origin: 'insurer',
+      filename: 'leistungsabrechnung.pdf',
+      content_type: 'application/pdf',
+      size_bytes: 2048,
+      chat_id: null,
+      chat_title: null,
+      created_at: '2026-11-20T08:00:00Z',
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([statement]))));
+    api.ask.mockResolvedValue({ transcript: 'Was muss ich zahlen?', answer: 'Sie zahlen 80 Franken.', sources: [], offerHotline: false, turnId: 't' });
+    const harness = await RouterTestingHarness.create('/assistent?document=8');
+    const el = harness.routeNativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(el.querySelector('.pending-files')?.textContent).toContain('leistungsabrechnung.pdf');
+    });
+
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Was muss ich zahlen?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenCalledWith({ text: 'Was muss ich zahlen?', documentId: 8 }, expect.anything());
+    expect(el.querySelector('.pending-files')).toBeNull();
+    expect(el.querySelector('.user-text .file-chip')?.textContent).toContain('leistungsabrechnung.pdf');
+    vi.unstubAllGlobals();
+  });
 });

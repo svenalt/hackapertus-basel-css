@@ -390,6 +390,13 @@ describe('AssistantApi, logged in', () => {
     expect(init.headers).toEqual({ Authorization: 'Bearer tok' });
   });
 
+  it('sends a stored document by its id instead of a file', async () => {
+    const sent = fakeBackend([{ text: 'Sie zahlen 80 Franken.' }]);
+    await api.ask({ text: 'Was muss ich zahlen?', documentId: 8 });
+    expect(sent[0]['document_id']).toBe('8');
+    expect(sent[0]['document']).toBeUndefined();
+  });
+
   it('continues a stored chat under its id', async () => {
     const stored = [
       { id: 1, role: 'user', text: 'Frage', input_type: 'text', answer: null, document: null },

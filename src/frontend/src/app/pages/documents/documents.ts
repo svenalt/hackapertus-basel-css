@@ -1,29 +1,21 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../i18n/i18n';
 import { Auth, downloadDocument } from '../../shared/auth';
+import { documentIcon, listDocuments, StoredDocument } from '../../shared/documents';
 import { showToast } from '../../shared/toast';
 
-/** A document as GET /documents returns it (src/backend/history.py). */
-export interface StoredDocument {
-  id: number;
-  filename: string;
-  content_type: string;
-  size_bytes: number;
-  /** The chat it was sent in; null once that chat is deleted. */
-  chat_id: string | null;
-  chat_title: string | null;
-  created_at: string;
-}
-
-/** "Meine Dokumente": what the user sent in chats, to download or to go back to its chat. */
+/**
+ * "Meine Dokumente": what CSS sent the user (statements of benefits) and what they sent
+ * in chats. Each one can be downloaded, asked about in a new chat, or its chat reopened.
+ */
 @Component({
   selector: 'app-documents',
-  imports: [DatePipe, DecimalPipe, MatButtonModule, MatIconModule, RouterLink],
+  imports: [DatePipe, DecimalPipe, MatButtonModule, MatIconModule, NgTemplateOutlet, RouterLink],
   templateUrl: './documents.html',
   styleUrls: ['../../shared/page.scss', './documents.scss'],
 })
@@ -34,6 +26,13 @@ export class Documents implements OnInit {
 
   protected readonly documents = signal<StoredDocument[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly fromInsurer = computed(() =>
+    (this.documents() ?? []).filter((d) => d.origin === 'insurer'),
+  );
+  protected readonly fromYou = computed(() =>
+    (this.documents() ?? []).filter((d) => d.origin !== 'insurer'),
+  );
+  protected readonly icon = documentIcon;
 
   ngOnInit(): void {
     void this.load();
@@ -41,7 +40,7 @@ export class Documents implements OnInit {
 
   private async load(): Promise<void> {
     try {
-      this.documents.set((await (await this.auth.fetch('/documents')).json()) as StoredDocument[]);
+      this.documents.set(await listDocuments(this.auth));
     } catch {
       this.failed.set(true);
     }
@@ -51,9 +50,5 @@ export class Documents implements OnInit {
     downloadDocument(this.auth, document.id, document.filename).catch(() =>
       showToast(this.snackBar, this.t('files.downloadFailed')),
     );
-  }
-
-  icon(document: StoredDocument): string {
-    return document.content_type.startsWith('image/') ? 'image' : 'description';
   }
 }

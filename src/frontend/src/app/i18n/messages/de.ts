@@ -104,6 +104,10 @@ export const de = {
   'documents.failed': 'Die Dokumente konnten nicht geladen werden.',
   'documents.toChat': 'Zum Chat',
   'documents.toChatLabel': 'Zum Chat «{title}»',
+  'documents.fromInsurer': 'Von der CSS',
+  'documents.fromYou': 'Von Ihnen gesendet',
+  'documents.ask': 'Fragen',
+  'documents.askLabel': 'Eine Frage zu {name} stellen',
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
@@ -175,6 +179,9 @@ export const de = {
   'files.attach': 'Dokument oder Foto hinzufügen',
   'files.upload': 'Dokument hochladen',
   'files.camera': 'Foto aufnehmen',
+  'files.fromDocuments': 'Aus «Meine Dokumente»',
+  'files.pickTitle': 'Dokument wählen',
+  'files.picked': 'Aus «Meine Dokumente»: {name}',
   'files.pending': 'Dateien zum Senden',
   'files.sent': 'Angehängte Dateien',
   'files.remove': '{name} entfernen',

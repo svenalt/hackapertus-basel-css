@@ -24,7 +24,18 @@ describe('Account and documents', () => {
         return new Response(
           JSON.stringify([
             {
+              id: 8,
+              origin: 'insurer',
+              filename: 'leistungsabrechnung.pdf',
+              content_type: 'application/pdf',
+              size_bytes: 4096,
+              chat_id: null,
+              chat_title: null,
+              created_at: '2026-12-04T08:00:00Z',
+            },
+            {
               id: 7,
+              origin: 'upload',
               filename: 'rechnung.pdf',
               content_type: 'application/pdf',
               size_bytes: 2048,
@@ -87,10 +98,26 @@ describe('Account and documents', () => {
     expect(TestBed.inject(Router).url).toBe('/');
   });
 
-  it('lists the documents with a link to their chat', async () => {
+  it('lists the documents from CSS and those sent by the user apart', async () => {
     const { el } = await open('/dokumente');
-    expect(el.querySelector('.documents .title')?.textContent).toContain('rechnung.pdf');
-    expect(el.querySelector('.chat-link')?.getAttribute('href')).toBe('/assistent?chat=c2');
+    expect([...el.querySelectorAll('.section-title')].map((h) => h.textContent?.trim())).toEqual([
+      'Von der CSS',
+      'Von Ihnen gesendet',
+    ]);
+    const lists = [...el.querySelectorAll('.documents')];
+    expect(lists.map((list) => list.querySelector('.title')?.textContent?.trim())).toEqual([
+      'leistungsabrechnung.pdf',
+      'rechnung.pdf',
+    ]);
+  });
+
+  it('links each document to a new chat about it, and to its chat if there is one', async () => {
+    const { el } = await open('/dokumente');
+    const [statement, sent] = [...el.querySelectorAll('.documents li')];
+    expect(statement.querySelector('.ask')?.getAttribute('href')).toBe('/assistent?document=8');
+    expect(statement.querySelector('.chat-link')).toBeNull();
+    expect(sent.querySelector('.ask')?.getAttribute('href')).toBe('/assistent?document=7');
+    expect(sent.querySelector('.chat-link')?.getAttribute('href')).toBe('/assistent?chat=c2');
   });
 
   it('asks logged-out users to log in first', async () => {

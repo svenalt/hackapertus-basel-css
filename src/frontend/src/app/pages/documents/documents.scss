@@ -1,10 +1,26 @@
-.chat-link.mat-mdc-outlined-button {
+.section-title {
+  margin: 12px 0 -4px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+
+.ask.mat-mdc-outlined-button {
   --mat-button-outlined-container-height: 32px;
   --mat-button-outlined-horizontal-padding: 12px;
   --mat-button-outlined-label-text-size: 13px;
   flex: none;
 }
 
+.row {
+  gap: 4px;
+
+  > mat-icon {
+    margin-right: 8px;
+  }
+}
+
+.chat-link,
 .download {
   color: var(--ka-navy);
 }

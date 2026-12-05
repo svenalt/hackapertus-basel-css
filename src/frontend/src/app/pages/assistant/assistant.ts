@@ -28,6 +28,8 @@ import { Auth, downloadDocument } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
 import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink, sourceLinks, StoredMessage } from './assistant-api';
 import { CallBar } from './call-bar';
+import { openDocumentPicker } from './document-picker';
+import { listDocuments } from '../../shared/documents';
 import { Conversation } from './conversation';
 import { AudioPlayer } from './player';
 import { openRatingSheet, RatingSheet } from './rating-sheet/rating-sheet';
@@ -72,6 +74,14 @@ interface VoiceMessage {
   /** Just sent: grow the bubble from the microphone and the waveform bar by bar. */
   fresh: boolean;
   attachments: Attachment[];
+  /** One of the user's stored documents the question is about ("Meine Dokumente"). */
+  document?: StoredRef;
+}
+
+/** A document stored in the backend, by its id (GET /documents). */
+export interface StoredRef {
+  id: number;
+  filename: string;
 }
 
 /** A PDF or photo added to a question. */
@@ -93,8 +103,11 @@ interface TextMessage {
   id: number;
   text: string;
   attachments: Attachment[];
-  /** Document sent with the question, in a stored chat reopened later (downloaded from the backend). */
-  document?: { id: number; filename: string };
+  /**
+   * Stored document the question is about: picked from "Meine Dokumente", or the one sent
+   * with it in a stored chat reopened later. Downloaded from the backend.
+   */
+  document?: StoredRef;
   /** From a stored chat: already there when the chat opens, without an entrance animation. */
   restored?: boolean;
 }
@@ -283,7 +296,7 @@ export class Assistant implements OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly api = inject(AssistantApi);
-  private readonly auth = inject(Auth);
+  protected readonly auth = inject(Auth);
   private readonly speech = inject(SpeechApi);
   protected readonly t = inject(I18n).t;
   protected readonly recorder = inject(Recorder);
@@ -303,8 +316,13 @@ export class Assistant implements OnDestroy {
   protected readonly draft = signal('');
   /** Files waiting to be sent with the next question. */
   protected readonly attachments = signal<Attachment[]>([]);
+  /**
+   * A document from "Meine Dokumente" for the next question, instead of the files: the
+   * backend reads one document per question, so picking one replaces the other.
+   */
+  protected readonly linked = signal<StoredRef | null>(null);
   protected readonly canSend = computed(
-    () => !!this.draft().trim() || this.attachments().length > 0,
+    () => !!this.draft().trim() || this.attachments().length > 0 || !!this.linked(),
   );
   private readonly objectUrls = new Set<string>();
   /** Camera photos so far, to name them Foto 1.jpg, Foto 2.jpg, … */
@@ -414,8 +432,12 @@ export class Assistant implements OnDestroy {
     // The chat opens empty, so the backend must not see the turns of an earlier visit.
     this.api.newConversation();
     // /assistent?chat=<id>: a logged-in user continues a stored chat.
-    const chatId = inject(ActivatedRoute).snapshot.queryParamMap.get('chat');
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const chatId = query.get('chat');
     if (chatId && this.auth.loggedIn()) void this.openChat(chatId);
+    // /assistent?document=<id>: "Fragen" in Meine Dokumente, a new chat about that document.
+    const documentId = Number(query.get('document'));
+    if (!chatId && documentId && this.auth.loggedIn()) void this.linkDocument(documentId);
     void micPermission((state) => this.onPermissionChange(state)).then((state) => {
       if (!this.destroyed) this.access.set(state);
     });
@@ -459,7 +481,16 @@ export class Assistant implements OnDestroy {
     if (stored.length) this.inputMode.set('text');
   }
 
-  download(document: { id: number; filename: string }): void {
+  private async linkDocument(id: number): Promise<void> {
+    try {
+      const document = (await listDocuments(this.auth)).find((d) => d.id === id);
+      if (document && !this.destroyed) this.link(document);
+    } catch {
+      if (!this.destroyed) showToast(this.snackBar, this.t('documents.failed'));
+    }
+  }
+
+  download(document: StoredRef): void {
     downloadDocument(this.auth, document.id, document.filename).catch(() =>
       showToast(this.snackBar, this.t('files.downloadFailed')),
     );
@@ -671,7 +702,9 @@ export class Assistant implements OnDestroy {
     this.cues.play('send');
     const id = this.nextId++;
     const attachments = this.attachments();
+    const document = this.linked() ?? undefined;
     this.attachments.set([]);
+    this.linked.set(null);
     this.messages.update((list) => [
       ...list,
       {
@@ -685,11 +718,16 @@ export class Assistant implements OnDestroy {
         open: false,
         fresh: true,
         attachments,
+        document,
       },
     ]);
     const files = attachments.map((a) => a.file);
     void this.answer(
-      files.length ? { audio: recording.blob, files } : { audio: recording.blob },
+      {
+        audio: recording.blob,
+        ...(files.length ? { files } : {}),
+        ...(document ? { documentId: document.id } : {}),
+      },
       id,
     );
     this.rec.set('idle');
@@ -702,17 +740,21 @@ export class Assistant implements OnDestroy {
     if (!this.canSend()) return;
     const text = this.draft().trim();
     const attachments = this.attachments();
+    const document = this.linked() ?? undefined;
     this.cues.play('send');
     this.messages.update((list) => [
       ...list,
-      { kind: 'text', id: this.nextId++, text, attachments },
+      { kind: 'text', id: this.nextId++, text, attachments, document },
     ]);
     this.draft.set('');
     this.attachments.set([]);
+    this.linked.set(null);
     this.notice.set(null);
-    void this.answer(
-      attachments.length ? { text, files: attachments.map((a) => a.file) } : { text },
-    );
+    void this.answer({
+      text,
+      ...(attachments.length ? { files: attachments.map((a) => a.file) } : {}),
+      ...(document ? { documentId: document.id } : {}),
+    });
   }
 
   // --- Attachments -----------------------------------------------------------
@@ -750,7 +792,10 @@ export class Assistant implements OnDestroy {
       this.objectUrls.add(url);
       added.push({ id: this.nextId++, file, name: file.name, kind: type.kind, url });
     }
-    if (added.length) this.attachments.update((list) => [...list, ...added]);
+    if (added.length) {
+      this.attachments.update((list) => [...list, ...added]);
+      this.linked.set(null);
+    }
     if (rejected.length) showToast(this.snackBar, this.rejectionMessage(rejected), 6000);
     if (!this.voice()) this.draftInput()?.nativeElement.focus();
   }
@@ -770,6 +815,27 @@ export class Assistant implements OnDestroy {
       .map((r) => `${r.name} (${this.t(`files.reason.${r.reason}` as const, params)})`)
       .join(', ');
     return this.t('files.rejectedMany', { count: rejected.length, list });
+  }
+
+  /** "Aus Meine Dokumente" in the attach menu (logged in): pick a stored document. */
+  pickDocument(): void {
+    openDocumentPicker(this.bottomSheet, this.t)
+      .afterDismissed()
+      .subscribe((document) => {
+        if (document && !this.destroyed) this.link(document);
+      });
+  }
+
+  /** The stored document goes with the next question, in place of any files waiting. */
+  private link(document: StoredRef): void {
+    for (const a of this.attachments()) {
+      URL.revokeObjectURL(a.url);
+      this.objectUrls.delete(a.url);
+    }
+    this.attachments.set([]);
+    this.linked.set({ id: document.id, filename: document.filename });
+    this.inputMode.set('text');
+    afterNextRender(() => this.draftInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
   removeAttachment(id: number): void {

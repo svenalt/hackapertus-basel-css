@@ -103,6 +103,10 @@ export const fr: Messages = {
   'documents.failed': 'Les documents n’ont pas pu être chargés.',
   'documents.toChat': 'Ouvrir la conversation',
   'documents.toChatLabel': 'Ouvrir la conversation «{title}»',
+  'documents.fromInsurer': 'De la CSS',
+  'documents.fromYou': 'Envoyés par vous',
+  'documents.ask': 'Poser une question',
+  'documents.askLabel': 'Poser une question sur {name}',
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
@@ -174,6 +178,9 @@ export const fr: Messages = {
   'files.attach': 'Ajouter un document ou une photo',
   'files.upload': 'Téléverser un document',
   'files.camera': 'Prendre une photo',
+  'files.fromDocuments': 'Depuis «Mes documents»',
+  'files.pickTitle': 'Choisir un document',
+  'files.picked': 'Depuis «Mes documents»: {name}',
   'files.pending': 'Fichiers à envoyer',
   'files.sent': 'Fichiers joints',
   'files.remove': 'Retirer {name}',
