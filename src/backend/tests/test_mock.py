@@ -60,6 +60,20 @@ def test_each_mock_user_has_their_preferred_language(with_mocks):
     assert languages == {"1111": "de", "2222": "de", "3333": "de", "4444": "de", "5555": "it"}
 
 
+def test_a_user_who_chose_italian_has_chats_and_statements_in_italian(with_mocks):
+    headers = login("5555")
+    chats = client.get("/chats", headers=headers).json()
+    questions = [client.get(f"/chats/{c['id']}/messages", headers=headers).json()[0]["text"] for c in chats]
+    assert "Qual è la differenza tra franchigia e aliquota percentuale?" in questions
+    assert "Mi può spiegare questo conteggio?" in questions
+    assert not any("Abrechnung" in q or "Franchise" in q for q in questions)
+    for c in chats:
+        answer = client.get(f"/chats/{c['id']}/messages", headers=headers).json()[1]
+        assert "Franken" not in answer["text"]
+    names = [d["filename"] for d in client.get("/documents", headers=headers).json()]
+    assert names and all(name.startswith("conteggio_prestazioni_") for name in names)
+
+
 def test_every_user_has_2_to_5_statements_of_their_own():
     assert set(PER_USER) == {user.insurance_number for user in mock.USERS}
     assert all(2 <= count <= 5 for count in PER_USER.values())
@@ -74,8 +88,10 @@ def test_the_voicebot_reads_each_statement_and_arrives_at_its_amounts(invoice):
     printed = statement.read(read.text)
     assert printed is not None
     assert statement.split(printed) is not None
-    assert f"Versicherten-Nr.: {invoice['user']}" in read.text
-    assert "SYNTHETISCHES BEISPIEL" in read.text
+    # In the language of the user the statement is for.
+    italian = invoice["user"] == "5555"
+    assert f"{'N. assicurato' if italian else 'Versicherten-Nr.'}: {invoice['user']}" in read.text
+    assert ("ESEMPIO SINTETICO" if italian else "SYNTHETISCHES BEISPIEL") in read.text
 
 
 def test_statements_come_from_css_dated_when_they_arrived(with_mocks):

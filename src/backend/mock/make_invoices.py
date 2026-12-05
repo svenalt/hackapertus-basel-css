@@ -1,7 +1,8 @@
 """Writes synthetic statements of benefits for the mock users (users.py).
 
 Each mock user gets 2 to 5 statements in the layout of data/synthetic_leistungsabrechnung.pdf,
-the layout statement.py reads, over one calendar year: each statement uses up what is
+the layout statement.py reads, in the user's language (German, or Italian: the labels
+statement.py knows; other languages get German), over one calendar year: each statement uses up what is
 left of the user's deductible and of the 700 francs of co-payment. The split is the
 calculator's (calculator.cost_share), so the voicebot arrives at the printed amounts.
 A fixed random seed makes the files the same at every run. Every page says that the
@@ -60,6 +61,100 @@ PROVIDERS = [
     ]),
 ]
 
+# The services and providers above in Italian, for users who chose Italian.
+ITALIAN = {
+    "Hausarztpraxis am Park (fiktiv), Dr. med. L. Brunner": "Studio medico al Parco (fittizio), Dr. med. L. Brunner",
+    "Gruppenpraxis Seefeld (fiktiv), Dr. med. M. Rossi": "Studio medico associato Seefeld (fittizio), Dr. med. M. Rossi",
+    "Physiotherapie Zentrum (fiktiv)": "Centro di fisioterapia (fittizio)",
+    "Dermatologie am Platz (fiktiv), Dr. med. S. Meier": "Dermatologia in Piazza (fittizio), Dr. med. S. Meier",
+    "Radiologie Mitte (fiktiv)": "Radiologia Centro (fittizio)",
+    "Spital Beispiel, Notfallstation ambulant (fiktiv)": "Ospedale Esempio, pronto soccorso ambulatoriale (fittizio)",
+    "Konsultation, erste 5 Min.": "Consultazione, primi 5 min.",
+    "Konsultation, jede weiteren 5 Min.": "Consultazione, ogni 5 min. successivi",
+    "Laboruntersuchung": "Analisi di laboratorio",
+    "Blutentnahme": "Prelievo di sangue",
+    "Medikamente aus der Praxis": "Medicamenti dello studio medico",
+    "Konsultation": "Consultazione",
+    "Elektrokardiogramm (EKG)": "Elettrocardiogramma (ECG)",
+    "Impfung": "Vaccinazione",
+    "Physiotherapie, Sitzung 1-3": "Fisioterapia, seduta 1-3",
+    "Physiotherapie, Sitzung 4-6": "Fisioterapia, seduta 4-6",
+    "Physiotherapie, Sitzung 7-9": "Fisioterapia, seduta 7-9",
+    "Dermatologische Konsultation": "Consultazione dermatologica",
+    "Entfernung einer Hautveränderung": "Asportazione di una lesione cutanea",
+    "Histologische Untersuchung": "Esame istologico",
+    "Röntgenaufnahme": "Radiografia",
+    "Ultraschalluntersuchung": "Ecografia",
+    "Befundbericht": "Referto",
+    "Notfallkonsultation": "Consultazione di pronto soccorso",
+    "Wundversorgung": "Medicazione di una ferita",
+    "Gipsverband": "Ingessatura",
+}
+
+# The printed words of a statement, by language.
+LABELS = {
+    "de": {
+        "file": "leistungsabrechnung", "pdf_title": "SYNTHETISCHES BEISPIEL - Leistungsabrechnung (nicht echt)",
+        "banner": "SYNTHETISCHES BEISPIEL FÜR DIE HACKATHON-CHALLENGE - KEIN ECHTES DOKUMENT",
+        "person": "Versicherte Person", "number": "Versicherten-Nr.", "statement_no": "Leistungsabrechnung Nr.",
+        "date": "Datum", "treated": "Behandlung", "title": "Leistungsabrechnung Grundversicherung (ambulant)",
+        "provider": "Rechnungssteller",
+        "columns": ("Leistung", "Betrag CHF", "Franchise CHF", "Selbstbehalt CHF", "Vergütung CHF"), "total": "Total",
+        "both": " (Franchise CHF {d} + Selbstbehalt CHF {c})", "all_deductible": " (vollständig Franchise)",
+        "all_copay": " (vollständig Selbstbehalt)", "own": "Ihr Anteil in dieser Abrechnung: CHF {amount}{detail}",
+        "reimbursed": "Vergütung durch Ihre Krankenversicherung: CHF {amount}",
+        "deductible_year": "Franchise im Kalenderjahr {year}: CHF {used} von CHF {level} ausgeschöpft",
+        "open": ", CHF {amount} offen",
+        "copay_year": "Selbstbehalt im Kalenderjahr {year}: CHF {used} von max. CHF {cap}",
+        "footer_title": "SYNTHETISCHES BEISPIEL",
+        "footer": "Synthetisches Beispieldokument, erstellt für die Hack-Apertus-Challenge (Basel, 04.-05.12.2026). "
+                  "Keine Personen, Nummern, Praxen oder Adressen sind real.",
+        "within": "Alle Leistungen liegen innerhalb der Franchise von CHF {level}. Deshalb trägt {first} diese "
+                  "Abrechnung selbst.",
+        "used_up": "Mit dieser Abrechnung ist die Franchise von CHF {level} aufgebraucht; von den Kosten darüber "
+                   "trägt die versicherte Person 10 %.",
+        "copay_only": "Die Franchise war schon aufgebraucht; von diesen Kosten trägt die versicherte Person 10 % "
+                      "Selbstbehalt.",
+        "nothing": "Franchise und Selbstbehalt sind in diesem Jahr schon erreicht; die Versicherung übernimmt alles.",
+        "explanation": "Erklärung: Die Franchise ist der Betrag, den Sie im Kalenderjahr selbst tragen, bevor die "
+                       "Versicherung zahlt. Danach beteiligen Sie sich mit dem Selbstbehalt von 10 % der "
+                       "übersteigenden Kosten, höchstens CHF 700 pro Kalenderjahr (Erwachsene). {what} Beträge und "
+                       "Zeilen sind frei erfunden.",
+    },
+    "it": {
+        "file": "conteggio_prestazioni",
+        "pdf_title": "ESEMPIO SINTETICO - Conteggio delle prestazioni (non autentico)",
+        "banner": "ESEMPIO SINTETICO PER LA HACKATHON-CHALLENGE - NON È UN DOCUMENTO AUTENTICO",
+        "person": "Persona assicurata", "number": "N. assicurato", "statement_no": "Conteggio delle prestazioni n.",
+        "date": "Data", "treated": "Trattamento",
+        "title": "Conteggio delle prestazioni assicurazione di base (ambulatoriale)",
+        "provider": "Fornitore di prestazioni",
+        "columns": ("Prestazione", "Importo CHF", "Franchigia CHF", "Aliquota CHF", "Rimborso CHF"),
+        "total": "Totale",
+        "both": " (franchigia CHF {d} + aliquota percentuale CHF {c})", "all_deductible": " (interamente franchigia)",
+        "all_copay": " (interamente aliquota percentuale)",
+        "own": "La sua partecipazione in questo conteggio: CHF {amount}{detail}",
+        "reimbursed": "Rimborso da parte della sua cassa malati: CHF {amount}",
+        "deductible_year": "Franchigia nell'anno civile {year}: CHF {used} di CHF {level} utilizzati",
+        "open": ", CHF {amount} ancora aperti",
+        "copay_year": "Aliquota percentuale nell'anno civile {year}: CHF {used} di max. CHF {cap}",
+        "footer_title": "ESEMPIO SINTETICO",
+        "footer": "Documento di esempio sintetico, creato per la Hack-Apertus-Challenge (Basilea, 04.-05.12.2026). "
+                  "Nessuna persona, numero, studio medico o indirizzo è reale.",
+        "within": "Tutte le prestazioni rientrano nella franchigia di CHF {level}. Per questo {first} paga questo "
+                  "conteggio interamente.",
+        "used_up": "Con questo conteggio la franchigia di CHF {level} è esaurita; dei costi che la superano la "
+                   "persona assicurata paga il 10 %.",
+        "copay_only": "La franchigia era già esaurita; di questi costi la persona assicurata paga il 10 % di "
+                      "aliquota percentuale.",
+        "nothing": "Franchigia e aliquota percentuale sono già raggiunte quest'anno; l'assicurazione paga tutto.",
+        "explanation": "Spiegazione: la franchigia è l'importo che paga da sé nell'anno civile prima che "
+                       "l'assicurazione paghi. Poi partecipa con l'aliquota percentuale del 10 % dei costi che la "
+                       "superano, al massimo CHF 700 per anno civile (adulti). {what} Importi e righe sono "
+                       "inventati.",
+    },
+}
+
 QUESTIONS = [
     "Was muss ich von dieser Abrechnung selbst bezahlen?",
     "Können Sie mir diese Abrechnung erklären?",
@@ -67,6 +162,18 @@ QUESTIONS = [
     "Warum muss ich hier etwas selbst bezahlen?",
     "Wie setzt sich mein Anteil auf dieser Abrechnung zusammen?",
 ]
+QUESTIONS_IT = [
+    "Quanto devo pagare io di questo conteggio?",
+    "Mi può spiegare questo conteggio?",
+    "Quanto paga la cassa malati per questa fattura?",
+    "Perché qui devo pagare qualcosa io?",
+    "Come si compone la mia parte in questo conteggio?",
+]
+
+
+def language_of(user: MockUser) -> str:
+    """The language of the user's statements: theirs, if a statement can be written in it; else German."""
+    return user.language if user.language in LABELS else "de"
 
 FIVE_CENTS = Decimal("0.05")
 
@@ -125,47 +232,49 @@ def statements_for(user: MockUser, rng: random.Random) -> list[dict]:
         copay_used += share.copay_part
         treated = date(YEAR, 1, 1) + timedelta(days=day)
         issued = treated + timedelta(days=rng.randint(5, 18))
+        language = language_of(user)
+        translate = (lambda text: ITALIAN[text]) if language == "it" else (lambda text: text)
+        for line in lines:
+            line.service = translate(line.service)
         made.append({
+            "language": language,
             "number": number, "name": name, "street": street, "town": town,
             "statement_no": f"{rng.randint(1000, 9999)} {rng.randint(1000, 9999)}",
-            "issued": issued, "treated": treated, "provider": provider, "lines": lines,
+            "issued": issued, "treated": treated, "provider": translate(provider), "lines": lines,
             "share": share, "deductible": deductible,
             "deductible_used": deductible_used, "copay_used": copay_used,
-            "question": QUESTIONS[(n + int(number[0])) % len(QUESTIONS)],
+            "question": (QUESTIONS_IT if language == "it" else QUESTIONS)[(n + int(number[0])) % len(QUESTIONS)],
         })
     return made
 
 
 def _explanation(s: dict) -> str:
-    share, first = s["share"], s["name"].split()[0]
+    share, first, words = s["share"], s["name"].split()[0], LABELS[s["language"]]
+    level = money(s["deductible"])
     if share.deductible_part and not share.copay_part:
-        what = (f"Alle Leistungen liegen innerhalb der Franchise von CHF {money(s['deductible'])}. "
-                f"Deshalb trägt {first} diese Abrechnung selbst.")
+        what = words["within"].format(level=level, first=first)
     elif share.deductible_part:
-        what = (f"Mit dieser Abrechnung ist die Franchise von CHF {money(s['deductible'])} aufgebraucht; "
-                "von den Kosten darüber trägt die versicherte Person 10 %.")
+        what = words["used_up"].format(level=level)
     elif share.copay_part:
-        what = "Die Franchise war schon aufgebraucht; von diesen Kosten trägt die versicherte Person 10 % Selbstbehalt."
+        what = words["copay_only"]
     else:
-        what = "Franchise und Selbstbehalt sind in diesem Jahr schon erreicht; die Versicherung übernimmt alles."
-    return ("Erklärung: Die Franchise ist der Betrag, den Sie im Kalenderjahr selbst tragen, bevor die Versicherung "
-            "zahlt. Danach beteiligen Sie sich mit dem Selbstbehalt von 10 % der übersteigenden Kosten, höchstens "
-            f"CHF 700 pro Kalenderjahr (Erwachsene). {what} Beträge und Zeilen sind frei erfunden.")
+        what = words["nothing"]
+    return words["explanation"].format(what=what)
 
 
 def write_pdf(s: dict, path: Path) -> None:
     from fpdf import FPDF  # only for this script
 
-    share = s["share"]
+    share, words = s["share"], LABELS[s["language"]]
     pdf = FPDF(format="A4")
-    pdf.set_title("SYNTHETISCHES BEISPIEL - Leistungsabrechnung (nicht echt)")
+    pdf.set_title(words["pdf_title"])
     pdf.set_auto_page_break(False)
     pdf.add_page()
     pdf.set_margins(18, 16, 18)
     pdf.set_y(14)
     pdf.set_font("Helvetica", "B", 9)
     pdf.set_text_color(190, 30, 45)
-    pdf.cell(0, 5, "SYNTHETISCHES BEISPIEL FÜR DIE HACKATHON-CHALLENGE - KEIN ECHTES DOKUMENT", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, words["banner"], new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(0, 50, 125)
     pdf.ln(6)
     pdf.set_font("Helvetica", "", 10)
@@ -173,24 +282,24 @@ def write_pdf(s: dict, path: Path) -> None:
         pdf.cell(0, 5, text, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(6)
     for label, value in (
-        ("Versicherte Person", s["name"]),
-        ("Versicherten-Nr.", s["number"]),
-        ("Leistungsabrechnung Nr.", s["statement_no"]),
-        ("Datum", s["issued"].strftime("%d.%m.%Y")),
-        ("Behandlung", s["treated"].strftime("%d.%m.%Y")),
+        (words["person"], s["name"]),
+        (words["number"], s["number"]),
+        (words["statement_no"], s["statement_no"]),
+        (words["date"], s["issued"].strftime("%d.%m.%Y")),
+        (words["treated"], s["treated"].strftime("%d.%m.%Y")),
     ):
         pdf.cell(0, 5, f"{label}: {value}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(5)
     pdf.set_font("Helvetica", "B", 12)
-    pdf.cell(0, 7, "Leistungsabrechnung Grundversicherung (ambulant)", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 7, words["title"], new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 10)
-    pdf.cell(0, 6, f"Rechnungssteller: {s['provider']}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 6, f"{words['provider']}: {s['provider']}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
 
     widths = (62, 24, 28, 32, 28)
-    rows = [("Leistung", "Betrag CHF", "Franchise CHF", "Selbstbehalt CHF", "Vergütung CHF")]
+    rows = [words["columns"]]
     rows += [(l.service, money(l.amount), money(l.deductible), money(l.copay), money(l.reimbursed)) for l in s["lines"]]
-    rows.append(("Total", money(share.invoice), money(share.deductible_part), money(share.copay_part),
+    rows.append((words["total"], money(share.invoice), money(share.deductible_part), money(share.copay_part),
                  money(share.insurer_pays)))
     for i, row in enumerate(rows):
         bold = i in (0, len(rows) - 1)
@@ -203,22 +312,22 @@ def write_pdf(s: dict, path: Path) -> None:
 
     own = share.insured_pays
     if share.deductible_part and share.copay_part:
-        detail = f" (Franchise CHF {money(share.deductible_part)} + Selbstbehalt CHF {money(share.copay_part)})"
+        detail = words["both"].format(d=money(share.deductible_part), c=money(share.copay_part))
     elif share.deductible_part:
-        detail = " (vollständig Franchise)"
+        detail = words["all_deductible"]
     elif share.copay_part:
-        detail = " (vollständig Selbstbehalt)"
+        detail = words["all_copay"]
     else:
         detail = ""
     open_deductible = s["deductible"] - s["deductible_used"]
     pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(0, 6, f"Ihr Anteil in dieser Abrechnung: CHF {money(own)}{detail}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 6, words["own"].format(amount=money(own), detail=detail), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 10)
     lines_after = [
-        f"Vergütung durch Ihre Krankenversicherung: CHF {money(share.insurer_pays)}",
-        f"Franchise im Kalenderjahr {YEAR}: CHF {money(s['deductible_used'])} von CHF {money(s['deductible'])} "
-        f"ausgeschöpft" + (f", CHF {money(open_deductible)} offen" if open_deductible else ""),
-        f"Selbstbehalt im Kalenderjahr {YEAR}: CHF {money(s['copay_used'])} von max. CHF {money(COPAY_CAP_ADULT)}",
+        words["reimbursed"].format(amount=money(share.insurer_pays)),
+        words["deductible_year"].format(year=YEAR, used=money(s["deductible_used"]), level=money(s["deductible"]))
+        + (words["open"].format(amount=money(open_deductible)) if open_deductible else ""),
+        words["copay_year"].format(year=YEAR, used=money(s["copay_used"]), cap=money(COPAY_CAP_ADULT)),
     ]
     for text in lines_after:
         pdf.cell(0, 6, text, new_x="LMARGIN", new_y="NEXT")
@@ -228,11 +337,10 @@ def write_pdf(s: dict, path: Path) -> None:
     pdf.set_y(-26)
     pdf.set_font("Helvetica", "B", 9)
     pdf.set_text_color(190, 30, 45)
-    pdf.cell(0, 5, "SYNTHETISCHES BEISPIEL", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, words["footer_title"], new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 7)
     pdf.set_text_color(90, 90, 90)
-    pdf.multi_cell(0, 3.5, "Synthetisches Beispieldokument, erstellt für die Hack-Apertus-Challenge (Basel, "
-                   "04.-05.12.2026). Keine Personen, Nummern, Praxen oder Adressen sind real.")
+    pdf.multi_cell(0, 3.5, words["footer"])
     path.parent.mkdir(parents=True, exist_ok=True)
     pdf.output(str(path))
 
@@ -249,7 +357,7 @@ def main() -> None:
     for user in USERS:
         number = user.insurance_number
         for s in statements_for(user, rng):
-            relative = Path("invoices") / number / f"leistungsabrechnung_{s['treated']:%Y-%m-%d}.pdf"
+            relative = Path("invoices") / number / f"{LABELS[s['language']]['file']}_{s['treated']:%Y-%m-%d}.pdf"
             write_pdf(s, OUT / relative)
             manifest.append({
                 "user": number, "file": relative.as_posix(), "issued": s["issued"].isoformat(),

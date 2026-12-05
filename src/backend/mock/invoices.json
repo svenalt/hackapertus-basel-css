@@ -67,14 +67,14 @@
   },
   {
     "user": "5555",
-    "file": "invoices/5555/leistungsabrechnung_2026-01-11.pdf",
+    "file": "invoices/5555/conteggio_prestazioni_2026-01-11.pdf",
     "issued": "2026-01-25",
-    "question": "Können Sie mir diese Abrechnung erklären?"
+    "question": "Mi può spiegare questo conteggio?"
   },
   {
     "user": "5555",
-    "file": "invoices/5555/leistungsabrechnung_2026-08-30.pdf",
+    "file": "invoices/5555/conteggio_prestazioni_2026-08-30.pdf",
     "issued": "2026-09-16",
-    "question": "Wie viel übernimmt die Krankenkasse bei dieser Rechnung?"
+    "question": "Quanto paga la cassa malati per questa fattura?"
   }
 ]

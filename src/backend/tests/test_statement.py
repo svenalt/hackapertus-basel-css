@@ -124,3 +124,22 @@ def test_who_and_when_are_read_too():
     assert lea.person == "Lea Beispiel"
     # A photo's table without the header: the amounts are read, who and when are not.
     assert (statement.read(PHOTO).person, statement.read(PHOTO).treated) == (None, None)
+
+
+# The Italian labels of a mock statement (mock/make_invoices.py), with the amounts of the sample bill.
+ITALIAN = """\
+Persona assicurata: Daniele Daniele
+Trattamento: 30.08.2026
+Prestazione Importo CHF Franchigia CHF Aliquota CHF Rimborso CHF
+Totale 1'200.00 500.00 70.00 630.00
+La sua partecipazione in questo conteggio: CHF 570.00 (franchigia CHF 500.00 + aliquota percentuale CHF 70.00)
+Rimborso da parte della sua cassa malati: CHF 630.00
+Franchigia nell'anno civile 2026: CHF 500.00 di CHF 500.00 utilizzati
+Aliquota percentuale nell'anno civile 2026: CHF 70.00 di max. CHF 700.00
+"""
+
+
+def test_a_statement_in_italian_reads_like_one_in_german():
+    read = statement.read(ITALIAN)
+    assert read == statement.read(pdf_text("synthetic_leistungsabrechnung.pdf"))
+    assert (read.person, read.treated, read.year) == ("Daniele Daniele", date(2026, 8, 30), 2026)
