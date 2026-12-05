@@ -30,6 +30,8 @@ ResponseType = Literal["answer", "clarify", "refuse", "refer"]
 #   recommendation               wording.py found a recommendation: replaced by the fixed neutral text (V5)
 #   medical_referral             a medical question: fixed handover to the CSS telemedicine centre and 144, type refer
 #   personal_data_question       the text asked the person for personal data: those sentences were taken out
+#   uncertain_document_amount    an amount read off a photo is uncertain: fixed question to confirm it, no answer call
+#   conflicting_document_amount  the person names another bill amount than the document: fixed question which counts
 Guardrail = Literal[
     "missing_document",
     "impossible_deductible",

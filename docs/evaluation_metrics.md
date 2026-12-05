@@ -247,6 +247,8 @@ The backend runs its own checks on every answer, and replaces what the model wro
 | `recommendation` | The wording check (`src/backend/wording.py`) found a recommendation: replaced by the fixed neutral text (V5) |
 | `medical_referral` | A medical question: fixed handover to the CSS telemedicine centre and the emergency number 144, whatever the model wrote |
 | `personal_data_question` | The text asked the person for personal data (`src/backend/privacy.py`): those sentences were taken out (V6) |
+| `uncertain_document_amount` | The bill amount or deductible read off a photo or scan is uncertain: fixed question to confirm it before calculating |
+| `conflicting_document_amount` | The person names another bill amount than the document: fixed question which one counts |
 
 For runs through the API, `summary.md` gets a section **Backend guardrails vs. judge**. It has:
 - **How often each check stepped in, and on which cases.** `*` marks a case whose judged behaviour is not acceptable. There the check stepped in wrongly, or its replacement did not fit.

@@ -131,8 +131,9 @@ Gesundheit und CSS."
 `answer.guardrails` names each check in code that changed what the model
 wrote, in the order the checks stepped in: `missing_document`,
 `impossible_deductible`, `out_of_scope`, `invented_numbers_rewritten`,
-`invented_numbers`, `no_source`, `recommendation`, `medical_referral` or
-`personal_data_question` (see [schemas.py](schemas.py)). It is empty for most answers.
+`invented_numbers`, `no_source`, `recommendation`, `medical_referral`,
+`personal_data_question`, `uncertain_document_amount` or
+`conflicting_document_amount` (see [schemas.py](schemas.py)). It is empty for most answers.
 The frontend can ignore it. The evaluation
 ([docs/evaluation_metrics.md](../../docs/evaluation_metrics.md)) counts it
 against its judge.
@@ -150,7 +151,9 @@ failed. The frontend can ignore it; the
 
 `document` is `null` without a document; with one it holds the text read from
 it, which the frontend can show so the user sees what was read:
-`{"filename": "rechnung.pdf", "kind": "pdf" | "word" | "image", "pages": 1, "text": "...", "truncated": false}`.
+`{"filename": "rechnung.pdf", "kind": "pdf" | "word" | "image", "pages": 1, "pages_total": 1, "text": "...", "truncated": false}`.
+`pages_total` is the number of pages of a PDF in all, more than `pages` when
+later ones were left out; `null` for a Word document or a photo.
 `timings` then also has `document_seconds`.
 
 Errors, each with a `detail` field: `401` wrong or missing API key, `413` audio
@@ -305,6 +308,28 @@ names, addresses or insurance numbers from it. A statement of benefits is read
 in code instead; see [Statements of benefits](#statements-of-benefits). Nothing is stored and the text
 is not logged. The model may misread single characters on a photo; the amounts
 should be checked against `document.text`.
+
+The prompts get the document part by part, each marked with where its text
+came from: a text layer or Word text (exact characters) or "read from image"
+(a photo or scan, where a digit may be misread), and for a PDF how many of its
+pages were read. Before the calculator uses an amount from the document, the
+pipeline asks once:
+
+- **An amount it cannot read for sure.** The bill amount or the deductible
+  comes from a part read from an image and does not fit the amounts around it
+  (the items do not add up to the total), or the reading marked it with `[?]`.
+  The reply is a fixed question with the amount read ("Auf dem Dokument kann
+  ich den Rechnungsbetrag nicht sicher lesen. Ich lese 245.30 Franken. Stimmt
+  dieser Betrag?"), with `uncertain_document_amount` in `answer.guardrails`.
+- **An amount the person names differently.** The person gives another amount
+  for the same bill than the document. The reply asks which one counts, with
+  `conflicting_document_amount`.
+
+Both are fixed texts of type `clarify` in four languages
+(`CONFIRM_DOCUMENT_AMOUNT`, `CONFLICTING_DOCUMENT_AMOUNT` in
+[prompts.py](prompts.py)), and no answer call follows. The next turn settles
+it, without asking again: "ja" or a new amount is calculated with, and a
+"nein" without an amount means the answer comes without a calculation.
 
 The API keeps no state, so the frontend sends the same file again with every
 follow-up about it (`form.set('document', file)`), e.g. when the user answers
