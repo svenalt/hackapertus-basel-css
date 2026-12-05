@@ -314,7 +314,8 @@ html:has(app-assistant) .ka-sheet-backdrop {
   --mat-snack-bar-container-shape: 18px;
   --mat-snack-bar-supporting-text-size: 13px;
   --mat-snack-bar-supporting-text-weight: 500;
-  margin-top: 84px;
+  // Below the header, which is taller by the safe area on phones with a notch.
+  margin-top: calc(env(safe-area-inset-top) + 84px);
 
   .mdc-snackbar__surface {
     min-width: 0;
