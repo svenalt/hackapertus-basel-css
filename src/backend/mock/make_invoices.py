@@ -1,8 +1,8 @@
 """Writes synthetic statements of benefits for the mock users (users.py).
 
 Each mock user gets 2 to 5 statements in the layout of data/synthetic_leistungsabrechnung.pdf,
-the layout statement.py reads, in the user's language (German, or Italian: the labels
-statement.py knows; other languages get German), over one calendar year: each statement uses up what is
+the layout statement.py reads, in the user's language (German, French or Italian: the
+labels statement.py knows; English gets German), over one calendar year: each statement uses up what is
 left of the user's deductible and of the 700 francs of co-payment. The split is the
 calculator's (calculator.cost_share), so the voicebot arrives at the printed amounts.
 A fixed random seed makes the files the same at every run. Every page says that the
@@ -91,6 +91,36 @@ ITALIAN = {
     "Gipsverband": "Ingessatura",
 }
 
+# The services and providers above in French, for users who chose French.
+FRENCH = {
+    "Hausarztpraxis am Park (fiktiv), Dr. med. L. Brunner": "Cabinet médical du Parc (fictif), Dr méd. L. Brunner",
+    "Gruppenpraxis Seefeld (fiktiv), Dr. med. M. Rossi": "Cabinet de groupe Seefeld (fictif), Dr méd. M. Rossi",
+    "Physiotherapie Zentrum (fiktiv)": "Centre de physiothérapie (fictif)",
+    "Dermatologie am Platz (fiktiv), Dr. med. S. Meier": "Dermatologie de la Place (fictif), Dr méd. S. Meier",
+    "Radiologie Mitte (fiktiv)": "Radiologie Centre (fictif)",
+    "Spital Beispiel, Notfallstation ambulant (fiktiv)": "Hôpital Exemple, urgences ambulatoires (fictif)",
+    "Konsultation, erste 5 Min.": "Consultation, 5 premières min.",
+    "Konsultation, jede weiteren 5 Min.": "Consultation, chaque 5 min. supplémentaires",
+    "Laboruntersuchung": "Analyse de laboratoire",
+    "Blutentnahme": "Prise de sang",
+    "Medikamente aus der Praxis": "Médicaments du cabinet",
+    "Konsultation": "Consultation",
+    "Elektrokardiogramm (EKG)": "Électrocardiogramme (ECG)",
+    "Impfung": "Vaccination",
+    "Physiotherapie, Sitzung 1-3": "Physiothérapie, séance 1-3",
+    "Physiotherapie, Sitzung 4-6": "Physiothérapie, séance 4-6",
+    "Physiotherapie, Sitzung 7-9": "Physiothérapie, séance 7-9",
+    "Dermatologische Konsultation": "Consultation dermatologique",
+    "Entfernung einer Hautveränderung": "Ablation d'une lésion cutanée",
+    "Histologische Untersuchung": "Examen histologique",
+    "Röntgenaufnahme": "Radiographie",
+    "Ultraschalluntersuchung": "Échographie",
+    "Befundbericht": "Rapport médical",
+    "Notfallkonsultation": "Consultation d'urgence",
+    "Wundversorgung": "Soins d'une plaie",
+    "Gipsverband": "Plâtre",
+}
+
 # The printed words of a statement, by language.
 LABELS = {
     "de": {
@@ -120,6 +150,38 @@ LABELS = {
                        "Versicherung zahlt. Danach beteiligen Sie sich mit dem Selbstbehalt von 10 % der "
                        "übersteigenden Kosten, höchstens CHF 700 pro Kalenderjahr (Erwachsene). {what} Beträge und "
                        "Zeilen sind frei erfunden.",
+    },
+    "fr": {
+        "file": "decompte_prestations",
+        "pdf_title": "EXEMPLE SYNTHÉTIQUE - Décompte de prestations (non authentique)",
+        "banner": "EXEMPLE SYNTHÉTIQUE POUR LE HACKATHON-CHALLENGE - PAS UN DOCUMENT AUTHENTIQUE",
+        "person": "Personne assurée", "number": "N° d'assuré", "statement_no": "Décompte de prestations n°",
+        "date": "Date", "treated": "Traitement",
+        "title": "Décompte de prestations assurance de base (ambulatoire)",
+        "provider": "Fournisseur de prestations",
+        "columns": ("Prestation", "Montant CHF", "Franchise CHF", "Quote-part CHF", "Remboursement CHF"),
+        "widths": (52, 24, 28, 30, 40),  # "Remboursement CHF" is longer than "Vergütung CHF"
+        "total": "Total",
+        "both": " (franchise CHF {d} + quote-part CHF {c})", "all_deductible": " (entièrement franchise)",
+        "all_copay": " (entièrement quote-part)",
+        "own": "Votre participation dans ce décompte: CHF {amount}{detail}",
+        "reimbursed": "Remboursement par votre assurance-maladie: CHF {amount}",
+        "deductible_year": "Franchise pour l'année civile {year}: CHF {used} sur CHF {level} utilisés",
+        "open": ", CHF {amount} encore ouverts",
+        "copay_year": "Quote-part pour l'année civile {year}: CHF {used} sur max. CHF {cap}",
+        "footer_title": "EXEMPLE SYNTHÉTIQUE",
+        "footer": "Document d'exemple synthétique, créé pour le Hack-Apertus-Challenge (Bâle, 04-05.12.2026). "
+                  "Aucune personne, aucun numéro, cabinet ou adresse n'est réel.",
+        "within": "Toutes les prestations sont comprises dans la franchise de CHF {level}. C'est pourquoi {first} "
+                  "paie ce décompte entièrement.",
+        "used_up": "Avec ce décompte, la franchise de CHF {level} est épuisée; sur les coûts qui la dépassent, la "
+                   "personne assurée paie 10 %.",
+        "copay_only": "La franchise était déjà épuisée; sur ces coûts, la personne assurée paie 10 % de quote-part.",
+        "nothing": "La franchise et la quote-part sont déjà atteintes cette année; l'assurance prend tout en charge.",
+        "explanation": "Explication: la franchise est le montant que vous payez vous-même pendant l'année civile "
+                       "avant que l'assurance ne paie. Ensuite, vous participez avec une quote-part de 10 % des "
+                       "coûts qui la dépassent, au maximum CHF 700 par année civile (adultes). {what} Les montants "
+                       "et les lignes sont inventés.",
     },
     "it": {
         "file": "conteggio_prestazioni",
@@ -161,6 +223,13 @@ QUESTIONS = [
     "Wie viel übernimmt die Krankenkasse bei dieser Rechnung?",
     "Warum muss ich hier etwas selbst bezahlen?",
     "Wie setzt sich mein Anteil auf dieser Abrechnung zusammen?",
+]
+QUESTIONS_FR = [
+    "Combien dois-je payer moi-même sur ce décompte?",
+    "Pouvez-vous m'expliquer ce décompte?",
+    "Combien la caisse-maladie prend-elle en charge sur cette facture?",
+    "Pourquoi dois-je payer quelque chose moi-même ici?",
+    "Comment se compose ma part sur ce décompte?",
 ]
 QUESTIONS_IT = [
     "Quanto devo pagare io di questo conteggio?",
@@ -233,7 +302,8 @@ def statements_for(user: MockUser, rng: random.Random) -> list[dict]:
         treated = date(YEAR, 1, 1) + timedelta(days=day)
         issued = treated + timedelta(days=rng.randint(5, 18))
         language = language_of(user)
-        translate = (lambda text: ITALIAN[text]) if language == "it" else (lambda text: text)
+        names = {"it": ITALIAN, "fr": FRENCH}.get(language)
+        translate = (lambda text: names[text]) if names else (lambda text: text)
         for line in lines:
             line.service = translate(line.service)
         made.append({
@@ -243,7 +313,7 @@ def statements_for(user: MockUser, rng: random.Random) -> list[dict]:
             "issued": issued, "treated": treated, "provider": translate(provider), "lines": lines,
             "share": share, "deductible": deductible,
             "deductible_used": deductible_used, "copay_used": copay_used,
-            "question": (QUESTIONS_IT if language == "it" else QUESTIONS)[(n + int(number[0])) % len(QUESTIONS)],
+            "question": {"it": QUESTIONS_IT, "fr": QUESTIONS_FR}.get(language, QUESTIONS)[(n + int(number[0])) % len(QUESTIONS)],
         })
     return made
 
@@ -296,7 +366,7 @@ def write_pdf(s: dict, path: Path) -> None:
     pdf.cell(0, 6, f"{words['provider']}: {s['provider']}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
 
-    widths = (62, 24, 28, 32, 28)
+    widths = words.get("widths", (62, 24, 28, 32, 28))
     rows = [words["columns"]]
     rows += [(l.service, money(l.amount), money(l.deductible), money(l.copay), money(l.reimbursed)) for l in s["lines"]]
     rows.append((words["total"], money(share.invoice), money(share.deductible_part), money(share.copay_part),

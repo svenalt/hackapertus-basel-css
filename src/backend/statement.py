@@ -20,8 +20,8 @@ different people or years are not added up (combine.py).
 
 Only the layout of the CSS sample statements (data/synthetic_leistungsabrechnung*.pdf)
 is read, from the text layer of the PDF or from the Markdown table Apertus
-writes for a photo of it, with its labels in German or in Italian (the mock
-statements of a user who chose Italian, mock/make_invoices.py). Any other
+writes for a photo of it, with its labels in German, French or Italian (the
+mock statements of a user who chose French or Italian, mock/make_invoices.py). Any other
 document is not a statement for this module.
 """
 
@@ -41,27 +41,28 @@ _TOTAL_ROW = re.compile(
     rf"^[\s|*]*Totale?[\s|*:]+{_AMOUNT}{_CELLS}{_AMOUNT}{_CELLS}{_AMOUNT}{_CELLS}{_AMOUNT}", re.IGNORECASE | re.MULTILINE
 )
 _OWN_SHARE = re.compile(
-    rf"(?:Ihr\s+Anteil\s+in\s+dieser\s+Abrechnung|La\s+sua\s+partecipazione\s+in\s+questo\s+conteggio){_LABEL_END}{_AMOUNT}",
+    rf"(?:Ihr\s+Anteil\s+in\s+dieser\s+Abrechnung|Votre\s+participation\s+dans\s+ce\s+décompte|La\s+sua\s+partecipazione\s+in\s+questo\s+conteggio){_LABEL_END}{_AMOUNT}",
     re.IGNORECASE,
 )
 _REIMBURSED = re.compile(
-    rf"(?:Vergütung\s+durch\s+Ihre\s+Krankenversicherung|Rimborso\s+da\s+parte\s+della\s+sua\s+cassa\s+malati)"
+    rf"(?:Vergütung\s+durch\s+Ihre\s+Krankenversicherung|Remboursement\s+par\s+votre\s+assurance-maladie|Rimborso\s+da\s+parte\s+della\s+sua\s+cassa\s+malati)"
     rf"{_LABEL_END}{_AMOUNT}",
     re.IGNORECASE,
 )
-# "im Kalenderjahr 2026" / "nell'anno civile 2026"; "von" / "di" between the amounts.
-_IN_YEAR = r"(?:im\s+Kalenderjahr|nell['’]anno\s+civile)\s+"
-_OF = r"\s+(?:von|di)"
+# "im Kalenderjahr 2026" / "pour l'année civile 2026" / "nell'anno civile 2026"; "von" / "sur" / "di" between
+# the amounts.
+_IN_YEAR = r"(?:im\s+Kalenderjahr|pour\s+l['’]année\s+civile|nell['’]anno\s+civile)\s+"
+_OF = r"\s+(?:von|sur|di)"
 _DEDUCTIBLE_YEAR = re.compile(
     rf"(?:Franchise|Franchigia)\s+{_IN_YEAR}\d{{4}}{_LABEL_END}{_AMOUNT}{_OF}{_LABEL_END}{_AMOUNT}", re.IGNORECASE
 )
 _COPAY_YEAR = re.compile(
-    rf"(?:Selbstbehalt|Aliquota\s+percentuale)\s+{_IN_YEAR}\d{{4}}{_LABEL_END}{_AMOUNT}{_OF}\s+(?:max\.?)?{_LABEL_END}{_AMOUNT}",
+    rf"(?:Selbstbehalt|Quote-part|Aliquota\s+percentuale)\s+{_IN_YEAR}\d{{4}}{_LABEL_END}{_AMOUNT}{_OF}\s+(?:max\.?)?{_LABEL_END}{_AMOUNT}",
     re.IGNORECASE,
 )
-_PERSON = re.compile(r"(?:Versicherte\s+Person|Persona\s+assicurata)[\s:*|]+([^\n|*]+)", re.IGNORECASE)
-_TREATED = re.compile(r"(?:Behandlung|Trattamento)[\s:*|]+(\d{1,2})\.(\d{1,2})\.(\d{4})", re.IGNORECASE)
-_YEAR = re.compile(rf"(?:Franchise|Franchigia|Selbstbehalt|Aliquota\s+percentuale)\s+{_IN_YEAR}(\d{{4}})", re.IGNORECASE)
+_PERSON = re.compile(r"(?:Versicherte\s+Person|Personne\s+assurée|Persona\s+assicurata)\s*[:*|][\s:*|]*([^\n|*]+)", re.IGNORECASE)
+_TREATED = re.compile(r"(?:Behandlung|Traitement|Trattamento)[\s:*|]+(\d{1,2})\.(\d{1,2})\.(\d{4})", re.IGNORECASE)
+_YEAR = re.compile(rf"(?:Franchise|Franchigia|Selbstbehalt|Quote-part|Aliquota\s+percentuale)\s+{_IN_YEAR}(\d{{4}})", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

@@ -143,3 +143,24 @@ def test_a_statement_in_italian_reads_like_one_in_german():
     read = statement.read(ITALIAN)
     assert read == statement.read(pdf_text("synthetic_leistungsabrechnung.pdf"))
     assert (read.person, read.treated, read.year) == ("Daniele Daniele", date(2026, 8, 30), 2026)
+
+
+# The French labels of a mock statement, with the amounts of the sample bill; the explanation
+# below names "la personne assurée" too, which is not who the statement is for.
+FRENCH = """\
+Personne assurée: Alba Alba
+Traitement: 08.09.2026
+Prestation Montant CHF Franchise CHF Quote-part CHF Remboursement CHF
+Total 1'200.00 500.00 70.00 630.00
+Votre participation dans ce décompte: CHF 570.00 (franchise CHF 500.00 + quote-part CHF 70.00)
+Remboursement par votre assurance-maladie: CHF 630.00
+Franchise pour l'année civile 2026: CHF 500.00 sur CHF 500.00 utilisés
+Quote-part pour l'année civile 2026: CHF 70.00 sur max. CHF 700.00
+Explication: sur ces coûts, la personne assurée paie 10 % de quote-part.
+"""
+
+
+def test_a_statement_in_french_reads_like_one_in_german():
+    read = statement.read(FRENCH)
+    assert read == statement.read(pdf_text("synthetic_leistungsabrechnung.pdf"))
+    assert (read.person, read.treated, read.year) == ("Alba Alba", date(2026, 9, 8), 2026)

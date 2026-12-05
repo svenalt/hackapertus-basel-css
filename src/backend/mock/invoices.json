@@ -37,21 +37,21 @@
   },
   {
     "user": "3333",
-    "file": "invoices/3333/leistungsabrechnung_2026-03-14.pdf",
+    "file": "invoices/3333/decompte_prestations_2026-03-14.pdf",
     "issued": "2026-03-31",
-    "question": "Wie setzt sich mein Anteil auf dieser Abrechnung zusammen?"
+    "question": "Comment se compose ma part sur ce décompte?"
   },
   {
     "user": "3333",
-    "file": "invoices/3333/leistungsabrechnung_2026-09-01.pdf",
+    "file": "invoices/3333/decompte_prestations_2026-09-01.pdf",
     "issued": "2026-09-13",
-    "question": "Was muss ich von dieser Abrechnung selbst bezahlen?"
+    "question": "Combien dois-je payer moi-même sur ce décompte?"
   },
   {
     "user": "3333",
-    "file": "invoices/3333/leistungsabrechnung_2026-09-08.pdf",
+    "file": "invoices/3333/decompte_prestations_2026-09-08.pdf",
     "issued": "2026-09-25",
-    "question": "Können Sie mir diese Abrechnung erklären?"
+    "question": "Pouvez-vous m'expliquer ce décompte?"
   },
   {
     "user": "4444",

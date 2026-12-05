@@ -142,8 +142,79 @@ ITALIAN: list[list[tuple[str, str, list[str]]]] = [
     ],
 ]
 
+# The same conversations in French, in the same order, for users who chose French.
+FRENCH: list[list[tuple[str, str, list[str]]]] = [
+    [
+        (
+            "Quelle est la différence entre la franchise et la quote-part?",
+            "La franchise est un montant annuel fixe que vous payez vous-même avant que "
+            "l'assurance-maladie ne participe aux coûts; pour les adultes, elle est d'au moins 300 "
+            "francs. Sur les coûts qui la dépassent, vous payez 10 pour cent de quote-part, au "
+            "maximum 700 francs par année. L'assurance-maladie prend en charge le reste.",
+            ["franchise", "selbstbehalt", "selbstbehalt-hoechstbetrag"],
+        ),
+        (
+            "Et si j'ai déjà atteint la franchise?",
+            "Alors vous ne payez plus que la quote-part: 10 pour cent des autres coûts, jusqu'à ce "
+            "que 700 francs soient atteints dans la même année civile. Ensuite, l'assurance-maladie "
+            "prend entièrement en charge les coûts de l'assurance de base jusqu'à la fin de l'année.",
+            ["selbstbehalt-hoechstbetrag"],
+        ),
+    ],
+    [
+        (
+            "Quelles franchises puis-je choisir?",
+            "En tant qu'adulte, vous pouvez choisir, au lieu de la franchise ordinaire de 300 francs, "
+            "une franchise plus élevée: 500, 1000, 1500, 2000 ou 2500 francs. Avec une franchise plus "
+            "élevée, vous payez davantage vous-même, mais la prime est plus basse. Le montant maximal "
+            "de la quote-part reste de 700 francs.",
+            ["wahlfranchisen"],
+        ),
+        (
+            "Jusqu'à quand dois-je l'annoncer?",
+            "Un changement vaut toujours à partir du 1er janvier. À la CSS, vous annoncez une "
+            "franchise plus basse jusqu'au dernier jour ouvrable de novembre, une plus élevée "
+            "jusqu'au dernier jour ouvrable de décembre. Pour 2027, cela signifie: baisse jusqu'au "
+            "30 novembre 2026, hausse jusqu'au 31 décembre 2026.",
+            ["franchise-wechsel"],
+        ),
+    ],
+    [
+        (
+            "Combien me coûte un séjour à l'hôpital?",
+            "En plus de la franchise et de la quote-part, vous payez une contribution de 15 francs "
+            "par jour d'hôpital; le jour de sortie ne compte pas. Cette contribution n'a pas de "
+            "plafond et n'est pas imputée sur la franchise. Les enfants, les jeunes adultes en "
+            "formation et les femmes en cas de maternité ne la paient pas.",
+            ["spitalbeitrag"],
+        ),
+    ],
+    [
+        (
+            "Qui paie d'abord la facture du médecin?",
+            "La plupart du temps, la facture d'un cabinet médical vous est adressée (tiers garant). "
+            "Vous la payez et la transmettez à l'assurance-maladie, qui vous rembourse le montant "
+            "après déduction de la franchise et de la quote-part. Pour les hôpitaux et les "
+            "pharmacies, la facture va en général directement à l'assurance (tiers payant), et vous "
+            "recevez ensuite la facture de votre participation aux coûts. À la CSS, vous transmettez "
+            "les factures dans myCSS ou par la poste.",
+            ["rechnung-bezahlen-tiers-garant"],
+        ),
+    ],
+    [
+        (
+            "Suis-je assuré pendant mes vacances en Italie?",
+            "Oui, pour les traitements médicalement nécessaires pendant un séjour temporaire. Avec "
+            "la carte européenne d'assurance maladie, vous êtes soigné en Italie comme les personnes "
+            "assurées sur place. La participation aux coûts suit les règles italiennes et se paie "
+            "en général sur place; en Suisse, aucune participation n'est due pour ce traitement.",
+            ["leistungen-im-ausland"],
+        ),
+    ],
+]
+
 # The chats of a user, in their language; German where none is written.
-BY_LANGUAGE = {"de": GERMAN, "it": ITALIAN}
+BY_LANGUAGE = {"de": GERMAN, "fr": FRENCH, "it": ITALIAN}
 
 
 def conversations(language: str) -> list[list[tuple[str, str, list[str]]]]:

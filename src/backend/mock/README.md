@@ -20,7 +20,8 @@ Log in at `/login` in the app with the insurance number and the password.
 | Reto Reto | `4444` | `password` | reto@example.ch | 2'500 | 2 |
 | Daniele Daniele | `5555` | `password` | daniele@example.ch | 1'000 | 2 |
 
-All use German, except Daniele (`5555`), who uses Italian: his chats and statements are in Italian too. If a login fails, someone registered that insurance number before the mock
+All use German, except Alba (`3333`), who uses French, and Daniele (`5555`), who uses Italian:
+their chats and statements are in that language too. If a login fails, someone registered that insurance number before the mock
 users were added: delete that user, or the database (in Docker the `api-storage` volume),
 and restart the API.
 
@@ -56,9 +57,9 @@ chat: the voicebot works out their amounts exactly.
 
 Writes 2 to 5 statements per user, picked at random, in the layout of
 `data/synthetic_leistungsabrechnung.pdf` that `statement.py` reads, with the split of
-`calculator.py`. A statement is in the user's language: German, or Italian
-(`conteggio_prestazioni_<date>.pdf`, labels `statement.py` reads as well); other
-languages get German. Each one is marked as synthetic, and practices and amounts are made up.
+`calculator.py`. A statement is in the user's language: German, French
+(`decompte_prestations_<date>.pdf`) or Italian (`conteggio_prestazioni_<date>.pdf`),
+with labels `statement.py` reads as well; English gets German. Each one is marked as synthetic, and practices and amounts are made up.
 Run it after changing the users, the services or the layout, then commit `invoices/` and
 `invoices.json`. From `src/backend` (fpdf2 is needed only for this script):
 
