@@ -162,6 +162,8 @@ export const de = {
   'call.intro':
     'Sprechen Sie einfach los. Ich antworte, sobald Sie eine kurze Pause machen, und Sie können mich jederzeit unterbrechen. Am besten mit Kopfhörern.',
   'call.start': 'Gespräch starten',
+  'call.mute': 'Stummschalten',
+  'call.unmute': 'Stummschaltung aufheben',
   'call.hangUp': 'Gespräch beenden',
   'call.done': 'Fertig',
   'call.noMic': 'Kein Zugriff auf das Mikrofon',

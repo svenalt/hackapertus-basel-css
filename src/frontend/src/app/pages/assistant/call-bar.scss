@@ -92,6 +92,23 @@
   flex: none;
 }
 
+// Mute: quiet while the microphone is on, filled navy while it is muted.
+.mute {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  background: var(--ka-soft);
+  color: var(--ka-navy);
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+
+  &.is-on {
+    background: var(--ka-navy);
+    color: #fff;
+  }
+}
+
 .hang-up {
   width: 52px;
   height: 52px;
