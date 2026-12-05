@@ -7,7 +7,7 @@ import { routes } from '../../app.routes';
 import { I18n } from '../../i18n/i18n';
 import { AssistantApi, Progress, Question, Rating, RatingDetails, Reply } from './assistant-api';
 import { fileTypeOf } from './assistant';
-import { formatDuration, liveIssue, micErrorOf, recordingIssue, toBars } from './recorder';
+import { formatDuration, liveIssue, micErrorOf, Recording, recordingIssue, toBars } from './recorder';
 import { SpeechApi, SpeechError } from './speech-api';
 
 class FakeApi {
@@ -759,6 +759,65 @@ describe('Assistant', () => {
       harness.fixture.detectChanges();
       expect(answers(el)[1]).toBe('Grüezi! Eine Antwort.');
     });
+  });
+
+  /** The first question stays unanswered until `finish` is called. */
+  function holdFirstAnswer() {
+    let finish!: () => void;
+    api.ask.mockImplementationOnce(
+      () =>
+        new Promise<Reply>((resolve) => {
+          finish = () =>
+            resolve({ transcript: 'Frage', answer: 'Eine Antwort.', sources: [], offerHotline: false });
+        }),
+    );
+    return () => finish();
+  }
+
+  it('sends no second text question while the first answer is pending', async () => {
+    const finish = holdFirstAnswer();
+    const { harness, el } = await open();
+    await ask(harness, el, 'Was ist eine Franchise?');
+    await ask(harness, el, 'Und der Selbstbehalt?');
+    harness.fixture.detectChanges();
+    expect(api.ask).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('button.send')?.classList).toContain('is-disabled');
+    // The draft waits, and goes out once the answer is there.
+    expect(el.querySelector<HTMLInputElement>('#ka-draft')!.value).toBe('Und der Selbstbehalt?');
+    finish();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('button.send')?.classList).not.toContain('is-disabled');
+    });
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    expect(api.ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a voice message for review while an answer is pending, and sends it after', async () => {
+    const finish = holdFirstAnswer();
+    const { harness, el } = await open();
+    await ask(harness, el, 'Was ist eine Franchise?');
+    // A recording ready to send, as after releasing the microphone.
+    const page = harness.routeDebugElement!.componentInstance as {
+      review: { set(r: Recording): void };
+      rec: { set(s: string): void };
+    };
+    page.review.set({ blob: new Blob(['x']), url: 'blob:frage', durationMs: 2000, levels: [0.3, 0.4] });
+    page.rec.set('review');
+    harness.fixture.detectChanges();
+    const send = () => el.querySelector<HTMLButtonElement>('.big-mic.is-send')!;
+    expect(send().classList).toContain('is-disabled');
+    send().click();
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenCalledTimes(1);
+    expect(send()).not.toBeNull(); // still there to send later
+    finish();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(send().classList).not.toContain('is-disabled');
+    });
+    send().click();
+    await vi.waitFor(() => expect(api.ask).toHaveBeenCalledTimes(2));
   });
 
   it('offers no rating for a reply that did not come from the backend', async () => {

@@ -324,6 +324,12 @@ export class Assistant implements OnDestroy {
   protected readonly attachments = signal<Attachment[]>([]);
   /** Documents from "Meine Dokumente" for the next question, sent along with the files. */
   protected readonly linked = signal<StoredRef[]>([]);
+  /**
+   * Questions whose answer has not fully arrived. While one is pending nothing more is
+   * sent (recording and typing still work): the next question then goes out with this
+   * one and its answer in the history, and the answers stay in order.
+   */
+  protected readonly answering = signal(0);
   protected readonly canSend = computed(
     () => !!this.draft().trim() || this.attachments().length > 0 || this.linked().length > 0,
   );
@@ -715,6 +721,11 @@ export class Assistant implements OnDestroy {
 
   async sendVoice(): Promise<void> {
     if (this.sending) return;
+    if (this.answering()) {
+      // Not yet: a recording still running is stopped and kept for review, to send later.
+      if (this.recording()) await this.stopRecording();
+      return;
+    }
     this.sending = true;
     const recording = this.recording() ? await this.stopRecording() : this.review();
     this.sending = false;
@@ -758,7 +769,7 @@ export class Assistant implements OnDestroy {
   }
 
   sendText(): void {
-    if (!this.canSend()) return;
+    if (!this.canSend() || this.answering()) return;
     const text = this.draft().trim();
     const attachments = this.attachments();
     const documents = this.linked();
@@ -930,6 +941,15 @@ export class Assistant implements OnDestroy {
    * changed the text), it is typed again from there.
    */
   private async answer(question: Question, voiceId?: number): Promise<void> {
+    this.answering.update((n) => n + 1);
+    try {
+      await this.answerOnce(question, voiceId);
+    } finally {
+      this.answering.update((n) => n - 1);
+    }
+  }
+
+  private async answerOnce(question: Question, voiceId?: number): Promise<void> {
     const aiId = this.nextId++;
     this.messages.update((list) => [
       ...list,

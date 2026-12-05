@@ -962,6 +962,10 @@ mat-icon {
       background: var(--ka-soft);
       color: var(--ka-navy);
     }
+
+    &.is-disabled {
+      opacity: 0.4;
+    }
   }
 
   > span {
@@ -1051,6 +1055,10 @@ mat-icon {
     background: var(--ka-rec);
     border-color: var(--ka-rec);
     color: #fff;
+  }
+
+  &.is-send.is-disabled {
+    opacity: 0.4;
   }
 
   &.is-send {
