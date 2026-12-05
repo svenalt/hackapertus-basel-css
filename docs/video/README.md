@@ -6,16 +6,19 @@ narrator explains what happens, and one page puts both together.
 
 The story is the persona of the challenge: Lea, 18, her first doctor's bill, 9 pm. She
 talks to Salus hands-free (a clarifying question, the calculation, two limits), then logs in
-(her statement from CSS, one typed question) and sends a photo of a second bill. A checklist
-next to the phone has the criteria of the challenge (`docs/css_evaluation.md`) and what the
-app does beyond them; an item is ticked when the recording shows it.
+(her statement from CSS, one typed question) and sends a photo of a second bill.
+
+The words next to the phone are few on purpose: one statement per scene, in plain English,
+that says what the customer or CSS gets from it, and a number or a picture that proves it
+(see "The words on the screen" below). Under them a row of eight dots counts the criteria of
+the challenge (`docs/css_evaluation.md`); a dot is filled when the recording shows the
+criterion, and its name stands next to the row for a moment.
 
 Nothing in the phone is drawn or edited. The answers are those the backend gave during the
 recording, and Salus is heard as the app spoke (Qwen3-TTS). The recordings are shortened
 (waiting time and parts of the answers); the end card says that they are. The video says
 nothing about how long the app took.
-The texts next to the phone and the ticks of the checklist are read from the backend's
-answers. The narrator and the customer are generated voices (OpenAI `gpt-audio-1.5`); the
+The amounts next to the phone and the filled dots are read from the backend's answers. The narrator and the customer are generated voices (OpenAI `gpt-audio-1.5`); the
 end card says so.
 
 ## Files
@@ -112,9 +115,10 @@ uploaded photo from an earlier recording would be part of the next answer.
   so a new recording fits without changes. `play()` shows a piece of a take without sound and
   at any speed, `live()` shows it as recorded, with its sound.
 - **After a new recording**, the page checks that each answer still shows what the texts and
-  the checklist say (a clarifying question, the amounts of the calculation, a source, the
+  the dots say (a clarifying question, the amounts of the calculation, a source, the
   two limits, the amounts read from the statement and from the photo) and stops with a
-  message if not: `expect()` and `tick()` in the page.
+  message if not: `expect()` and `tick()` in the page. `node render.mjs timeline` lists the
+  second at which each criterion is counted.
 - The conversation is recorded with a question about a fever too (`limit2` in
   `narration.json`). The cut leaves it out: in the conversation the backend does not always
   answer it with its fixed handover to the medical advice line. To show it, add it to
@@ -122,7 +126,31 @@ uploaded photo from an earlier recording would be part of the next answer.
 - The model writes some answers anew each time, so their wording differs between recordings.
   Look at `build/takes/<name>/answer-<n>.png` before rendering.
 
-The three scenes without the phone come from [`../pitch_animation.html`](../pitch_animation.html).
-Their numbers: the blind review of 4 December 2026 (`docs/evaluation_metrics.md`), the
-audio run of the 10 CSS recordings (`technical_report.md`, criterion V1), and the sizing
-estimate in `technical_report.md` (Scalability and cost).
+## The words on the screen
+
+Rules for a text next to the phone or in a scene without it:
+
+- One statement per scene, a few words, in plain English. It says what the customer or CSS
+  gets (an exact amount, an answer at 9 pm), not how it is built.
+- A number or a picture proves it. A number that is not in the list below does not go on
+  the screen.
+- Where Salus is better than what a customer or CSS has without it, the scene says so with
+  both numbers: the customer service is closed at 9 pm, Apertus alone answers CHF 300
+  instead of CHF 370, Apertus with a prompt alone passes 6 of the 12 CSS cases.
+- What limits a number stays on the screen in one small line (how many runs, judged by
+  whom, an estimate).
+
+### The numbers
+
+| On the screen | Source |
+| --- | --- |
+| 9 pm, customer service closed | CSS challenge presentation, slide 3 (Lea, 9 pm) and slide 14 (customer service centre Mon–Fri, 8 am–6 pm) |
+| CHF 300, 70, 370, 630; CHF 20 and 390 | The backend's answers in the recordings (`build/data.js`); the page stops if they differ |
+| Apertus alone: CHF 300 | `technical_report.md`, Architecture, One question, step 3 |
+| 0 recommendations in 150 test answers | `technical_report.md`, Evaluation on the test set, V5: 50 cases, 3 runs each |
+| 10 of 12 CSS test cases | `technical_report.md`, Summary: the run of 5 December 2026, cases that pass in all three runs |
+| Apertus with a prompt alone: 6 of 12 | `src/eval/history.csv`, "v1 70B (gateway, prompt only)": one run, stand-in judge |
+| 45 of 45 calculations exact | `technical_report.md`, Evaluation on the test set, CALC |
+| 10 of 10 recordings answered right | `technical_report.md`, Evaluation on the test set, V1: one audio run of an earlier version |
+| 100 % open-weight models, 4 containers | `technical_report.md`, Use of Apertus (the models at runtime) and Reproducibility |
+| Under 0.2 Rappen per question, 1 million customers | `technical_report.md`, Scalability and cost: an estimate for the peak hour |

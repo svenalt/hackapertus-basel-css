@@ -142,6 +142,7 @@ try {
       ...Object.entries(timeline.scenes).map(([scene, at]) => [at, `scene ${scene}`]),
       ...timeline.cues.map((cue) => [cue.at, `  narrator ${cue.file}, ${cue.seconds} s`]),
       ...timeline.clips.map((clip) => [clip.at, `  app      ${clip.file} ${clip.from.toFixed(1)} to ${clip.to.toFixed(1)}`]),
+      ...timeline.shown.map((shown) => [shown.at, `  shown    ${shown.text}`]),
     ];
     for (const [at, text] of lines.sort((a, b) => a[0] - b[0])) console.log(`${at.toFixed(1).padStart(6)} s  ${text}`);
     console.log(`${timeline.duration.toFixed(1).padStart(6)} s  end`);
