@@ -362,11 +362,18 @@ documents only (challenge rule on external services).
    below are skipped. It runs while the numbers are copied; see
    [Questions outside the knowledge base](#questions-outside-the-knowledge-base).
 5. **Answer.** A second call to the model gets the whole knowledge base
-   ([kb/](kb), 26 entries, about 19 000 characters) in its system prompt, decides the
+   ([kb/](kb), 26 entries, about 24 000 characters) in its system prompt, decides the
    behaviour (answer, clarify, refuse, refer) and writes the text, except
    for the steps of a calculation (next point). There is no retrieval step: the knowledge base is small,
    the gateway caches the unchanged prompt prefix, and nothing can be missed
    because a dialect transcript or a French question did not match German text.
+   The reply is checked strictly against its type (`prompts.AnswerReply`): a
+   missing or unknown field, or a number where a text belongs, makes it
+   unusable, and the call gets its second attempt (see "Blank-line output"
+   below). A clarifying question may come with `"text": null` and the
+   question alone in `rueckfrage`; the reply then puts a fixed explanation
+   before it. A cited id that is not a knowledge base entry is dropped, and
+   of the entries cited, the first three are kept.
 6. **Calculation steps in code.** When a bill was split and the behaviour is
    `answer`, the text is not the model's: [explanation.py](explanation.py)
    puts it together from fixed sentences in German, French, Italian and
@@ -666,7 +673,8 @@ Known limits:
 - **Blank-line output.** With the schema enforced by the gateway, Apertus
   sometimes returns only whitespace (4 of 10 questions in the last run). The
   call then repeats with the fields listed in the prompt, which worked every
-  time but adds a second generation.
+  time but adds a second generation. The same second attempt follows an
+  answer reply that does not fit its type (`prompts.AnswerReply`).
 - **Medical handover.** Tried on 4 December 2026 with 13 single questions. The
   7 that ask for medical advice (German, Basel dialect, French, Italian; one
   of them makes the visit to the doctor depend on the deductible) all got the
