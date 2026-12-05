@@ -57,7 +57,33 @@ def test_every_mock_user_can_log_in_and_sees_past_chats(with_mocks):
 
 def test_each_mock_user_has_their_preferred_language(with_mocks):
     languages = {u.insurance_number: client.get("/me", headers=login(u.insurance_number)).json()["preferred_language"] for u in mock.USERS}
-    assert languages == {"1111": "de", "2222": "de", "3333": "de", "4444": "de", "5555": "it"}
+    assert languages == {"1111": "de", "2222": "de", "3333": "fr", "4444": "de", "5555": "it"}
+
+
+def test_a_user_who_chose_italian_has_chats_and_statements_in_italian(with_mocks):
+    headers = login("5555")
+    chats = client.get("/chats", headers=headers).json()
+    questions = [client.get(f"/chats/{c['id']}/messages", headers=headers).json()[0]["text"] for c in chats]
+    assert "Qual è la differenza tra franchigia e aliquota percentuale?" in questions
+    assert "Mi può spiegare questo conteggio?" in questions
+    assert not any("Abrechnung" in q or "Franchise" in q for q in questions)
+    for c in chats:
+        answer = client.get(f"/chats/{c['id']}/messages", headers=headers).json()[1]
+        assert "Franken" not in answer["text"]
+    names = [d["filename"] for d in client.get("/documents", headers=headers).json()]
+    assert names and all(name.startswith("conteggio_prestazioni_") for name in names)
+
+
+def test_a_user_who_chose_french_has_chats_and_statements_in_french(with_mocks):
+    headers = login("3333")
+    chats = client.get("/chats", headers=headers).json()
+    messages = [client.get(f"/chats/{c['id']}/messages", headers=headers).json() for c in chats]
+    questions = [m[0]["text"] for m in messages]
+    assert "Combien me coûte un séjour à l'hôpital?" in questions
+    assert "Combien dois-je payer moi-même sur ce décompte?" in questions
+    assert not any("Franken" in m[1]["text"] or "Abrechnung" in m[0]["text"] for m in messages)
+    names = [d["filename"] for d in client.get("/documents", headers=headers).json()]
+    assert len(names) == 3 and all(name.startswith("decompte_prestations_") for name in names)
 
 
 def test_every_user_has_2_to_5_statements_of_their_own():
@@ -74,8 +100,14 @@ def test_the_voicebot_reads_each_statement_and_arrives_at_its_amounts(invoice):
     printed = statement.read(read.text)
     assert printed is not None
     assert statement.split(printed) is not None
-    assert f"Versicherten-Nr.: {invoice['user']}" in read.text
-    assert "SYNTHETISCHES BEISPIEL" in read.text
+    # In the language of the user the statement is for.
+    number, banner = {
+        "5555": ("N. assicurato", "ESEMPIO SINTETICO"),
+        "3333": ("N° d'assuré", "EXEMPLE SYNTHÉTIQUE"),
+    }.get(invoice["user"], ("Versicherten-Nr.", "SYNTHETISCHES BEISPIEL"))
+    assert f"{number}: {invoice['user']}" in read.text
+    assert banner in read.text
+    assert printed.person == next(u.name for u in mock.USERS if u.insurance_number == invoice["user"])
 
 
 def test_statements_come_from_css_dated_when_they_arrived(with_mocks):

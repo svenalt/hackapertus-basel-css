@@ -30,7 +30,7 @@ class MockUser:
 USERS = [
     MockUser("1111", "Sven", "Sven", "Rheinweg 14", "4058 Basel", Decimal(300)),
     MockUser("2222", "Joaquin", "Joaquin", "Lindenstrasse 7", "3012 Bern", Decimal(1500)),
-    MockUser("3333", "Alba", "Alba", "Museggstrasse 22", "6004 Luzern", Decimal(500)),
+    MockUser("3333", "Alba", "Alba", "Museggstrasse 22", "6004 Luzern", Decimal(500), "fr"),
     MockUser("4444", "Reto", "Reto", "Bahnhofstrasse 31", "8400 Winterthur", Decimal(2500)),
     MockUser("5555", "Daniele", "Daniele", "Rosenbergstrasse 9", "9000 St. Gallen", Decimal(1000), "it"),
 ]

@@ -47,7 +47,7 @@ from auth import password_hash
 from models import Chat, Document, Message, User
 from schemas import Answer
 
-from .conversations import CONVERSATIONS
+from .conversations import conversations
 from .users import PASSWORD, USERS
 
 log = logging.getLogger(__name__)
@@ -60,13 +60,13 @@ def enabled() -> bool:
     return os.environ.get("NO_MOCK_DB", "").strip().lower() in {"", "0", "false", "no"}
 
 
-def _answer(text: str, cited: list[str]) -> Answer:
+def _answer(text: str, cited: list[str], language: str) -> Answer:
     entries = knowledge.entries()
     return Answer(
         text=text,
         type="answer",
-        language="de",
-        sources=pipeline._sources([entries[id] for id in cited if id in entries], "de"),
+        language=language,
+        sources=pipeline._sources([entries[id] for id in cited if id in entries], language),
     )
 
 
@@ -91,19 +91,20 @@ def seed(engine: Engine) -> int:
             )
             session.add(user)
             session.flush()
-            # Two conversations per user, then a chat for each of their statements of benefits.
-            chats = [CONVERSATIONS[n % len(CONVERSATIONS)], CONVERSATIONS[(n + 1) % len(CONVERSATIONS)]]
+            # Two conversations per user in their language, then a chat for each of their statements of benefits.
+            written = conversations(mock.language)
+            chats = [written[n % len(written)], written[(n + 1) % len(written)]]
             for days_ago, turns in zip((9, 4), chats):
-                chat = history.start_chat(session, user, str(uuid.uuid4()), turns[0][0], "de")
+                chat = history.start_chat(session, user, str(uuid.uuid4()), turns[0][0], mock.language)
                 for question, text, cited in turns:
                     history.save_exchange(
-                        session, user, chat, question=question, input_type="text", language="de",
-                        answer=_answer(text, cited),
+                        session, user, chat, question=question, input_type="text", language=mock.language,
+                        answer=_answer(text, cited, mock.language),
                     )
                 _backdate(session, chat, timedelta(days=days_ago))
             statements = sorted(invoices.get(number, []), key=lambda invoice: invoice["issued"])
             for k, invoice in enumerate(statements):
-                _statement(session, user, invoice, asked=k < len(statements) - 1)
+                _statement(session, user, invoice, asked=k < len(statements) - 1, language=mock.language)
             added += 1
         session.commit()
     if added:
@@ -111,7 +112,7 @@ def seed(engine: Engine) -> int:
     return added
 
 
-def _statement(session: Session, user: User, invoice: dict, asked: bool) -> None:
+def _statement(session: Session, user: User, invoice: dict, asked: bool, language: str) -> None:
     """A statement of benefits CSS sent the user; asked: with a chat about it and the voicebot's answer."""
     path = FILES / invoice["file"]
     data = path.read_bytes()
@@ -142,10 +143,10 @@ def _statement(session: Session, user: User, invoice: dict, asked: bool) -> None
     session.flush()
     if not asked:
         return
-    chat = history.start_chat(session, user, str(uuid.uuid4()), invoice["question"], "de")
+    chat = history.start_chat(session, user, str(uuid.uuid4()), invoice["question"], language)
     history.save_exchange(
-        session, user, chat, question=invoice["question"], input_type="text", language="de",
-        answer=_answer(explanation.steps(share, "de"), ["franchise", "selbstbehalt"]),
+        session, user, chat, question=invoice["question"], input_type="text", language=language,
+        answer=_answer(explanation.steps(share, language), ["franchise", "selbstbehalt"], language),
         documents=[document],
     )
     # Asked a few days after the statement arrived, at 10:00.

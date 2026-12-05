@@ -9,6 +9,7 @@ import {
 import { routes } from './app.routes';
 import { I18n } from './i18n/i18n';
 import { I18nTitleStrategy } from './i18n/title-strategy';
+import { Auth } from './shared/auth';
 import { assistantEntry } from './shared/help-sheet/help-sheet';
 
 export type TransitionKind = 'ka-vt-open' | 'ka-vt-close' | 'ka-vt-fade';
@@ -40,6 +41,8 @@ function markTransition({ transition, from, to }: ViewTransitionInfo): void {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // A saved login sets the language from the start (Auth).
+    provideAppInitializer(() => void inject(Auth)),
     provideRouter(
       routes,
       // A back press the assistant uses itself (see stepBackBeforeLeaving) keeps the

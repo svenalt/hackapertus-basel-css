@@ -13,8 +13,8 @@ export const de = {
   'title.settings': 'CSS · Einstellungen',
 
   // Login screen
+  'language.choose': 'Sprache wählen',
   'welcome.help': 'Hilfe und Kontakt',
-  'welcome.language': 'Sprache',
   'welcome.title': 'Willkommen zurück',
   'welcome.login': 'Login',
   'welcome.register': 'Noch nicht registriert?',
@@ -59,6 +59,7 @@ export const de = {
   'register.repeatRequired': 'Bitte wiederholen Sie das Passwort.',
   'register.mismatch': 'Die Passwörter stimmen nicht überein.',
   'register.submit': 'Konto erstellen',
+  'register.language': 'Ihre bevorzugte Sprache: {language}. Sie können sie später in den Einstellungen ändern.',
   'register.toLogin': 'Schon registriert? Zum Login',
   'register.taken': 'Für diese Versicherten-Nummer oder E-Mail-Adresse gibt es schon ein Konto.',
   'register.failed': 'Die Registrierung ist im Moment nicht möglich. Bitte prüfen Sie Ihre Angaben oder versuchen Sie es später noch einmal.',

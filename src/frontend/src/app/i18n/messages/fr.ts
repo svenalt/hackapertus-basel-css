@@ -12,8 +12,8 @@ export const fr: Messages = {
   'title.settings': 'CSS · Paramètres',
 
   // Login screen
+  'language.choose': 'Choisir la langue',
   'welcome.help': 'Aide et contact',
-  'welcome.language': 'Langue',
   'welcome.title': 'Bienvenue',
   'welcome.login': 'Connexion',
   'welcome.register': 'Pas encore enregistré ?',
@@ -58,6 +58,7 @@ export const fr: Messages = {
   'register.repeatRequired': 'Veuillez répéter le mot de passe.',
   'register.mismatch': 'Les mots de passe ne correspondent pas.',
   'register.submit': 'Créer le compte',
+  'register.language': 'Votre langue préférée : {language}. Vous pourrez la modifier plus tard dans les paramètres.',
   'register.toLogin': 'Déjà enregistré ? Connexion',
   'register.taken': 'Il existe déjà un compte pour ce numéro d’assuré ou cette adresse e-mail.',
   'register.failed': 'L’inscription n’est pas possible pour le moment. Veuillez vérifier vos données ou réessayer plus tard.',
