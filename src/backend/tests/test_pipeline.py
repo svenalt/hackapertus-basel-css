@@ -9,10 +9,13 @@ from pathlib import Path
 
 import pytest
 
+import combine
 import explanation
 import knowledge
+import llm
 import pipeline
 import prompts
+import statement
 from schemas import Turn
 
 ENTRY = """---
@@ -362,9 +365,12 @@ def test_answer_language_is_that_of_the_question_and_the_app_language_is_a_hint(
     assert "APP-SPRACHE: de" in calls[0]["user"]
 
 
+FRENCH_QUESTION = "Qu'est-ce que la franchise et est-ce que je dois la payer ?"
+
+
 def test_sources_come_from_the_knowledge_base_in_the_question_language(kb, monkeypatch):
     fake_llm(monkeypatch, reply("La quote-part…", ["selbstbehalt", "selbstbehalt", "unfall"], sprache="fr"))
-    result = ask()
+    result = ask(FRENCH_QUESTION)
     assert [source.url for source in result.sources] == ["https://example.org/fr/selbstbehalt"]
     assert result.sources[0].title == "Selbstbehalt (KVV Art. 103)"
     assert result.sources[0].id == "selbstbehalt"  # what the evaluation compares with the entries a case requires
@@ -388,7 +394,7 @@ def test_answer_without_a_source_is_named_as_such(kb, monkeypatch):
 
 def test_answer_names_its_sources_and_each_source_its_publisher(kb, monkeypatch):
     fake_llm(monkeypatch, reply("La franchise est un montant annuel fixe.", ["franchise", "selbstbehalt"], sprache="fr"))
-    result = ask()
+    result = ask(FRENCH_QUESTION)
     # Both test entries link to example.org, which is named once; a host nobody is listed for names itself.
     assert result.text == "La franchise est un montant annuel fixe. Source : example.org."
     assert [source.publisher for source in result.sources] == ["example.org", "example.org"]
@@ -545,7 +551,21 @@ def test_text_null_of_a_clarifying_question_is_not_read_out(kb, monkeypatch):
 
 def test_clarifying_question_is_added_when_the_model_gives_none(kb, monkeypatch):
     fake_llm(monkeypatch, reply("Cela dépend de votre franchise.", antwortart="rueckfrage", sprache="fr"))
-    assert ask().text.endswith("combien avez-vous déjà payé vous-même cette année ?")
+    assert ask(FRENCH_QUESTION).text.endswith("combien avez-vous déjà payé vous-même cette année ?")
+
+
+def test_the_question_settles_the_language_the_model_reports(kb, monkeypatch):
+    # With APP-SPRACHE "en", the model answered a German question in German and reported "en":
+    # the sentence naming the sources came in English after a German text.
+    fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag.", sprache="en"))
+    result = ask("Was ist der Unterschied zwischen Franchise und Selbstbehalt?", language="en")
+    assert result.language == "de"
+    assert result.text == "Die Franchise ist ein fester Jahresbetrag. Quelle: example.org."
+
+
+def test_a_reply_without_words_keeps_the_language_the_model_reports(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("La franchise est un montant annuel fixe.", sprache="fr"), numbers())
+    assert ask("300", language="fr").language == "fr"
 
 
 def test_invented_number_twice_in_an_answer_becomes_a_handover(kb, monkeypatch):
@@ -1548,14 +1568,26 @@ def streamed(text: str, antwortart="erklaeren", quellen='["franchise"]') -> list
 TWO_SENTENCES = "Die Franchise ist ein fester Jahresbetrag. Danach folgt der Selbstbehalt."
 
 
+def pieces(shown: list):
+    """A preview callback that keeps the pieces of text; the language comes with each one."""
+    return lambda piece, language: shown.append(piece)
+
+
 def test_preview_hands_on_each_sentence_once_it_is_complete(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
     shown = []
-    result = ask(preview=shown.append)
+    result = ask(preview=pieces(shown))
     assert shown == ["Die Franchise ist ein fester Jahresbetrag.", " Danach folgt der Selbstbehalt."]
     assert result.text == TWO_SENTENCES + SOURCE  # what was handed on is the start of the answer
     assert result.guardrails == []
 
+
+def test_preview_says_which_language_the_answer_is_in(kb, monkeypatch):
+    # The app greets in that language before the answer has ended (assistant.ts).
+    streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
+    languages = []
+    ask(preview=lambda piece, language: languages.append(language))
+    assert languages == ["de", "de"]
 
 
 # The phone call asks for the short spoken format (spoken=True): the answer type and the
@@ -1589,7 +1621,7 @@ def test_spoken_answer_asks_for_the_short_format(kb, monkeypatch):
 def test_spoken_answer_is_previewed_and_checked_like_any_other(kb, monkeypatch):
     streaming_gateway(monkeypatch, spoken_streamed(TWO_SENTENCES))
     shown = []
-    result = ask_spoken(shown.append)
+    result = ask_spoken(pieces(shown))
     assert shown == ["Die Franchise ist ein fester Jahresbetrag.", " Danach folgt der Selbstbehalt."]
     assert result.text == TWO_SENTENCES + SOURCE
     assert [source.id for source in result.sources] == ["franchise"]
@@ -1605,14 +1637,14 @@ def test_spoken_answer_without_a_source_is_handed_over(kb, monkeypatch):
 
 def test_answer_is_the_same_with_and_without_a_preview(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
-    assert ask(preview=lambda piece: None) == ask()
+    assert ask(preview=lambda piece, language: None) == ask()
 
 
 def test_preview_comes_before_the_answer_call_has_ended(kb, monkeypatch):
     pieces = streamed(TWO_SENTENCES)
     _, read = streaming_gateway(monkeypatch, pieces)
     read_at = []
-    ask(preview=lambda piece: read_at.append(len(read)))
+    ask(preview=lambda piece, language: read_at.append(len(read)))
     assert read_at[0] < read_at[1] < len(pieces)
 
 
@@ -1621,7 +1653,7 @@ def test_preview_decodes_what_the_model_escaped(kb, monkeypatch, dash, size):
     text = 'Die Franchise heisst auch "Jahresfranchise".\nSie gilt pro Kalenderjahr – für alle.'
     streaming_gateway(monkeypatch, in_pieces("".join(streamed(text)).replace("–", dash), size))
     shown = []
-    result = ask(preview=shown.append)
+    result = ask(preview=pieces(shown))
     assert "".join(shown) == text
     assert result.text.startswith(text)
 
@@ -1638,7 +1670,7 @@ def test_preview_ends_at_the_first_sentence_that_fails_a_check(kb, monkeypatch, 
     first = "Die Franchise ist ein fester Jahresbetrag."
     streaming_gateway(monkeypatch, streamed(f"{first} {second} Der Selbstbehalt folgt danach."))
     shown = []
-    result = ask("Was ist die Franchise? Es gibt eine von 2500 Franken.", preview=shown.append)
+    result = ask("Was ist die Franchise? Es gibt eine von 2500 Franken.", preview=pieces(shown))
     assert shown == [first]
     assert result.guardrails  # the check stepped in on the finished answer as before
     assert second not in result.text
@@ -1647,7 +1679,7 @@ def test_preview_ends_at_the_first_sentence_that_fails_a_check(kb, monkeypatch, 
 def test_no_preview_of_a_reply_to_a_request_for_a_recommendation(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed("Das hängt von Ihren Gesundheitskosten ab. Mehr dazu weiss der Kundenservice.", "keine_empfehlung"))
     shown = []
-    assert ask(QUESTION_7, preview=shown.append).type == "refuse"
+    assert ask(QUESTION_7, preview=pieces(shown)).type == "refuse"
     assert shown == []
 
 
@@ -1655,14 +1687,14 @@ def test_no_preview_with_a_bill(kb, monkeypatch):
     text = "Wie viel Franchise ist dieses Jahr schon angerechnet?"
     numbers_then_stream(monkeypatch, numbers(1000, 300), answer_pieces(f"Dazu fehlt mir eine Angabe. {text}", "rueckfrage"))
     shown = []
-    assert ask(QUESTION_2, preview=shown.append).type == "clarify"
+    assert ask(QUESTION_2, preview=pieces(shown)).type == "clarify"
     assert shown == []
 
 
 def test_no_preview_of_the_word_that_stands_for_the_calculation_steps(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(explanation.MARKER))
     shown = []
-    ask(preview=shown.append)
+    ask(preview=pieces(shown))
     assert shown == []
 
 
@@ -1676,9 +1708,9 @@ def test_preview_does_not_go_on_with_a_second_draft(kb, monkeypatch):
             assert early(text) is None
         return None, {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
 
-    monkeypatch.setattr(pipeline, "_stream", stream)
+    monkeypatch.setattr(llm, "_stream", stream)  # the gateway call lives in llm.py
     shown = []
-    result = ask(preview=shown.append)
+    result = ask(preview=pieces(shown))
     assert result.guardrails == ["invented_numbers_rewritten"]
     assert "".join(shown) == TWO_SENTENCES  # of the first draft; the answer is the second and replaces it
     assert result.text == "Die Franchise zahlen Sie selbst. Danach folgt der Selbstbehalt." + SOURCE
@@ -1687,7 +1719,7 @@ def test_preview_does_not_go_on_with_a_second_draft(kb, monkeypatch):
 def test_answer_without_a_source_replaces_what_was_handed_on(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(TWO_SENTENCES, quellen="[]"))
     shown = []
-    result = ask(preview=shown.append)
+    result = ask(preview=pieces(shown))
     assert result.guardrails == ["no_source"]
     assert shown and not result.text.startswith("".join(shown))
 
@@ -1727,6 +1759,156 @@ def test_answer_reply_of_the_phone_call_has_only_the_spoken_fields():
     found = prompts.AnswerReply.model_validate(spoken, context={"labels": {"franchise"}})
     assert (found.naechster_schritt, found.unsicherheit) == (None, None)
     assert found.text == "Die Franchise ist ein fester Jahresbetrag."
+
+
+# --- Several documents in one question (combine.py) -------------------------------------
+
+SECOND_STATEMENT = """\
+Versicherte Person: Anna Beispiel
+Behandlung: 02.12.2026
+Total 300.00 0.00 30.00 270.00
+Ihr Anteil in dieser Abrechnung: CHF 30.00
+Vergütung durch Ihre Krankenversicherung: CHF 270.00
+Franchise im Kalenderjahr 2026: CHF 500.00 von CHF 500.00 ausgeschöpft
+Selbstbehalt im Kalenderjahr 2026: CHF 100.00 von max. CHF 700.00
+"""
+
+
+def ask_several(question, documents, history=()):
+    """pipeline.answer with several documents."""
+    turns = [Turn(role=role, text=text) for role, text in history]
+    return asyncio.run(pipeline.answer(question, None, None, turns, None, documents=documents))
+
+
+def fake_several(monkeypatch, answer: dict, extracted: dict[str, dict]) -> list[dict]:
+    """The number extraction gives extracted[key] for the document whose text holds key; the answer call answer."""
+    calls = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        calls.append({"name": name, "user": user})
+        if name == "zahlen":
+            return next(value for key, value in extracted.items() if key in user)
+        return parse(answer) if parse else answer
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    return calls
+
+
+def document_numbers(rechnung, franchise=None, angerechnet=None, unsicher=()):
+    return {
+        **numbers(rechnung, franchise, angerechnet),
+        "rechnung_laut_dokument_chf": rechnung,
+        "rechnung_herkunft": "dokument",
+        "franchise_herkunft": None,
+        "unsicher": list(unsicher),
+        "sprache": "de",
+    }
+
+
+def test_two_statements_are_added_up_in_code(kb, monkeypatch):
+    calls = fake_several(monkeypatch, reply("RECHENWEG"), {})
+    result = ask_several("Was muss ich von diesen Abrechnungen selbst zahlen?", [STATEMENT, SECOND_STATEMENT])
+    assert [call["name"] for call in calls] == ["antwort"]  # statements are read in code
+    assert "BERECHNUNG ÜBER MEHRERE DOKUMENTE" in calls[0]["user"]
+    assert "--- Dokument 2 von 2 ---" in calls[0]["user"]
+    assert result.type == "answer"
+    assert result.text.startswith(
+        "Dokument 1, Kosten von 1'200 Franken: davon 500 Franken Franchise und 70 Franken Selbstbehalt. "
+        "Sie zahlen 570 Franken, die Versicherung übernimmt 630 Franken."
+    )
+    assert "Abrechnung für die Behandlung vom 02.12.2026, Kosten von 300 Franken" in result.text
+    assert "Zusammen zahlen Sie 600 Franken, die Versicherung übernimmt 900 Franken." in result.text
+    assert result.calculation is None  # Calculation describes one bill
+    assert result.uncertainty.startswith("Die Berechnung gilt für ambulante Behandlungen")
+
+
+def test_two_bills_carry_the_deductible_over(kb, monkeypatch):
+    calls = fake_several(
+        monkeypatch,
+        reply("Sie zahlen 400 Franken."),  # the model's own sum is not used
+        {"Arzt A": document_numbers(200, franchise=300), "Arzt B": document_numbers(200, franchise=300)},
+    )
+    result = ask_several(
+        "Meine Franchise ist 300 Franken. Was zahle ich für diese zwei Rechnungen?",
+        ["Rechnung Arzt A, Total CHF 200.00", "Rechnung Arzt B, Total CHF 200.00"],
+    )
+    assert [call["name"] for call in calls] == ["zahlen", "zahlen", "antwort"]
+    assert "Zusammen zahlen Sie 310 Franken, die Versicherung übernimmt 90 Franken." in result.text
+    assert "400" not in result.text
+
+
+def test_a_bill_and_its_statement_count_once(kb, monkeypatch):
+    fake_several(monkeypatch, reply("RECHENWEG"), {"Praxis": document_numbers(1200)})
+    result = ask_several("Was zahle ich?", ["Rechnung Praxis, Total CHF 1'200.00", STATEMENT])
+    assert "Dokument 1 ist schon in Dokument 2 enthalten und zählt nur einmal." in result.text
+    assert "Zusammen zahlen Sie 570 Franken" in result.text
+
+
+def test_an_uncertain_amount_on_one_of_the_documents_is_asked_about(kb, monkeypatch):
+    calls = fake_several(
+        monkeypatch,
+        reply("RECHENWEG"),
+        {"Arzt A": document_numbers(245.3, franchise=300, unsicher=["rechnung_chf"]), "Arzt B": document_numbers(200, franchise=300)},
+    )
+    result = ask_several(
+        "Meine Franchise ist 300 Franken. Was zahle ich?",
+        ["Foto Arzt A, Total CHF 245.30", "Rechnung Arzt B, Total CHF 200.00"],
+    )
+    assert result.type == "clarify"
+    assert "245.30" in result.text
+    assert "antwort" not in [call["name"] for call in calls]
+
+
+def test_bills_without_a_deductible_are_not_calculated(kb, monkeypatch):
+    asked = "Wie hoch ist Ihre Franchise?"
+    fake_several(
+        monkeypatch,
+        reply("Das hängt von Ihrer Franchise ab.", antwortart="rueckfrage", rueckfrage=asked),
+        {"Arzt A": document_numbers(200), "Arzt B": document_numbers(300)},
+    )
+    result = ask_several(
+        "Was zahle ich für diese Rechnungen?", ["Rechnung Arzt A, Total CHF 200.00", "Rechnung Arzt B, Total CHF 300.00"]
+    )
+    assert result.type == "clarify"
+    # main's fixed question (v2.7) asks for the deductible, the bill and what was paid, in place of the model's.
+    assert "Wie hoch ist Ihre Franchise" in result.text and result.text.endswith("?")
+
+
+def test_statements_of_two_people_are_not_added_up(kb, monkeypatch):
+    lea = SECOND_STATEMENT.replace("Anna Beispiel", "Lea Beispiel")
+    fake_several(monkeypatch, reply("RECHENWEG"), {})
+    result = ask_several("Was zahlen wir?", ["Versicherte Person: Anna Beispiel\n" + STATEMENT, lea])
+    assert result.text.startswith("Die Abrechnungen gehören zu verschiedenen versicherten Personen.")
+    assert "Zusammen" not in result.text
+
+
+TWO_STATEMENTS = combine.combine(
+    [combine.Item(printed=statement.read(STATEMENT)), combine.Item(printed=statement.read(SECOND_STATEMENT))]
+)
+
+
+def test_a_follow_up_that_explains_an_amount_of_one_document_gets_the_breakdown_again(kb, monkeypatch):
+    first = combine.steps(TWO_STATEMENTS, "de")
+    fake_several(
+        monkeypatch,
+        reply("Bei Dokument 1 zahlen Sie mehr, weil die Franchise schon erreicht war: nur 70 Franken Selbstbehalt."),
+        {},
+    )
+    result = ask_several(
+        "Warum zahle ich beim ersten Dokument mehr?",
+        [STATEMENT, SECOND_STATEMENT],
+        history=[("user", "Was zahle ich?"), ("assistant", first)],
+    )
+    assert result.text.startswith("Dokument 1, Kosten von 1'200 Franken: davon 500 Franken Franchise")
+
+
+def test_a_follow_up_about_something_else_is_answered_by_the_model(kb, monkeypatch):
+    first = combine.steps(TWO_STATEMENTS, "de")
+    fake_several(monkeypatch, reply("Die Franchise ist der feste Jahresbetrag, den Sie selbst zahlen."), {})
+    result = ask_several(
+        "Was ist eine Franchise?", [STATEMENT, SECOND_STATEMENT], history=[("user", "Was zahle ich?"), ("assistant", first)]
+    )
+    assert result.text.startswith("Die Franchise ist der feste Jahresbetrag")
 
 
 def test_insurance_number_in_the_question_gets_the_privacy_note(kb, monkeypatch):

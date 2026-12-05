@@ -109,7 +109,7 @@ describe('Assistant', () => {
     expect(el.querySelector('.controls')?.textContent).toContain('Type');
   });
 
-  it('shows the compact row while the field has focus, and sends a typed question', async () => {
+  it('shows the compact row while typing, also with the keyboard closed, and sends a typed question', async () => {
     const { harness, el } = await open();
     leftButton(el).click();
     // Focused within the tap itself, so phones open the keyboard.
@@ -132,15 +132,16 @@ describe('Assistant', () => {
 
     expect(api.ask).toHaveBeenCalledWith({ text: 'Was ist eine Franchise?' }, expect.anything());
 
-    // A tap in the chat closes the keyboard: the full dock is back, without the field.
+    // A tap in the chat closes the keyboard; text input stays, in the compact row.
+    el.querySelector<HTMLInputElement>('#ka-draft')!.focus();
     el.querySelector('.body')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await harness.fixture.whenStable();
-    expect(el.querySelector('#ka-draft')).toBeNull();
-    leftButton(el).click();
-    await harness.fixture.whenStable();
+    expect(document.activeElement?.id).not.toBe('ka-draft');
+    expect(el.querySelector('.text-row.is-typing #ka-draft')).not.toBeNull();
+    expect(el.querySelector('.dock .controls')).toBeNull();
 
-    // Focus elsewhere (keyboard closed): the full dock is back, without the field.
-    el.querySelector<HTMLInputElement>('#ka-draft')!.blur();
+    // The microphone in the row goes back to voice: the full dock, without the field.
+    el.querySelector<HTMLButtonElement>('.text-row .to-voice')!.click();
     await harness.fixture.whenStable();
     expect(el.querySelector('.dock .big-mic')).not.toBeNull();
     expect(el.querySelector('#ka-draft')).toBeNull();
@@ -148,7 +149,7 @@ describe('Assistant', () => {
     expect(el.querySelector('.user-text')?.textContent).toContain('Was ist eine Franchise?');
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Salut! Eine Antwort.');
+      expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Grüezi! Eine Antwort.');
     });
     expect(el.querySelector('.ai .avatar app-salus-glyph')).not.toBeNull();
 
@@ -218,14 +219,15 @@ describe('Assistant', () => {
     el.querySelector<HTMLButtonElement>('button.send')!.click();
     const answer = () => {
       harness.fixture.detectChanges();
-      return el.querySelector('.ai .bubble.bot:not(.working) p')?.textContent?.trim();
+      // What is typed on screen; the text for screen readers is beside it.
+      return el.querySelector('.ai .bubble.bot:not(.working) p > [aria-hidden="true"]')?.textContent?.trim();
     };
     return { el, answer, finish: (reply: Reply) => finish(reply) };
   }
 
   it('types the first sentences while the backend still writes the answer', async () => {
     const { el, answer, finish } = await askWithPreview(['Zuerst die Franchise.', ' Dann 10 %.']);
-    await vi.waitFor(() => expect(answer()).toBe('Salut! Zuerst die Franchise. Dann 10 %.'));
+    await vi.waitFor(() => expect(answer()).toBe('Grüezi! Zuerst die Franchise. Dann 10 %.'));
     // More is to come: no working line any more, the caret stays, nothing below the text yet.
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(el.querySelector('.bubble.working')).toBeNull();
@@ -233,6 +235,8 @@ describe('Assistant', () => {
     expect(el.querySelector('.ai .avatar.glow')).not.toBeNull();
     expect(el.querySelector('.ka-rating')).toBeNull();
     expect(el.querySelector('.sources')).toBeNull();
+    // Screen readers get nothing yet: a check can still replace the preview.
+    expect(el.querySelector('.ai .bubble.bot .ka-sr-only')).toBeNull();
     finish({
       transcript: 'Was zahle ich?',
       answer: 'Zuerst die Franchise. Dann 10 %. Quelle: CSS.',
@@ -243,16 +247,19 @@ describe('Assistant', () => {
       turnId: 'turn-1',
     });
     await vi.waitFor(() => {
-      expect(answer()).toBe('Salut! Zuerst die Franchise. Dann 10 %. Quelle: CSS.');
+      expect(answer()).toBe('Grüezi! Zuerst die Franchise. Dann 10 %. Quelle: CSS.');
       expect(el.querySelector('.ka-rating')).not.toBeNull();
     });
     expect(el.querySelector('.sources a.source')).not.toBeNull();
     expect(el.querySelector('.ai .bubble.bot .caret')).toBeNull();
+    expect(el.querySelector('.ai .bubble.bot .ka-sr-only')?.textContent).toBe(
+      'Grüezi! Zuerst die Franchise. Dann 10 %. Quelle: CSS.',
+    );
   });
 
   it('shows the next step and the limits below an answer once its text is written out', async () => {
     const { el, answer, finish } = await askWithPreview(['Sie zahlen 370 Franken.']);
-    await vi.waitFor(() => expect(answer()).toBe('Salut! Sie zahlen 370 Franken.'));
+    await vi.waitFor(() => expect(answer()).toBe('Grüezi! Sie zahlen 370 Franken.'));
     expect(el.querySelector('.ka-notes')).toBeNull();
     finish({
       transcript: 'Was zahle ich?',
@@ -275,7 +282,7 @@ describe('Assistant', () => {
       'Vereinfachtes Beispiel. Der Höchstbetrag gilt für Erwachsene.',
     );
     // The answer itself is still the first paragraph of the bubble.
-    expect(answer()).toBe('Salut! Sie zahlen 370 Franken.');
+    expect(answer()).toBe('Grüezi! Sie zahlen 370 Franken.');
   });
 
   it('shows no notes below an answer that has none', async () => {
@@ -293,7 +300,7 @@ describe('Assistant', () => {
 
   it('replaces what it typed when a check changed the answer', async () => {
     const { answer, finish } = await askWithPreview(['Zuerst die Franchise von 300 Franken.']);
-    await vi.waitFor(() => expect(answer()).toBe('Salut! Zuerst die Franchise von 300 Franken.'));
+    await vi.waitFor(() => expect(answer()).toBe('Grüezi! Zuerst die Franchise von 300 Franken.'));
     finish({
       transcript: 'Was zahle ich?',
       answer: 'Zuerst zahlen Sie die Franchise. Fragen Sie den Kundenservice.',
@@ -303,11 +310,11 @@ describe('Assistant', () => {
     });
     // Typed again from where the two differ, not from the greeting.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(answer()).toMatch(/^Salut! Zuerst(?! die)/);
+    expect(answer()).toMatch(/^Grüezi! Zuerst(?! die)/);
     expect(answer()).not.toContain('300');
     await vi.waitFor(() =>
       expect(answer()).toBe(
-        'Salut! Zuerst zahlen Sie die Franchise. Fragen Sie den Kundenservice.',
+        'Grüezi! Zuerst zahlen Sie die Franchise. Fragen Sie den Kundenservice.',
       ),
     );
   });
@@ -438,7 +445,7 @@ describe('Assistant', () => {
       harness.fixture.detectChanges();
       expect(el.querySelector('.ka-read-aloud')?.textContent).toContain('Vorlesen stoppen');
     });
-    expect(speech.speak).toHaveBeenCalledWith('Salut! Eine Antwort.');
+    expect(speech.speak).toHaveBeenCalledWith('Grüezi! Eine Antwort.');
     harness.fixture.destroy();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:antwort');
     vi.restoreAllMocks();
@@ -682,6 +689,75 @@ describe('Assistant', () => {
     expect(lastToast()).toContain('Die Bewertung konnte nicht gesendet werden');
   });
 
+  async function ask(harness: RouterTestingHarness, el: HTMLElement, text: string) {
+    if (!el.querySelector('#ka-draft')) await switchToText(harness, el);
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+  }
+  const answers = (el: HTMLElement) =>
+    [...el.querySelectorAll('.ai .bubble.bot:not(.working) p')].map((p) => p.textContent?.trim());
+
+  it('greets in the language of the app', async () => {
+    TestBed.inject(I18n).lang.set('fr');
+    const { harness, el } = await open();
+    await ask(harness, el, 'Qu’est-ce qu’une franchise ?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)).toEqual(['Bonjour! Eine Antwort.']);
+    });
+  });
+
+  it('greets in the language of the answer, which follows the question, not the app', async () => {
+    TestBed.inject(I18n).lang.set('en');
+    api.ask.mockImplementationOnce(async (_question, progress) => {
+      progress?.text?.('Eine Antwort.', 'de');
+      return { transcript: 'Was ist eine Franchise?', answer: 'Eine Antwort.', sources: [], offerHotline: false, language: 'de' };
+    });
+    const { harness, el } = await open();
+    await ask(harness, el, 'Was ist eine Franchise?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)[0]).toMatch(/^Grüezi! Eine Antwort\./);
+    });
+  });
+
+  it('greets in the language of a finished answer that came without a preview', async () => {
+    TestBed.inject(I18n).lang.set('en');
+    api.ask.mockResolvedValueOnce({
+      transcript: 'Che cos’è la franchigia?',
+      answer: 'Una risposta.',
+      sources: [],
+      offerHotline: false,
+      language: 'it',
+    });
+    const { harness, el } = await open();
+    await ask(harness, el, 'Che cos’è la franchigia?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)[0]).toMatch(/^Buongiorno! Una risposta\./);
+    });
+  });
+
+  it('does not greet in front of an error, and greets the next answer instead', async () => {
+    api.ask.mockRejectedValueOnce(new Error('POST /ask failed with 502'));
+    const { harness, el } = await open();
+    await ask(harness, el, 'Was ist eine Franchise?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)).toEqual([
+        'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
+      ]);
+    });
+    await ask(harness, el, 'Was ist eine Franchise?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)[1]).toBe('Grüezi! Eine Antwort.');
+    });
+  });
+
   it('offers no rating for a reply that did not come from the backend', async () => {
     api.ask.mockRejectedValueOnce(new Error('POST /ask failed with 502'));
     const { harness, el } = await open();
@@ -698,26 +774,19 @@ describe('Assistant', () => {
     expect(el.querySelector('.ka-rating')).toBeNull();
   });
 
-  it('goes back from text input to voice only, without leaving', async () => {
+  it('leaves from text input with one tap on the back arrow', async () => {
     const { harness, el } = await open();
     await switchToText(harness, el);
     el.querySelector<HTMLButtonElement>('button.back')!.click();
-    await vi.waitFor(async () => {
-      await harness.fixture.whenStable();
-      expect(el.querySelector('#ka-draft')).toBeNull();
-    });
-    expect(TestBed.inject(Router).url).toBe('/assistent');
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 
-  it('turns a browser back press in text input into a step back', async () => {
+  it('lets a browser back press in text input leave the page', async () => {
     const { harness, el } = await open();
     await switchToText(harness, el);
     const left = await TestBed.inject(Router).navigateByUrl('/');
-    expect(left).toBe(false);
-    await vi.waitFor(async () => {
-      await harness.fixture.whenStable();
-      expect(el.querySelector('#ka-draft')).toBeNull();
-    });
+    expect(left).toBe(true);
   });
 
   it('leaves to the login screen when there is nothing to step back from', async () => {
@@ -778,5 +847,118 @@ describe('recorder helpers', () => {
     expect(micErrorOf({ name: 'NotFoundError' })).toBe('nodevice');
     expect(micErrorOf({ name: 'NotReadableError' })).toBe('busy');
     expect(micErrorOf(new Error('?'))).toBe('unsupported');
+  });
+});
+
+describe('Assistant, stored chat', () => {
+  const stored = [
+    {
+      id: 1,
+      role: 'user',
+      text: 'Was muss ich zahlen?',
+      input_type: 'text',
+      answer: null,
+      documents: [{ id: 7, filename: 'rechnung.pdf' }],
+    },
+    { id: 2, role: 'assistant', text: 'Sie zahlen 200 Franken.', input_type: null, answer: { type: 'answer' }, documents: [] },
+  ];
+  let api: { ask: ReturnType<typeof vi.fn>; newConversation: ReturnType<typeof vi.fn>; openChat: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    localStorage.setItem('css.auth', JSON.stringify({ token: 'tok', user: { id: 1 } }));
+    api = { ask: vi.fn(), newConversation: vi.fn(), openChat: vi.fn(async () => stored) };
+    micPermissionIs('prompt');
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: AssistantApi, useValue: api }],
+    });
+    TestBed.inject(I18n).lang.set('de');
+  });
+
+  afterEach(() => localStorage.clear());
+
+  it('shows the messages of the chat in the link, with its document', async () => {
+    const harness = await RouterTestingHarness.create('/assistent?chat=chat-1');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const el = harness.routeNativeElement as HTMLElement;
+    expect(api.openChat).toHaveBeenCalledWith('chat-1');
+    expect(el.querySelector('.bubble.user')?.textContent).toContain('Was muss ich zahlen?');
+    expect(el.querySelector('.bubble.bot')?.textContent).toContain('Sie zahlen 200 Franken.');
+    expect(el.querySelector('.user-text .file-chip')?.textContent).toContain('rechnung.pdf');
+    // Already there when the chat opens: no entrance animation.
+    expect(el.querySelector('.user-text')?.classList).not.toContain('bubble-now');
+    expect(el.querySelector('.ai')?.classList).not.toContain('ai-in');
+  });
+
+  it('does not greet again when a reopened chat goes on', async () => {
+    api.ask.mockResolvedValueOnce({ transcript: 'Und danach?', answer: 'Danach 10 %.', sources: [], offerHotline: false });
+    const harness = await RouterTestingHarness.create('/assistent?chat=chat-1');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const el = harness.routeNativeElement as HTMLElement;
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Und danach?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      const texts = [...el.querySelectorAll('.bubble.bot:not(.working) p')].map((p) => p.textContent?.trim());
+      // The text is in the bubble twice: once typed out, once whole for screen readers.
+      expect(texts.at(-1)).toMatch(/^Danach 10 %\./);
+    });
+  });
+
+  it('opens no stored chat when logged out', async () => {
+    localStorage.clear();
+    await RouterTestingHarness.create('/assistent?chat=chat-1');
+    expect(api.openChat).not.toHaveBeenCalled();
+  });
+
+  it('asks about a document from "Meine Dokumente" by its id', async () => {
+    const statement = {
+      id: 8,
+      origin: 'insurer',
+      filename: 'leistungsabrechnung.pdf',
+      content_type: 'application/pdf',
+      size_bytes: 2048,
+      chat_id: null,
+      chat_title: null,
+      created_at: '2026-11-20T08:00:00Z',
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([statement]))));
+    api.ask.mockResolvedValue({ transcript: 'Was muss ich zahlen?', answer: 'Sie zahlen 80 Franken.', sources: [], offerHotline: false, turnId: 't' });
+    const harness = await RouterTestingHarness.create('/assistent?document=8');
+    const el = harness.routeNativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(el.querySelector('.pending-files')?.textContent).toContain('leistungsabrechnung.pdf');
+    });
+
+    // A file goes along with it, not in its place.
+    const photo = new File(['jpg'], 'foto.jpg', { type: 'image/jpeg' });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:foto');
+    const picker = el.querySelector<HTMLInputElement>('input[type=file][multiple]')!;
+    Object.defineProperty(picker, 'files', { value: [photo], configurable: true });
+    picker.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    expect(el.querySelectorAll('.pending-files li')).toHaveLength(2);
+
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Was muss ich zahlen?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenCalledWith(
+      { text: 'Was muss ich zahlen?', files: [photo], documentIds: [8] },
+      expect.anything(),
+    );
+    vi.restoreAllMocks();
+    expect(el.querySelector('.pending-files')).toBeNull();
+    const sent = [...el.querySelectorAll('.user-text .file-chip')].map((c) => c.textContent);
+    expect(sent.join(' ')).toContain('foto.jpg');
+    expect(sent.join(' ')).toContain('leistungsabrechnung.pdf');
+    vi.unstubAllGlobals();
   });
 });

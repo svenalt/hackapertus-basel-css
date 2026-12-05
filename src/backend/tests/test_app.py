@@ -225,14 +225,15 @@ def test_stream_sends_the_transcript_before_the_answer(monkeypatch):
 
 def test_stream_sends_the_text_while_it_is_written(monkeypatch):
     async def answer(question, language, session_id, history, document=None, preview=None):
-        preview("Die Franchise ist ein fester Jahresbetrag.")
-        preview(" Danach folgt der Selbstbehalt.")
+        preview("Die Franchise ist ein fester Jahresbetrag.", "de")
+        preview(" Danach folgt der Selbstbehalt.", "de")
         return Answer(text="Die Franchise ist ein fester Jahresbetrag. Danach folgt der Selbstbehalt.", type="answer", language="de")
 
     monkeypatch.setattr(app_module.pipeline, "answer", answer)
     events = stream({"text": "Was ist die Franchise?"})
     assert [event["event"] for event in events] == ["text", "text", "answer"]
     assert "".join(event["text"] for event in events[:2]) == events[2]["response"]["answer"]["text"]
+    assert [event["language"] for event in events[:2]] == ["de", "de"]  # the app greets in it
     timings = events[2]["response"]["timings"]
     assert 0 <= timings["first_text_seconds"] <= timings["total_seconds"]
 

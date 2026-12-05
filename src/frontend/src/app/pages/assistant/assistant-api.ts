@@ -1,8 +1,14 @@
-import { inject, Injectable, InjectionToken } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { API_URL } from '../../shared/api-url';
+import { Auth } from '../../shared/auth';
 
 /** A question, typed (optionally with documents or photos) or spoken. */
-export type Question = ({ text: string } | { audio: Blob }) & { files?: File[] };
+export type Question = ({ text: string } | { audio: Blob }) & {
+  files?: File[];
+  /** Logged in: the user's stored documents (GET /documents), sent before the files. */
+  documentIds?: number[];
+};
 
 /** A page an answer rests on, linked below it. */
 export interface SourceLink {
@@ -25,6 +31,8 @@ export interface Reply {
   sources: SourceLink[];
   /** Offer the 24/7 medical advice line below the answer: only for the medical handover. */
   offerHotline: boolean;
+  /** The language the answer is written in (de, fr, it, en); it follows the question, not the app. */
+  language?: string;
   /** What the person can do next, e.g. whom to call; shown below the answer. */
   nextStep?: string;
   /**
@@ -43,9 +51,10 @@ export interface Progress {
   /**
    * The next sentences of the answer while it is written, to append to those before.
    * A preview: when the answer that comes back does not start with them, a check in
-   * the backend changed the text, and the answer takes their place.
+   * the backend changed the text, and the answer takes their place. language is the
+   * language the answer is written in (de, fr, it, en), when the backend sends it.
    */
-  text?(piece: string): void;
+  text?(piece: string, language?: string): void;
 }
 
 /** How a question is asked: in the hands-free conversation, or typed and recorded in the chat. */
@@ -71,14 +80,16 @@ export interface RatingDetails {
   comment?: string;
 }
 
-/**
- * Base URL of the voicebot API (src/backend). Empty: the same origin as the app; in
- * development `ng serve` forwards /ask and /feedback to the backend (proxy.conf.json),
- * in the container nginx does (nginx.conf).
- */
-export const ASSISTANT_API_URL = new InjectionToken<string>('ASSISTANT_API_URL', {
-  factory: () => '',
-});
+/** A message of a stored chat, as GET /chats/{id}/messages returns it (src/backend/history.py). */
+export interface StoredMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  text: string;
+  input_type: 'text' | 'audio' | null;
+  answer: AskResponse['answer'] | null;
+  /** What the question was about, in the order sent; empty for an answer. */
+  documents: { id: number; filename: string }[];
+}
 
 /** One earlier turn, as the backend expects it in the `history` field. */
 interface Turn {
@@ -105,7 +116,7 @@ interface AskResponse {
 /** One line of the POST /ask/stream response (src/backend/schemas.py AskEvent). */
 type AskEvent =
   | { event: 'transcript'; transcript: { text: string } }
-  | { event: 'text'; text: string }
+  | { event: 'text'; text: string; language?: string | null }
   | { event: 'answer'; response: AskResponse }
   | { event: 'error'; status: number; detail: string };
 
@@ -132,7 +143,7 @@ async function* eventsOf(response: Response): AsyncGenerator<AskEvent> {
  * on the same page; such a link has no topic, as it would name only one of them. Only web
  * addresses become links; a source without one is left out.
  */
-function sourceLinks(answer: AskResponse['answer']): SourceLink[] {
+export function sourceLinks(answer: AskResponse['answer']): SourceLink[] {
   const links = new Map<string, SourceLink>();
   for (const source of answer.sources ?? []) {
     const url = source.url ?? '';
@@ -153,22 +164,33 @@ function sourceLinks(answer: AskResponse['answer']): SourceLink[] {
 
 /**
  * Client for the backend's POST /ask/stream (src/backend/README.md): the answer of
- * POST /ask, with the transcript and the first sentences sent ahead of it. The backend
+ * POST /ask, with the transcript and the first sentences sent ahead of it. Logged in,
+ * the backend stores the chat under its id and knows the earlier turns; otherwise it
  * keeps no conversation, so this service sends the earlier turns with every question.
  * Questions go in the interface language. Which answers come back (demo script,
  * Apertus or Claude) is set in the backend with CSS_APP_BACKEND.
  */
 @Injectable({ providedIn: 'root' })
 export class AssistantApi {
-  private readonly apiUrl = inject(ASSISTANT_API_URL);
+  private readonly apiUrl = inject(API_URL);
+  private readonly auth = inject(Auth);
   private readonly i18n = inject(I18n);
-  private sessionId = crypto.randomUUID();
+  private chatId: string = crypto.randomUUID();
   private history: Turn[] = [];
 
   /** Forgets the earlier turns: the next question starts a new conversation. */
   newConversation(): void {
-    this.sessionId = crypto.randomUUID();
+    this.chatId = crypto.randomUUID();
     this.history = [];
+  }
+
+  /** Continues a stored chat of the logged-in user and returns its messages. */
+  async openChat(chatId: string): Promise<StoredMessage[]> {
+    const response = await this.auth.fetch(`/chats/${encodeURIComponent(chatId)}/messages`);
+    const messages = (await response.json()) as StoredMessage[];
+    this.chatId = chatId;
+    this.history = messages.map(({ role, text }) => ({ role, text }));
+    return messages;
   }
 
   /**
@@ -178,27 +200,29 @@ export class AssistantApi {
   async ask(question: Question, progress: Progress = {}, options: AskOptions = {}): Promise<Reply> {
     const form = new FormData();
     form.set('language', this.i18n.lang());
-    form.set('session_id', this.sessionId);
-    form.set('history', JSON.stringify(this.history));
+    form.set('session_id', this.chatId);
+    if (this.auth.loggedIn()) form.set('chat_id', this.chatId);
+    else form.set('history', JSON.stringify(this.history));
     if ('audio' in question) form.set('audio', question.audio, fileName(question.audio));
     else form.set('text', question.text);
     if (options.spoken) form.set('spoken', 'true');
-    // The backend reads one document per question: the first attachment.
-    const document = question.files?.[0];
-    if (document) form.set('document', document, document.name);
+    for (const id of question.documentIds ?? []) form.append('document_id', String(id));
+    for (const file of question.files ?? []) form.append('document', file, file.name);
 
     const response = await fetch(`${this.apiUrl}/ask/stream`, {
       method: 'POST',
       body: form,
+      headers: this.auth.headers(),
       signal: options.signal,
     });
+    if (response.status === 401) this.auth.logout();
     if (!response.ok) {
       throw new Error(`POST /ask/stream failed with ${response.status}: ${await response.text()}`);
     }
     let result: AskResponse | undefined;
     for await (const event of eventsOf(response)) {
       if (event.event === 'transcript') progress.transcript?.(event.transcript.text);
-      else if (event.event === 'text') progress.text?.(event.text);
+      else if (event.event === 'text') progress.text?.(event.text, event.language ?? undefined);
       else if (event.event === 'answer') result = event.response;
       else if (event.event === 'error') {
         // A step failed after the response had begun (speech to text, document, model).
@@ -216,6 +240,7 @@ export class AssistantApi {
       // Only the medical handover offers the medical advice line, not every handover
       // (type "refer"): a question outside the knowledge base goes to the customer service.
       offerHotline: answer.guardrails?.includes('medical_referral') ?? false,
+      language: answer.language,
       nextStep: answer.next_step?.trim() || undefined,
       uncertainty: answer.uncertainty?.trim() || undefined,
       turnId: turn_id,

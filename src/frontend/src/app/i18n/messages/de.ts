@@ -1,11 +1,16 @@
 /**
- * German messages, the source language. en.ts and fr.ts have the same keys (the
+ * German messages, the source language. en.ts, fr.ts and it.ts have the same keys (the
  * Messages type checks it). {name} marks a placeholder that I18n.t() fills in.
  */
 export const de = {
   'app.title': 'CSS · Salus Prototyp',
   'title.welcome': 'CSS · Willkommen',
   'title.assistant': 'CSS · Salus',
+  'title.login': 'CSS · Login',
+  'title.register': 'CSS · Registrieren',
+  'title.account': 'CSS · Mein Konto',
+  'title.documents': 'CSS · Meine Dokumente',
+  'title.settings': 'CSS · Einstellungen',
 
   // Login screen
   'welcome.help': 'Hilfe und Kontakt',
@@ -14,7 +19,6 @@ export const de = {
   'welcome.register': 'Noch nicht registriert?',
   'welcome.privacy': 'Datenschutz',
   'welcome.cookies': 'Cookie Policy',
-  'welcome.loginUnavailable': 'Login ist im Prototyp nicht verfügbar',
 
   // Help sheet
   'help.title': 'Wir sind für Sie da',
@@ -22,6 +26,88 @@ export const de = {
   'help.serviceHours': '(Mo–Fr 8 bis 18 Uhr)',
   'help.medical': '24/7 medizinischer Rat',
   'help.assistant': 'KI-Assistent',
+
+  // Login
+  'login.title': 'Login',
+  'login.lead': 'Melden Sie sich mit Ihrer Versicherten-Nummer und Ihrem Passwort an.',
+  'login.insuranceNumber': 'Versicherten-Nummer',
+  'login.insuranceNumberRequired': 'Bitte geben Sie Ihre Versicherten-Nummer ein.',
+  'login.password': 'Passwort',
+  'login.passwordRequired': 'Bitte geben Sie Ihr Passwort ein.',
+  'login.showPassword': 'Passwort anzeigen',
+  'login.hidePassword': 'Passwort verbergen',
+  'login.submit': 'Login',
+  'login.toRegister': 'Noch nicht registriert?',
+  'login.wrong': 'Versicherten-Nummer oder Passwort ist falsch.',
+  'login.failed': 'Login ist im Moment nicht möglich. Bitte versuchen Sie es später noch einmal.',
+
+  // Registration
+  'register.title': 'Registrieren',
+  'register.lead': 'Erstellen Sie Ihr Konto mit Ihrer CSS Versicherten-Nummer.',
+  'register.firstName': 'Vorname',
+  'register.firstNameRequired': 'Bitte geben Sie Ihren Vornamen ein.',
+  'register.lastName': 'Nachname',
+  'register.lastNameRequired': 'Bitte geben Sie Ihren Nachnamen ein.',
+  'register.email': 'E-Mail',
+  'register.emailInvalid': 'Bitte geben Sie eine gültige E-Mail-Adresse ein.',
+  'register.insuranceNumberHint': 'Auf Ihrer Versichertenkarte, z. B. 123.456.789',
+  'register.insuranceNumberInvalid': 'Bitte geben Sie Ihre Versicherten-Nummer ein (Ziffern und Punkte).',
+  'register.passwordHint': 'Mindestens {min} Zeichen',
+  'register.passwordTooShort': 'Mindestens {min} Zeichen.',
+  'register.repeat': 'Passwort wiederholen',
+  'register.repeatRequired': 'Bitte wiederholen Sie das Passwort.',
+  'register.mismatch': 'Die Passwörter stimmen nicht überein.',
+  'register.submit': 'Konto erstellen',
+  'register.toLogin': 'Schon registriert? Zum Login',
+  'register.taken': 'Für diese Versicherten-Nummer oder E-Mail-Adresse gibt es schon ein Konto.',
+  'register.failed': 'Die Registrierung ist im Moment nicht möglich. Bitte prüfen Sie Ihre Angaben oder versuchen Sie es später noch einmal.',
+
+  // Account
+  'account.title': 'Mein Konto',
+  'account.logout': 'Logout',
+  'account.hello': 'Hallo {name}',
+  'account.insuranceNumber': 'Versicherten-Nummer {number}',
+  'account.newChat': 'Neuer Chat mit Salus',
+  'account.documentsSub': 'Ihre Abrechnungen und weiteren Dokumente',
+  'account.chats': 'Meine Chats',
+  'account.noChats': 'Noch keine Chats. Ihre Fragen an Salus erscheinen hier.',
+  'account.chatsFailed': 'Die Chats konnten nicht geladen werden.',
+  'account.loading': 'Wird geladen …',
+  'account.deleteChat': 'Chat «{title}» löschen',
+  'account.confirmDelete': 'Chat «{title}» löschen? Dokumente daraus bleiben unter «Meine Dokumente».',
+  'account.chatDeleted': 'Chat gelöscht',
+  'account.deleteFailed': 'Der Chat konnte nicht gelöscht werden.',
+
+  // Settings (account details, password)
+  'settings.title': 'Einstellungen',
+  'settings.details': 'Persönliche Angaben',
+  'settings.name': 'Name',
+  'settings.fixedHint': 'Name und Versicherten-Nummer ändert das Kundenservice-Center der CSS.',
+  'settings.language': 'Bevorzugte Sprache',
+  'settings.languageHint': 'Für Briefe und E-Mails der CSS',
+  'settings.save': 'Speichern',
+  'settings.saved': 'Gespeichert',
+  'settings.emailTaken': 'Für diese E-Mail-Adresse gibt es schon ein Konto.',
+  'settings.saveFailed': 'Die Angaben konnten nicht gespeichert werden.',
+  'settings.password': 'Passwort ändern',
+  'settings.currentPassword': 'Aktuelles Passwort',
+  'settings.newPassword': 'Neues Passwort',
+  'settings.changePassword': 'Passwort ändern',
+  'settings.passwordChanged': 'Passwort geändert',
+  'settings.currentWrong': 'Das aktuelle Passwort ist falsch.',
+  'settings.passwordFailed': 'Das Passwort konnte nicht geändert werden.',
+
+  // My documents
+  'documents.title': 'Meine Dokumente',
+  'documents.empty':
+    'Noch keine Dokumente. Ihre Abrechnungen und weiteren Dokumente erscheinen hier.',
+  'documents.failed': 'Die Dokumente konnten nicht geladen werden.',
+  'documents.toChat': 'Zum Chat',
+  'documents.toChatLabel': 'Zum Chat «{title}»',
+  'documents.fromInsurer': 'Von der CSS',
+  'documents.fromYou': 'Von Ihnen gesendet',
+  'documents.ask': 'Fragen',
+  'documents.askLabel': 'Eine Frage zu {name} stellen',
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
@@ -46,7 +132,9 @@ export const de = {
   'chat.sources': 'Quellen',
   'chat.nextStep': 'Nächster Schritt',
   'chat.note': 'Hinweis',
+  'chat.greeting': 'Grüezi!',
   'chat.error': 'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
+  'chat.loadFailed': 'Der Chat konnte nicht geladen werden.',
   'chat.rate.label': 'Antwort bewerten',
   'chat.rate.up': 'Hilfreich',
   'chat.rate.down': 'Nicht hilfreich',
@@ -94,12 +182,19 @@ export const de = {
   'files.attach': 'Dokument oder Foto hinzufügen',
   'files.upload': 'Dokument hochladen',
   'files.camera': 'Foto aufnehmen',
+  'files.fromDocuments': 'Aus «Meine Dokumente»',
+  'files.pickTitle': 'Dokumente wählen',
+  'files.picked': 'Aus «Meine Dokumente»: {name}',
+  'files.pickAdd': 'Hinzufügen ({count})',
+  'files.pickMax': 'Höchstens {max} Dateien pro Nachricht.',
   'files.pending': 'Dateien zum Senden',
   'files.sent': 'Angehängte Dateien',
   'files.remove': '{name} entfernen',
   'files.close': 'Schliessen',
   'files.photo': 'Foto',
   'files.open': '{name} öffnen ({kind})',
+  'files.download': '{name} herunterladen',
+  'files.downloadFailed': 'Das Dokument konnte nicht geladen werden.',
   'files.kind.pdf': 'PDF',
   'files.kind.image': 'Bild',
   'files.rejected.type':

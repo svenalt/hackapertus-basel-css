@@ -1,0 +1,80 @@
+[
+  {
+    "user": "1111",
+    "file": "invoices/1111/leistungsabrechnung_2026-06-23.pdf",
+    "issued": "2026-07-11",
+    "question": "Wie viel übernimmt die Krankenkasse bei dieser Rechnung?"
+  },
+  {
+    "user": "1111",
+    "file": "invoices/1111/leistungsabrechnung_2026-09-25.pdf",
+    "issued": "2026-10-07",
+    "question": "Warum muss ich hier etwas selbst bezahlen?"
+  },
+  {
+    "user": "2222",
+    "file": "invoices/2222/leistungsabrechnung_2026-04-28.pdf",
+    "issued": "2026-05-07",
+    "question": "Warum muss ich hier etwas selbst bezahlen?"
+  },
+  {
+    "user": "2222",
+    "file": "invoices/2222/leistungsabrechnung_2026-05-19.pdf",
+    "issued": "2026-06-02",
+    "question": "Wie setzt sich mein Anteil auf dieser Abrechnung zusammen?"
+  },
+  {
+    "user": "2222",
+    "file": "invoices/2222/leistungsabrechnung_2026-07-08.pdf",
+    "issued": "2026-07-21",
+    "question": "Was muss ich von dieser Abrechnung selbst bezahlen?"
+  },
+  {
+    "user": "2222",
+    "file": "invoices/2222/leistungsabrechnung_2026-08-02.pdf",
+    "issued": "2026-08-14",
+    "question": "Können Sie mir diese Abrechnung erklären?"
+  },
+  {
+    "user": "3333",
+    "file": "invoices/3333/leistungsabrechnung_2026-03-14.pdf",
+    "issued": "2026-03-31",
+    "question": "Wie setzt sich mein Anteil auf dieser Abrechnung zusammen?"
+  },
+  {
+    "user": "3333",
+    "file": "invoices/3333/leistungsabrechnung_2026-09-01.pdf",
+    "issued": "2026-09-13",
+    "question": "Was muss ich von dieser Abrechnung selbst bezahlen?"
+  },
+  {
+    "user": "3333",
+    "file": "invoices/3333/leistungsabrechnung_2026-09-08.pdf",
+    "issued": "2026-09-25",
+    "question": "Können Sie mir diese Abrechnung erklären?"
+  },
+  {
+    "user": "4444",
+    "file": "invoices/4444/leistungsabrechnung_2026-06-08.pdf",
+    "issued": "2026-06-19",
+    "question": "Was muss ich von dieser Abrechnung selbst bezahlen?"
+  },
+  {
+    "user": "4444",
+    "file": "invoices/4444/leistungsabrechnung_2026-06-22.pdf",
+    "issued": "2026-06-29",
+    "question": "Können Sie mir diese Abrechnung erklären?"
+  },
+  {
+    "user": "5555",
+    "file": "invoices/5555/leistungsabrechnung_2026-01-11.pdf",
+    "issued": "2026-01-25",
+    "question": "Können Sie mir diese Abrechnung erklären?"
+  },
+  {
+    "user": "5555",
+    "file": "invoices/5555/leistungsabrechnung_2026-08-30.pdf",
+    "issued": "2026-09-16",
+    "question": "Wie viel übernimmt die Krankenkasse bei dieser Rechnung?"
+  }
+]

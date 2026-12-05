@@ -1,0 +1,102 @@
+<header class="page-header">
+  <a mat-icon-button class="back" routerLink="/konto" [attr.aria-label]="t('assistant.back')">
+    <mat-icon>arrow_back_ios_new</mat-icon>
+  </a>
+  <h1>{{ t('settings.title') }}</h1>
+</header>
+
+<main class="page">
+  <h2 class="section-title">{{ t('settings.details') }}</h2>
+  @if (auth.user(); as user) {
+    <section class="card details">
+      <dl>
+        <dt>{{ t('settings.name') }}</dt>
+        <dd class="name">{{ user.first_name }} {{ user.last_name }}</dd>
+        <dt>{{ t('login.insuranceNumber') }}</dt>
+        <dd class="number">{{ user.insurance_number }}</dd>
+      </dl>
+      <p class="hint">{{ t('settings.fixedHint') }}</p>
+    </section>
+  }
+
+  @if (accountError(); as key) {
+    <p class="error" role="alert">{{ t(key) }}</p>
+  }
+  <form class="account" [formGroup]="account" (ngSubmit)="saveAccount()">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('register.email') }}</mat-label>
+      <input matInput formControlName="email" type="email" autocomplete="email" />
+      <mat-error>{{ t('register.emailInvalid') }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('settings.language') }}</mat-label>
+      <mat-select formControlName="language">
+        @for (language of languages; track language[0]) {
+          <mat-option [value]="language[0]">{{ language[1] }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>{{ t('settings.languageHint') }}</mat-hint>
+    </mat-form-field>
+
+    <button mat-flat-button class="primary" type="submit" [disabled]="busy() !== null || account.pristine">
+      {{ t('settings.save') }}
+    </button>
+  </form>
+
+  <h2 class="section-title">{{ t('settings.password') }}</h2>
+  @if (passwordError(); as key) {
+    <p class="error" role="alert">{{ t(key) }}</p>
+  }
+  <form class="password" [formGroup]="password" (ngSubmit)="changePassword()">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('settings.currentPassword') }}</mat-label>
+      <input
+        matInput
+        formControlName="current"
+        autocomplete="current-password"
+        [type]="hidePassword() ? 'password' : 'text'"
+      />
+      <button
+        mat-icon-button
+        matSuffix
+        type="button"
+        [attr.aria-label]="t(hidePassword() ? 'login.showPassword' : 'login.hidePassword')"
+        (click)="hidePassword.set(!hidePassword())"
+      >
+        <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+      </button>
+      <mat-error>{{ t('login.passwordRequired') }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('settings.newPassword') }}</mat-label>
+      <input
+        matInput
+        formControlName="newPassword"
+        autocomplete="new-password"
+        [type]="hidePassword() ? 'password' : 'text'"
+      />
+      <mat-hint>{{ t('register.passwordHint', { min: minPassword }) }}</mat-hint>
+      <mat-error>{{ t('register.passwordTooShort', { min: minPassword }) }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('register.repeat') }}</mat-label>
+      <input
+        matInput
+        formControlName="repeat"
+        autocomplete="new-password"
+        [type]="hidePassword() ? 'password' : 'text'"
+      />
+      <mat-error>{{ t('register.repeatRequired') }}</mat-error>
+    </mat-form-field>
+    @if (password.hasError('mismatch') && password.controls.repeat.touched) {
+      <p class="error mismatch" role="alert">{{ t('register.mismatch') }}</p>
+    }
+
+    <button mat-flat-button class="primary" type="submit" [disabled]="busy() !== null">
+      {{ t('settings.changePassword') }}
+    </button>
+  </form>
+</main>

@@ -1,0 +1,167 @@
+// Layout shared by the account pages (login, registration, account, documents):
+// a header with a back arrow and a title, then a centred column in the myCSS colours.
+
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--ka-bg);
+  color: var(--ka-navy);
+}
+
+.page-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: calc(12px + env(safe-area-inset-top)) 8px 12px;
+  background: #fff;
+  border-bottom: 1px solid var(--ka-line);
+
+  h1 {
+    margin: 0;
+    flex: 1;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+  }
+
+  .back mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.page {
+  box-sizing: border-box;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 20px calc(32px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lead {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ka-mid);
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #e6e6e3;
+  border-radius: 10px;
+  box-shadow: var(--ka-shadow-card);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.error {
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #fdecec;
+  color: #a4161a;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.primary.mat-mdc-unelevated-button {
+  --mat-button-filled-container-shape: 6px;
+  --mat-button-filled-container-height: 48px;
+  --mat-button-filled-label-text-size: 17px;
+  --mat-button-filled-label-text-weight: 500;
+  --mat-button-filled-label-text-color: #fff;
+  width: 100%;
+  background: var(--ka-login-gradient);
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.link {
+  align-self: center;
+  font-size: 16px;
+  line-height: 28px;
+  font-weight: 500;
+  color: var(--ka-navy);
+  text-decoration: none;
+}
+
+.empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--ka-mid);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--ka-line);
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px 12px 16px;
+  min-height: 64px;
+  box-sizing: border-box;
+
+  .text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .title {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sub {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ka-mid);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > mat-icon {
+    color: var(--ka-mid);
+  }
+}

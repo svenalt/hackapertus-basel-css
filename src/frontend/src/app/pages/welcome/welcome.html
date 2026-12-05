@@ -8,7 +8,7 @@
 
   <section class="actions">
     <button mat-flat-button class="login" (click)="login()">{{ t('welcome.login') }}</button>
-    <a class="link" href="#" (click)="$event.preventDefault()">{{ t('welcome.register') }}</a>
+    <a class="link" routerLink="/registrieren">{{ t('welcome.register') }}</a>
   </section>
 
   <footer class="legal">

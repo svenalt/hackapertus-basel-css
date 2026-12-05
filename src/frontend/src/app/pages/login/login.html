@@ -1,0 +1,48 @@
+<header class="page-header">
+  <a mat-icon-button class="back" routerLink="/" [attr.aria-label]="t('assistant.back')">
+    <mat-icon>arrow_back_ios_new</mat-icon>
+  </a>
+  <h1>{{ t('login.title') }}</h1>
+</header>
+
+<main class="page">
+  <p class="lead">{{ t('login.lead') }}</p>
+
+  @if (error(); as key) {
+    <p class="error" role="alert">{{ t(key) }}</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('login.insuranceNumber') }}</mat-label>
+      <input matInput formControlName="insuranceNumber" autocomplete="username" inputmode="text" />
+      <mat-error>{{ t('login.insuranceNumberRequired') }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('login.password') }}</mat-label>
+      <input
+        matInput
+        formControlName="password"
+        autocomplete="current-password"
+        [type]="hidePassword() ? 'password' : 'text'"
+      />
+      <button
+        mat-icon-button
+        matSuffix
+        type="button"
+        [attr.aria-label]="t(hidePassword() ? 'login.showPassword' : 'login.hidePassword')"
+        (click)="hidePassword.set(!hidePassword())"
+      >
+        <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+      </button>
+      <mat-error>{{ t('login.passwordRequired') }}</mat-error>
+    </mat-form-field>
+
+    <button mat-flat-button class="primary" type="submit" [disabled]="busy()">
+      {{ t('login.submit') }}
+    </button>
+  </form>
+
+  <a class="link" routerLink="/registrieren">{{ t('login.toRegister') }}</a>
+</main>

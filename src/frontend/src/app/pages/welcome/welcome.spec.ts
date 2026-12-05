@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { I18n } from '../../i18n/i18n';
@@ -21,17 +20,30 @@ describe('Welcome', () => {
     expect(el.querySelector('button.login')?.textContent).toContain('Login');
   });
 
-  it('says that login is not part of the prototype', async () => {
+  it('opens the login page from the login button', async () => {
     const harness = await RouterTestingHarness.create('/');
-    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
     (harness.routeNativeElement as HTMLElement)
       .querySelector<HTMLButtonElement>('button.login')!
       .click();
-    expect(open).toHaveBeenCalledWith(
-      'Login ist im Prototyp nicht verfügbar',
-      undefined,
-      expect.objectContaining({ panelClass: 'ka-toast' }),
-    );
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/login');
+  });
+
+  it('goes straight to the account when already logged in', async () => {
+    localStorage.setItem('css.auth', JSON.stringify({ token: 'tok', user: { id: 1 } }));
+    const harness = await RouterTestingHarness.create('/');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    (harness.routeNativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button.login')!
+      .click();
+    expect(navigate).toHaveBeenCalledWith('/konto');
+    localStorage.clear();
+  });
+
+  it('links to the registration', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    const link = (harness.routeNativeElement as HTMLElement).querySelector('a.link');
+    expect(link?.getAttribute('href')).toBe('/registrieren');
   });
 
   it('opens the help sheet from the help button', async () => {

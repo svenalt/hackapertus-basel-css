@@ -18,15 +18,18 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { DomSanitizer } from '@angular/platform-browser';
-import { CanDeactivateFn, Router } from '@angular/router';
+import { ActivatedRoute, CanDeactivateFn, Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { I18n, MessageKey } from '../../i18n/i18n';
 import { Cues } from '../../shared/cues';
 import { MicGlyph } from '../../shared/mic-glyph';
 import { SalusGlyph } from '../../shared/salus-glyph';
+import { Auth, downloadDocument } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
-import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink } from './assistant-api';
+import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink, sourceLinks, StoredMessage } from './assistant-api';
 import { CallBar } from './call-bar';
+import { openDocumentPicker } from './document-picker';
+import { listDocuments } from '../../shared/documents';
 import { Conversation } from './conversation';
 import { AudioPlayer } from './player';
 import { openRatingSheet, RatingSheet } from './rating-sheet/rating-sheet';
@@ -71,6 +74,14 @@ interface VoiceMessage {
   /** Just sent: grow the bubble from the microphone and the waveform bar by bar. */
   fresh: boolean;
   attachments: Attachment[];
+  /** The user's stored documents the question is about ("Meine Dokumente"). */
+  documents?: StoredRef[];
+}
+
+/** A document stored in the backend, by its id (GET /documents). */
+export interface StoredRef {
+  id: number;
+  filename: string;
 }
 
 /** A PDF or photo added to a question. */
@@ -92,6 +103,13 @@ interface TextMessage {
   id: number;
   text: string;
   attachments: Attachment[];
+  /**
+   * Stored documents the question is about: picked from "Meine Dokumente", or the ones
+   * sent with it in a stored chat reopened later. Downloaded from the backend.
+   */
+  documents?: StoredRef[];
+  /** From a stored chat: already there when the chat opens, without an entrance animation. */
+  restored?: boolean;
 }
 
 interface AiMessage {
@@ -104,6 +122,8 @@ interface AiMessage {
   /** The text so far is a preview: the backend is still writing the answer. */
   streaming?: boolean;
   hotline: boolean;
+  /** From a stored chat: already there when the chat opens, without an entrance animation. */
+  restored?: boolean;
   /** The pages the answer rests on, linked below the text once it is written out. */
   sources: SourceLink[];
   /** What the person can do next, below the text once it is written out. */
@@ -120,7 +140,8 @@ export type Message = VoiceMessage | TextMessage | AiMessage;
 
 /** Upload limit per file, like the backend's audio limit. */
 const MAX_FILE_MB = 15;
-const MAX_FILES = 5;
+/** Files and stored documents per question, like the backend's MAX_DOCUMENTS. */
+const MAX_FILES = 10;
 
 /** Accepted files: PDF documents and photos. `accept=` only filters the picker. */
 const FILE_TYPES: Record<string, { kind: FileKind; mime: string[] }> = {
@@ -246,7 +267,7 @@ function platform(): 'ios' | 'android' | 'desktop' | 'iosApp' | 'androidApp' {
 
 /**
  * Back (browser, Android or the header arrow) first steps back inside the assistant:
- * a recording is deleted, text input returns to voice. Only then does it leave the page.
+ * an open sheet closes, a recording is deleted. Only then does it leave the page.
  */
 export const stepBackBeforeLeaving: CanDeactivateFn<Assistant> = (assistant) =>
   !assistant.stepBack();
@@ -280,8 +301,10 @@ export class Assistant implements OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly api = inject(AssistantApi);
+  protected readonly auth = inject(Auth);
   private readonly speech = inject(SpeechApi);
-  protected readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   protected readonly recorder = inject(Recorder);
   protected readonly conversation = inject(Conversation);
   protected readonly cues = inject(Cues);
@@ -299,8 +322,10 @@ export class Assistant implements OnDestroy {
   protected readonly draft = signal('');
   /** Files waiting to be sent with the next question. */
   protected readonly attachments = signal<Attachment[]>([]);
+  /** Documents from "Meine Dokumente" for the next question, sent along with the files. */
+  protected readonly linked = signal<StoredRef[]>([]);
   protected readonly canSend = computed(
-    () => !!this.draft().trim() || this.attachments().length > 0,
+    () => !!this.draft().trim() || this.attachments().length > 0 || this.linked().length > 0,
   );
   private readonly objectUrls = new Set<string>();
   /** Camera photos so far, to name them Foto 1.jpg, Foto 2.jpg, … */
@@ -328,12 +353,11 @@ export class Assistant implements OnDestroy {
     const notice = this.recording() ? null : this.notice();
     return notice === 'primer' || notice === 'denied' || notice === 'busy' ? notice : null;
   });
-  /** Focus is in the text row (field, its buttons, or the attach menu opened from it). */
-  protected readonly typingFocus = signal(false);
-  /** Typing: the compact row (+ · field · microphone) and nothing below it. */
-  protected readonly typing = computed(
-    () => this.typingFocus() && !this.voice() && this.rec() === 'idle',
-  );
+  /**
+   * Typing: the compact row (+ · field · microphone) and nothing below it. It stays when
+   * the keyboard closes; the microphone in the row goes back to voice.
+   */
+  protected readonly typing = computed(() => !this.voice() && this.rec() === 'idle');
   protected readonly recording = computed(() => this.rec() === 'press' || this.rec() === 'locked');
   protected readonly elapsed = computed(() => formatDuration(this.recorder.elapsedMs()));
 
@@ -409,9 +433,71 @@ export class Assistant implements OnDestroy {
   constructor() {
     // The chat opens empty, so the backend must not see the turns of an earlier visit.
     this.api.newConversation();
+    // /assistent?chat=<id>: a logged-in user continues a stored chat.
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const chatId = query.get('chat');
+    if (chatId && this.auth.loggedIn()) void this.openChat(chatId);
+    // /assistent?document=<id>: "Fragen" in Meine Dokumente, a new chat about that document.
+    const documentId = Number(query.get('document'));
+    if (!chatId && documentId && this.auth.loggedIn()) void this.linkDocument(documentId);
     void micPermission((state) => this.onPermissionChange(state)).then((state) => {
       if (!this.destroyed) this.access.set(state);
     });
+  }
+
+  // --- Stored chats (logged in) ------------------------------------------------
+
+  private async openChat(chatId: string): Promise<void> {
+    let stored: StoredMessage[];
+    try {
+      stored = await this.api.openChat(chatId);
+    } catch {
+      if (!this.destroyed) showToast(this.snackBar, this.t('chat.loadFailed'));
+      return;
+    }
+    if (this.destroyed) return;
+    // Recordings are not stored: a spoken question comes back as its transcript.
+    this.messages.set(
+      stored.map((m): Message =>
+        m.role === 'user'
+          ? {
+              kind: 'text',
+              id: this.nextId++,
+              text: m.text,
+              attachments: [],
+              documents: m.documents,
+              restored: true,
+            }
+          : {
+              kind: 'ai',
+              id: this.nextId++,
+              working: false,
+              text: m.text,
+              shown: m.text.length,
+              hotline: m.answer?.type === 'refer',
+              sources: m.answer ? sourceLinks(m.answer) : [],
+              restored: true,
+            },
+      ),
+    );
+    if (stored.length) this.inputMode.set('text');
+    // A reopened chat has been greeted already: Salus does not greet again mid-conversation.
+    if (stored.some((m) => m.role !== 'user')) this.greeted = true;
+  }
+
+  private async linkDocument(id: number): Promise<void> {
+    try {
+      const document = (await listDocuments(this.auth)).find((d) => d.id === id);
+      if (document && !this.destroyed) this.link([document]);
+    } catch {
+      if (!this.destroyed) showToast(this.snackBar, this.t('documents.failed'));
+    }
+  }
+
+  download(document: StoredRef): void {
+    downloadDocument(this.auth, document.id, document.filename).catch(() =>
+      showToast(this.snackBar, this.t('files.downloadFailed')),
+    );
   }
 
   // --- Microphone access -------------------------------------------------------
@@ -620,7 +706,9 @@ export class Assistant implements OnDestroy {
     this.cues.play('send');
     const id = this.nextId++;
     const attachments = this.attachments();
+    const documents = this.linked();
     this.attachments.set([]);
+    this.linked.set([]);
     this.messages.update((list) => [
       ...list,
       {
@@ -634,11 +722,16 @@ export class Assistant implements OnDestroy {
         open: false,
         fresh: true,
         attachments,
+        documents,
       },
     ]);
     const files = attachments.map((a) => a.file);
     void this.answer(
-      files.length ? { audio: recording.blob, files } : { audio: recording.blob },
+      {
+        audio: recording.blob,
+        ...(files.length ? { files } : {}),
+        ...(documents.length ? { documentIds: documents.map((d) => d.id) } : {}),
+      },
       id,
     );
     this.rec.set('idle');
@@ -651,17 +744,21 @@ export class Assistant implements OnDestroy {
     if (!this.canSend()) return;
     const text = this.draft().trim();
     const attachments = this.attachments();
+    const documents = this.linked();
     this.cues.play('send');
     this.messages.update((list) => [
       ...list,
-      { kind: 'text', id: this.nextId++, text, attachments },
+      { kind: 'text', id: this.nextId++, text, attachments, documents },
     ]);
     this.draft.set('');
     this.attachments.set([]);
+    this.linked.set([]);
     this.notice.set(null);
-    void this.answer(
-      attachments.length ? { text, files: attachments.map((a) => a.file) } : { text },
-    );
+    void this.answer({
+      text,
+      ...(attachments.length ? { files: attachments.map((a) => a.file) } : {}),
+      ...(documents.length ? { documentIds: documents.map((d) => d.id) } : {}),
+    });
   }
 
   // --- Attachments -----------------------------------------------------------
@@ -683,7 +780,7 @@ export class Assistant implements OnDestroy {
         rejected.push({ name: picked.name, reason: 'size', mb });
         continue;
       }
-      if (this.attachments().length + added.length >= MAX_FILES) {
+      if (this.attachments().length + this.linked().length + added.length >= MAX_FILES) {
         rejected.push({ name: picked.name || this.t('files.photo'), reason: 'count' });
         continue;
       }
@@ -721,6 +818,37 @@ export class Assistant implements OnDestroy {
     return this.t('files.rejectedMany', { count: rejected.length, list });
   }
 
+  /** "Aus Meine Dokumente" in the attach menu (logged in): pick stored documents. */
+  pickDocument(): void {
+    const linked = this.linked();
+    openDocumentPicker(this.bottomSheet, this.t, {
+      selected: linked.map((d) => d.id),
+      max: MAX_FILES - this.attachments().length,
+    })
+      .afterDismissed()
+      .subscribe((documents) => {
+        if (!documents || this.destroyed) return;
+        // The picker shows what is linked already: its choice replaces it.
+        this.linked.set([]);
+        this.link(documents);
+      });
+  }
+
+  /** The stored documents go with the next question, after those linked already. */
+  private link(documents: StoredRef[]): void {
+    const known = new Set(this.linked().map((d) => d.id));
+    const added = documents
+      .filter((d) => !known.has(d.id))
+      .map((d) => ({ id: d.id, filename: d.filename }));
+    this.linked.update((list) => [...list, ...added]);
+    this.inputMode.set('text');
+    afterNextRender(() => this.draftInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  unlink(id: number): void {
+    this.linked.update((list) => list.filter((d) => d.id !== id));
+  }
+
   removeAttachment(id: number): void {
     const gone = this.attachments().find((a) => a.id === id);
     if (gone) {
@@ -750,6 +878,11 @@ export class Assistant implements OnDestroy {
 
   /** The first reply has been given, with its greeting. */
   private greeted = false;
+
+  /** What Salus says first, in the language of its answer (else the app's): "Grüezi! ". */
+  private greeting(language?: string): string {
+    return `${this.i18n.tIn(language, 'chat.greeting')} `;
+  }
 
   /**
    * The answer is written out: what belongs below it (next step, limits, sources, hotline,
@@ -787,20 +920,21 @@ export class Assistant implements OnDestroy {
 
     // Salus greets once, at the start of its first reply: the one whose text comes first.
     let greeting: string | undefined;
-    const greet = () => {
-      greeting ??= this.greeted ? '' : 'Salut! ';
+    const greet = (language?: string) => {
+      greeting ??= this.greeted ? '' : this.greeting(language);
       this.greeted = true;
       return greeting;
     };
+    let failed = false;
     let preview = '';
     let reply: Reply;
     try {
       reply = await this.api.ask(question, {
         transcript: (text) => this.showTranscript(voiceId, text),
-        text: (piece) => {
+        text: (piece, language) => {
           if (this.destroyed) return;
           preview += piece;
-          const text = greet() + preview;
+          const text = greet(language) + preview;
           this.updateMessage(aiId, (m) =>
             m.kind === 'ai' ? { ...m, working: false, streaming: true, text } : m,
           );
@@ -808,11 +942,14 @@ export class Assistant implements OnDestroy {
         },
       });
     } catch {
+      failed = true;
       reply = { transcript: '', answer: this.t('chat.error'), sources: [], offerHotline: false };
     }
     if (this.destroyed) return;
     this.showTranscript(voiceId, reply.transcript);
-    const text = greet() + reply.answer;
+    // An error is not greeted: the greeting waits for the next answer that works.
+    if (failed && greeting) this.greeted = false;
+    const text = failed ? reply.answer : greet(reply.language) + reply.answer;
     this.updateMessage(aiId, (m) => ({
       kind: 'ai',
       id: aiId,
@@ -907,15 +1044,18 @@ export class Assistant implements OnDestroy {
       { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false, sources: [] },
     ]);
     this.startWorking();
-    // Salus greets once, at the start of its first reply, in the chat and aloud; a turn
-    // taken back before anything was said leaves the greeting for the next one.
-    const greeting = this.greeted ? '' : 'Salut! ';
+    // Salus greets once, at the start of its first reply, in the chat and aloud, in the
+    // language of the answer; a turn taken back before anything was said leaves the
+    // greeting for the next one.
+    let greeting: string | undefined;
+    const greetIn = (language?: string) => (greeting ??= this.greeted ? '' : this.greeting(language));
     let said = '';
     const say = (text: string) => {
       for (const part of sentencesOf(text)) {
+        const first = said ? '' : greetIn();
         this.greeted = true;
-        sentence(said ? part : greeting + part);
-        said = said ? `${said} ${part}` : greeting + part;
+        sentence(first + part);
+        said = said ? `${said} ${part}` : first + part;
       }
     };
     const show = (patch: Partial<AiMessage>) => {
@@ -924,6 +1064,7 @@ export class Assistant implements OnDestroy {
     };
 
     let preview = '';
+    let failed = false;
     let reply: Reply;
     try {
       reply = await this.api.ask(
@@ -932,10 +1073,10 @@ export class Assistant implements OnDestroy {
           transcript: (text) => {
             if (!signal.aborted) this.showTranscript(voiceId, text);
           },
-          text: (piece) => {
+          text: (piece, language) => {
             if (this.destroyed) return;
             preview += piece;
-            show({ working: false, streaming: true, text: greeting + preview.trimStart() });
+            show({ working: false, streaming: true, text: greetIn(language) + preview.trimStart() });
             say(piece);
           },
         },
@@ -946,13 +1087,20 @@ export class Assistant implements OnDestroy {
         this.takeBack(aiId, voiceId);
         return null;
       }
+      failed = !preview;
       reply = {
         transcript: '',
         answer: preview || this.t('chat.error'),
         sources: [],
         offerHotline: false,
       };
-      if (!said) say(reply.answer);
+      // An error is not greeted: the greeting waits for the next answer that works.
+      if (!said) {
+        if (failed) {
+          sentence(reply.answer);
+          said = reply.answer;
+        } else say(reply.answer);
+      }
     }
     if (this.destroyed) return null;
     if (signal.aborted && !said) {
@@ -960,8 +1108,8 @@ export class Assistant implements OnDestroy {
       return null;
     }
     this.showTranscript(voiceId, reply.transcript);
-    const text = greeting + reply.answer;
-    this.greeted = true;
+    const text = failed ? reply.answer : greetIn(reply.language) + reply.answer;
+    if (!failed) this.greeted = true;
     const rest = restAfter(text, said);
     if (rest !== null) say(rest);
     else {
@@ -1084,20 +1232,7 @@ export class Assistant implements OnDestroy {
   }
 
   toVoice(): void {
-    this.typingFocus.set(false);
     this.inputMode.set('voice');
-  }
-
-  /**
-   * Focus left the text row (keyboard closed, tap elsewhere, a file picker opened):
-   * back to voice, so the field never shows without the keyboard. The draft stays for
-   * the next "Tippen". Not while the attach menu opened from the row has focus.
-   */
-  onRowFocusOut(event: FocusEvent): void {
-    const row = event.currentTarget as HTMLElement;
-    if (row.contains(event.relatedTarget as Node | null)) return;
-    if (this.attachTrigger()?.menuOpen) return;
-    this.toVoice();
   }
 
   /**
@@ -1110,9 +1245,8 @@ export class Assistant implements OnDestroy {
   }
 
   /**
-   * A tap in the chat while typing: the field lets go, the keyboard closes and the
-   * dock goes back to voice (onRowFocusOut). iOS does not blur a field for a tap on
-   * text or empty space by itself.
+   * A tap in the chat while typing: the field lets go and the keyboard closes; the text
+   * row stays. iOS does not blur a field for a tap on text or empty space by itself.
    */
   closeKeyboard(): void {
     if (this.typing()) this.draftInput()?.nativeElement.blur();
@@ -1232,10 +1366,7 @@ export class Assistant implements OnDestroy {
       this.trash();
       return true;
     }
-    if (!this.voice()) {
-      this.toVoice();
-      return true;
-    }
+    // Text input is not a step: it stays when the keyboard closes, so back leaves at once.
     return false;
   }
 
@@ -1244,7 +1375,7 @@ export class Assistant implements OnDestroy {
     if (this.router.lastSuccessfulNavigation()?.previousNavigation) {
       this.location.back();
     } else {
-      void this.router.navigateByUrl('/', { replaceUrl: true });
+      void this.router.navigateByUrl(this.auth.loggedIn() ? '/konto' : '/', { replaceUrl: true });
     }
   }
 

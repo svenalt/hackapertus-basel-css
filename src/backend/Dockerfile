@@ -26,9 +26,12 @@ RUN uv sync --frozen --no-dev --no-install-project --extra claude \
 
 COPY *.py ./
 COPY kb ./kb
+COPY mock ./mock
 
 # A home folder, because Claude Code (behind CSS_APP_BACKEND=claude) keeps its settings there.
 RUN useradd --system --create-home api
+# Database and uploaded documents (db.py); compose mounts the api-storage volume here.
+RUN mkdir /app/storage && chown api /app/storage
 # Where INTERACTION_LOG_DIR=/data/interactions writes (docker-compose.yml mounts a volume
 # here); owned by the user the API runs as, and a new volume takes that over.
 RUN install -d -o api /data/interactions

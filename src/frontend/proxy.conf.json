@@ -7,6 +7,22 @@
     "target": "http://localhost:8000",
     "secure": false
   },
+  "/auth": {
+    "target": "http://localhost:8000",
+    "secure": false
+  },
+  "/me": {
+    "target": "http://localhost:8000",
+    "secure": false
+  },
+  "/chats": {
+    "target": "http://localhost:8000",
+    "secure": false
+  },
+  "/documents": {
+    "target": "http://localhost:8000",
+    "secure": false
+  },
   "/speak": {
     "target": "http://localhost:8002",
     "secure": false

@@ -61,6 +61,9 @@
                     *ngTemplateOutlet="sentFiles; context: { $implicit: m.attachments }"
                   ></ng-container>
                 }
+                @for (doc of m.documents ?? []; track doc.id) {
+                  <ng-container *ngTemplateOutlet="storedFile; context: { $implicit: doc }"></ng-container>
+                }
                 <div class="bubble user voice">
                   <div class="voice-row">
                     <button
@@ -94,10 +97,12 @@
                           <span class="shimmer" style="width: 140px"></span>
                         </div>
                       } @else {
+                        <!-- Screen readers get the whole transcript once, not each typed character. -->
                         <p>
-                          {{ m.transcript.slice(0, m.shown) }}
+                          <span class="ka-sr-only">{{ m.transcript }}</span>
+                          <span aria-hidden="true">{{ m.transcript.slice(0, m.shown) }}</span>
                           @if (m.shown < m.transcript.length) {
-                            <span class="caret is-cyan"></span>
+                            <span class="caret is-cyan" aria-hidden="true"></span>
                           }
                         </p>
                       }
@@ -111,11 +116,14 @@
               </div>
             }
             @case ('text') {
-              <div class="user-text bubble-now">
+              <div class="user-text" [class.bubble-now]="!m.restored">
                 @if (m.attachments.length) {
                   <ng-container
                     *ngTemplateOutlet="sentFiles; context: { $implicit: m.attachments }"
                   ></ng-container>
+                }
+                @for (doc of m.documents ?? []; track doc.id) {
+                  <ng-container *ngTemplateOutlet="storedFile; context: { $implicit: doc }"></ng-container>
                 }
                 @if (m.text) {
                   <div class="bubble user">{{ m.text }}</div>
@@ -123,7 +131,7 @@
               </div>
             }
             @case ('ai') {
-              <div class="ai ai-in">
+              <div class="ai" [class.ai-in]="!m.restored">
                 <div class="avatar" aria-hidden="true" [class.glow]="!written(m)">
                   <app-salus-glyph></app-salus-glyph>
                 </div>
@@ -134,10 +142,15 @@
                   </div>
                 } @else {
                   <div class="bubble bot">
+                    <!-- Screen readers get the whole answer once, not each typed character. -->
                     <p>
-                      {{ m.text.slice(0, m.shown) }}
+                      <!-- Only the final text: a streamed preview can still be replaced. -->
+                      @if (!m.streaming) {
+                        <span class="ka-sr-only">{{ m.text }}</span>
+                      }
+                      <span aria-hidden="true">{{ m.text.slice(0, m.shown) }}</span>
                       @if (!written(m)) {
-                        <span class="caret"></span>
+                        <span class="caret" aria-hidden="true"></span>
                       }
                     </p>
                     @if ((m.nextStep || m.uncertainty) && written(m)) {
@@ -276,7 +289,7 @@
     <!-- Over the chat, just above the dock, so the dock keeps its height:
        files waiting to be sent, and notices that come with buttons. -->
     <div class="dock-float">
-      @if (attachments().length && !recording()) {
+      @if ((attachments().length || linked().length) && !recording()) {
         <ng-container *ngTemplateOutlet="pendingFiles"></ng-container>
       }
       @if (!typing() && actionNotice()) {
@@ -288,12 +301,10 @@
       <!-- Text row, live waveform or recording, and the line about the microphone. -->
       <div class="stage">
         @if (!voice() && rec() === 'idle') {
-          <!-- While the field has focus: + · field with camera · microphone or send, nothing below. -->
+          <!-- Typing: + · field with camera · microphone or send, nothing below. -->
           <div
             class="text-row fade"
             [class.is-typing]="typing()"
-            (focusin)="typingFocus.set(true)"
-            (focusout)="onRowFocusOut($event)"
             (mousedown)="keepFieldFocus($event)"
           >
             @if (typing()) {
@@ -532,6 +543,12 @@
     <mat-icon>photo_camera</mat-icon>
     {{ t('files.camera') }}
   </button>
+  @if (auth.loggedIn()) {
+    <button mat-menu-item (click)="pickDocument()">
+      <mat-icon>folder_open</mat-icon>
+      {{ t('files.fromDocuments') }}
+    </button>
+  }
 </mat-menu>
 <input #docInput hidden type="file" multiple [accept]="fileAccept" (change)="addFiles(docInput)" />
 <input
@@ -545,6 +562,20 @@
 
 <ng-template #pendingFiles>
   <ul class="pending-files" [attr.aria-label]="t('files.pending')">
+    @for (doc of linked(); track doc.id) {
+      <li class="file-chip pop" [title]="t('files.picked', { name: doc.filename })">
+        <mat-icon aria-hidden="true">folder_open</mat-icon>
+        <span class="file-name">{{ doc.filename }}</span>
+        <button
+          class="file-remove"
+          matRipple
+          [attr.aria-label]="t('files.remove', { name: doc.filename })"
+          (click)="unlink(doc.id)"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </li>
+    }
     @for (a of attachments(); track a.id) {
       <li class="file-chip pop" [title]="a.name">
         <ng-container *ngTemplateOutlet="fileIcon; context: { $implicit: a }"></ng-container>
@@ -560,6 +591,21 @@
       </li>
     }
   </ul>
+</ng-template>
+
+<!-- A document stored in the backend: one from "Meine Dokumente", or sent in a reopened chat. -->
+<ng-template #storedFile let-doc>
+  <button
+    class="file-chip is-sent"
+    matRipple
+    [title]="doc.filename"
+    [attr.aria-label]="t('files.download', { name: doc.filename })"
+    (click)="download(doc)"
+  >
+    <mat-icon aria-hidden="true">description</mat-icon>
+    <span class="file-name">{{ doc.filename }}</span>
+    <mat-icon class="file-open" aria-hidden="true">download</mat-icon>
+  </button>
 </ng-template>
 
 <ng-template #sentFiles let-files>

@@ -1,0 +1,86 @@
+<header class="page-header">
+  <a mat-icon-button class="back" routerLink="/konto" [attr.aria-label]="t('assistant.back')">
+    <mat-icon>arrow_back_ios_new</mat-icon>
+  </a>
+  <h1>{{ t('documents.title') }}</h1>
+</header>
+
+<main class="page">
+  @if (documents(); as list) {
+    @if (list.length === 0) {
+      <section class="card">
+        <p class="empty">{{ t('documents.empty') }}</p>
+      </section>
+    } @else {
+      @if (fromInsurer().length) {
+        <h2 class="section-title">{{ t('documents.fromInsurer') }}</h2>
+        <section class="card">
+          <ng-container *ngTemplateOutlet="documentList; context: { $implicit: fromInsurer() }" />
+        </section>
+      }
+      @if (fromYou().length) {
+        <h2 class="section-title">{{ t('documents.fromYou') }}</h2>
+        <section class="card">
+          <ng-container *ngTemplateOutlet="documentList; context: { $implicit: fromYou() }" />
+        </section>
+      }
+    }
+  } @else if (failed()) {
+    <section class="card">
+      <p class="empty">{{ t('documents.failed') }}</p>
+    </section>
+  } @else {
+    <section class="card">
+      <p class="empty">{{ t('account.loading') }}</p>
+    </section>
+  }
+</main>
+
+<ng-template #documentList let-list>
+  <ul class="list documents">
+    @for (document of list; track document.id) {
+      <li class="row">
+        <mat-icon>{{ icon(document) }}</mat-icon>
+        <button
+          class="text"
+          [attr.aria-label]="t('files.download', { name: document.filename })"
+          (click)="download(document)"
+        >
+          <span class="title">{{ document.filename }}</span>
+          <span class="sub">
+            {{ document.created_at | date: 'dd.MM.yyyy' }} ·
+            {{ document.size_bytes / 1024 | number: '1.0-0' }} KB
+          </span>
+        </button>
+        <a
+          mat-stroked-button
+          class="ka-pill ask"
+          routerLink="/assistent"
+          [queryParams]="{ document: document.id }"
+          [attr.aria-label]="t('documents.askLabel', { name: document.filename })"
+        >
+          {{ t('documents.ask') }}
+        </a>
+        @if (document.chat_id) {
+          <a
+            mat-icon-button
+            class="chat-link"
+            routerLink="/assistent"
+            [queryParams]="{ chat: document.chat_id }"
+            [attr.aria-label]="t('documents.toChatLabel', { title: document.chat_title ?? '' })"
+          >
+            <mat-icon>forum</mat-icon>
+          </a>
+        }
+        <button
+          mat-icon-button
+          class="download"
+          [attr.aria-label]="t('files.download', { name: document.filename })"
+          (click)="download(document)"
+        >
+          <mat-icon>download</mat-icon>
+        </button>
+      </li>
+    }
+  </ul>
+</ng-template>

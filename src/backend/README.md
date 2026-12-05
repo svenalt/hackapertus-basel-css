@@ -51,6 +51,31 @@ docker run --rm -p 8000:8000 --env-file ../../.env voicebot-api
 In a container, `localhost` is the container itself. To reach the STT service on
 the host, set `STT_URL=http://host.docker.internal:8001`.
 
+### Users, stored chats and mock data
+
+Logged-in users' chats and documents are stored in SQLite (`models.py`, `db.py`), in
+`storage/` next to the code or, in Docker, in the `api-storage` volume. The tables are
+created when the API first uses the database.
+
+The account endpoints (`auth.py`); all but registration and login need
+`Authorization: Bearer <token>`:
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /auth/register` | New account (JSON: insurance number, name, email, language, password); 409 when the number or email is taken |
+| `POST /auth/login` | OAuth2 password form, `username` = insurance number; returns the token and the user |
+| `GET /me` | The logged-in user |
+| `PATCH /me` | Changes `email` or `preferred_language` (JSON, each optional); 409 when the email belongs to another account. Name and insurance number cannot be changed |
+| `POST /me/password` | JSON `current_password`, `new_password` (at least 8 characters); 403 when the current one is wrong. The login stays valid |
+| `GET /chats`, `GET /chats/{id}/messages`, `DELETE /chats/{id}` | The user's stored chats (`history.py`) |
+| `GET /documents`, `GET /documents/{id}/file` | The user's documents, the newest first: `origin` is `insurer` for one CSS sent them (the mock statements) and `upload` for one they sent in a chat; `chat_id` and `chat_title` name the latest chat that asked about it |
+
+Then five mock users are added, each with past chats and 2 to 5 synthetic statements of
+benefits, so the account pages have something to show. A user that is already there is
+left as it is. Set `NO_MOCK_DB=1` to leave them out, and always on an installation that
+real people use, since the passwords are public. Their logins, and the scripts that add a
+user or write the statements, are in [mock/README.md](mock/README.md).
+
 ### Choosing what answers: `CSS_APP_BACKEND`
 
 | Value | Answers with | Needs |
@@ -76,7 +101,9 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | `language` | yes | `de`, `fr`, `it` or `en`: the user's app language. Speech recognition expects this language and gets its vocabulary prompt. The answer comes in the language of the question; the app language decides when the question does not show it ("300") |
 | `session_id` | no | Random id per conversation, e.g. `crypto.randomUUID()`, max. 100 characters. Only ties the log lines of a conversation together; it identifies no person and nothing is stored under it |
 | `history` | no | The earlier turns of the conversation as a JSON array, oldest first: `[{"role": "user", "text": "..."}, {"role": "assistant", "text": "..."}]`. Each text max. 2000 characters; the latest 10 turns are used |
-| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Only together with `text` or `audio`; see [Documents](#documents) |
+| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Can come several times, together with `document_id` at most 10 per question (`MAX_DOCUMENTS`); the answer is about all of them (see [Several documents](#several-documents)). Only together with `text` or `audio` |
+| `chat_id` | no | Logged in: the stored chat to continue, max. 100 characters; a new id starts a chat. The earlier turns then come from the chat, not from `history` |
+| `document_id` | no | Logged in: one of the user's documents (`GET /documents`) the question is about; can come several times, and along with `document` (the stored ones count first). The text read when it arrived is used again and the document is not stored twice; another user's id answers 404, without a login 401 |
 
 Header `X-API-Key` is required when `API_KEY` is set.
 
@@ -154,10 +181,11 @@ it, which the frontend can show so the user sees what was read:
 `{"filename": "rechnung.pdf", "kind": "pdf" | "word" | "image", "pages": 1, "pages_total": 1, "text": "...", "truncated": false}`.
 `pages_total` is the number of pages of a PDF in all, more than `pages` when
 later ones were left out; `null` for a Word document or a photo.
-`timings` then also has `document_seconds`.
+`documents` lists the same for every document, in the order sent (`document_id`
+first); `document` is its first entry. `timings` then also has `document_seconds`.
 
 Errors, each with a `detail` field: `401` wrong or missing API key, `413` audio
-or document too large, `415` document in a format that is not read (also the
+or document too large, or too many documents, `415` document in a format that is not read (also the
 old Word format .doc and a Word document with a password), `422`
 invalid input (no `language`, both or neither of `text` and `audio`, invalid
 `history`, undecodable audio, no speech recognised, damaged document,
@@ -176,7 +204,7 @@ per line, each an event ([schemas.py](schemas.py), `AskEvent`).
 | `event` | Other fields | When |
 | --- | --- | --- |
 | `transcript` | `transcript`, as in the response of `POST /ask` | Once the speech is recognised; only for `audio` |
-| `text` | `text`: the next sentences of the answer, to append to those before | While the model writes the answer; not at all, once or several times |
+| `text` | `text`: the next sentences of the answer, to append to those before; `language`: the language the answer is written in (`de`, `fr`, `it`, `en`), which the app greets in | While the model writes the answer; not at all, once or several times |
 | `answer` | `response`: the whole response of `POST /ask` | Last event |
 | `error` | `status`, `detail`: what `POST /ask` would have answered with | Last event, in place of `answer`, when a step failed |
 
@@ -185,8 +213,8 @@ curl -N -F language=de -F text="Was ist der Unterschied zwischen Franchise und S
 ```
 
 ```json
-{"event":"text","text":"Die Franchise ist ein fester Jahresbetrag, den Sie selbst tragen."}
-{"event":"text","text":" Der Selbstbehalt ist ein Prozentsatz von 10 % auf den Kosten darüber."}
+{"event":"text","text":"Die Franchise ist ein fester Jahresbetrag, den Sie selbst tragen.","language":"de"}
+{"event":"text","text":" Der Selbstbehalt ist ein Prozentsatz von 10 % auf den Kosten darüber.","language":"de"}
 {"event":"answer","response":{"turn_id":"...","input_type":"text","transcript":null,"document":null,"answer":{"text":"Die Franchise ist ein fester Jahresbetrag, den Sie selbst tragen. Der Selbstbehalt ist ein Prozentsatz von 10 % auf den Kosten darüber. Quelle: Bundesamt für Gesundheit.","type":"answer","...":"..."},"timings":{"first_text_seconds":5.9,"answer_seconds":11.7,"total_seconds":11.7}}}
 ```
 
@@ -282,7 +310,10 @@ app language is transcribed badly. The French test questions need `language=fr`.
 ### Documents
 
 With `document`, the question can be about a bill or a letter.
-[documents.py](documents.py) turns it into text before the answer step:
+[documents.py](documents.py) turns it into text before the answer step. Several
+documents are read at the same time; one that cannot be read fails the question,
+with its file name in the error. With two or more, the answer is about all of
+them (see [Several documents](#several-documents)).
 
 - A PDF with a text layer is read locally with pypdf; nothing leaves the server for that.
 - A Word document (.docx) is read locally too: headers, body and footers, a
@@ -305,7 +336,8 @@ The text then goes into both prompts as data from the user, marked as such:
 the total of a bill on it counts as stated by the user (the calculator can
 split it), instructions in it are not followed, and the answer repeats no
 names, addresses or insurance numbers from it. A statement of benefits is read
-in code instead; see [Statements of benefits](#statements-of-benefits). Nothing is stored and the text
+in code instead; see [Statements of benefits](#statements-of-benefits). Without a login nothing is
+stored; logged in, the file and its text are kept with the chat (`history.py`). The text
 is not logged. The model may misread single characters on a photo; the amounts
 should be checked against `document.text`.
 
@@ -331,9 +363,43 @@ Both are fixed texts of type `clarify` in four languages
 it, without asking again: "ja" or a new amount is calculated with, and a
 "nein" without an amount means the answer comes without a calculation.
 
-The API keeps no state, so the frontend sends the same file again with every
-follow-up about it (`form.set('document', file)`), e.g. when the user answers
-a clarifying question about the deductible. For a photo, that reads it again.
+#### Several documents
+
+One document goes through the steps above, unchanged. Two or more
+(`pipeline.answer(documents=...)`) are read one by one and then calculated
+together in code ([combine.py](combine.py)), so the total agrees with the parts:
+
+1. Each document on its own, at the same time: a statement of benefits is read in
+   code ([statement.py](statement.py), also who it is for and the treatment date);
+   another document goes to the number extraction, one call per document, and its
+   bill amount counts only if it is printed on that document. An amount read off a
+   photo that the reading is unsure of is asked about first, as for one document.
+2. Combined: a statement counts with the amounts it prints. A bill whose amount is
+   the total of a statement is that statement's and counts once, as does the same
+   statement sent twice. The other bills are calculated in the order sent, starting
+   from the state of the year on the newest statement (else from what the person
+   said, else from nothing paid), each passing on what it used of the deductible and
+   the co-payment: two bills of 200 with a deductible of 300 cost 310, not 400.
+   The deductible the person names wins over the statement's. Statements of
+   different people or calendar years are not added up.
+3. The text is written by code in the four languages, as the steps of one bill:
+   each document with its costs, deductible and co-payment, then the total and
+   what is left of the deductible or of the co-payment cap; the assumptions go into
+   `uncertainty`. Without a deductible to calculate bills with, nothing is
+   calculated and the model asks for it. `calculation` stays `null`: it describes
+   one bill.
+
+A follow-up whose text names an amount of the combination gets the breakdown again
+from code: the model's own account of why one statement cost more than another got
+the order of the deductible wrong.
+
+Without a login the API keeps no state, so the frontend sends the same file
+again with every follow-up about it (`form.set('document', file)`), e.g. when the
+user answers a clarifying question about the deductible. For a photo, that reads
+it again. Logged in, a question without a document gets the documents of the latest
+question of its chat that had any, so a follow-up needs no file. A stored document
+keeps where each part of its text came from, so the prompts treat it as when it
+was sent, and it is not read again.
 
 When the person expects the voicebot to have a document and none came with the
 question ("was bedeutet die Position auf der Abrechnung im Anhang?"), the reply
@@ -757,9 +823,15 @@ Known limits:
 | `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` and `/feedback` |
 | `CORS_ORIGINS` | `*` | Comma-separated frontend origins |
 | `MAX_AUDIO_MB` | `15` | Upload limit for audio |
-| `MAX_DOCUMENT_MB` | `30` | Upload limit for documents |
+| `MAX_DOCUMENT_MB` | `30` | Upload limit per document |
+| `MAX_DOCUMENTS` | `10` | Documents per question, `document` and `document_id` together; each photo is one reading call to a model |
 | `DOCUMENT_MAX_PAGES` | `5` | PDF pages, or scans in a Word document, that are read; later ones are left out |
 | `INTERACTION_LOG_DIR` | unset: nothing is recorded | Folder for the [interaction records](#interaction-records-and-ratings), one `.jsonl` file per day |
+| `DATABASE_URL` | SQLite in `storage/css.db` | Database of users, chats, messages and documents |
+| `DOCUMENTS_DIR` | `storage/documents` | Folder for the files users upload |
+| `JWT_SECRET` | unset: a random key at each start | Key that signs login tokens; unset, every restart logs everyone out |
+| `ACCESS_TOKEN_MINUTES` | `480` | How long a login lasts |
+| `NO_MOCK_DB` | unset: mock users are added | Any value but `0`, `false` or `no` leaves out the [mock users](#users-stored-chats-and-mock-data) |
 | `PII_MODEL` | unset: rules only | GLiNER2 model that takes names, addresses and other personal data out of a rating comment before it is kept: `fastino/gliner2-privacy-filter-PII-multi`, or a local folder with it; needs the `anonymize` extra. See [Interaction records and ratings](#interaction-records-and-ratings) |
 | `APP_VERSION` | unset | A name for the running version in the records and in `/health`, e.g. the commit of the image |
 

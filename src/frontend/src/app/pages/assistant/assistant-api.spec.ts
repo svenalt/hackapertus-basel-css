@@ -33,10 +33,12 @@ function fakeBackend(
     preview?: string[];
   }[],
 ) {
-  const sent: Record<string, FormDataEntryValue>[] = [];
+  const sent: Record<string, FormDataEntryValue>[] & { forms?: FormData[] } = [];
+  sent.forms = [];
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     expect(url).toBe('/ask/stream');
     expect(init.method).toBe('POST');
+    sent.forms!.push(init.body as FormData);
     sent.push(Object.fromEntries((init.body as FormData).entries()));
     const next = answers[sent.length - 1];
     const transcript = next.transcript ? { text: next.transcript, language: 'de' } : null;
@@ -86,6 +88,7 @@ describe('AssistantApi', () => {
       answer: 'Die Franchise ist ...',
       sources: [],
       offerHotline: false,
+      language: 'de',
       turnId: 'turn-1',
     });
     expect(sent[0]['text']).toBe('Was ist eine Franchise?');
@@ -123,12 +126,13 @@ describe('AssistantApi', () => {
     expect(sent[0]['language']).toBe('fr');
   });
 
-  it('sends the first attached file as the document', async () => {
+  it('sends every attached file as a document, in order', async () => {
     const sent = fakeBackend([{ text: 'Sie zahlen 100 Franken.' }]);
     const bill = new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' });
     const photo = new File(['jpg'], 'foto.jpg', { type: 'image/jpeg' });
     await api.ask({ text: 'Was muss ich zahlen?', files: [bill, photo] });
-    expect((sent[0]['document'] as File).name).toBe('rechnung.pdf');
+    const files = sent.forms![0].getAll('document') as File[];
+    expect(files.map((f) => f.name)).toEqual(['rechnung.pdf', 'foto.jpg']);
   });
 
   it('names a conversation turn frage.wav', async () => {
@@ -394,5 +398,61 @@ describe('AssistantApi', () => {
   it('fails when the backend does not take the rating', async () => {
     fakeFeedback(422);
     await expect(api.rate('turn-1', 'up')).rejects.toThrow('422');
+  });
+});
+
+describe('AssistantApi, logged in', () => {
+  let api: AssistantApi;
+
+  beforeEach(() => {
+    localStorage.setItem(
+      'css.auth',
+      JSON.stringify({ token: 'tok', user: { id: 1, first_name: 'Anna' } }),
+    );
+    api = TestBed.inject(AssistantApi);
+    TestBed.inject(I18n).lang.set('de');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it('sends the token and the chat id instead of the history', async () => {
+    const sent = fakeBackend([{ text: 'Eins' }, { text: 'Zwei' }]);
+    await api.ask({ text: 'Erste Frage' });
+    await api.ask({ text: 'Zweite Frage' });
+    expect(sent[0]['chat_id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sent[1]['chat_id']).toBe(sent[0]['chat_id']);
+    expect(sent[1]['history']).toBeUndefined();
+    const init = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
+    expect(init.headers).toEqual({ Authorization: 'Bearer tok' });
+  });
+
+  it('sends stored documents by their id, along with the files', async () => {
+    const sent = fakeBackend([{ text: 'Sie zahlen 80 Franken.' }]);
+    const photo = new File(['jpg'], 'foto.jpg', { type: 'image/jpeg' });
+    await api.ask({ text: 'Was muss ich zahlen?', documentIds: [8, 9], files: [photo] });
+    expect(sent.forms![0].getAll('document_id')).toEqual(['8', '9']);
+    expect((sent.forms![0].getAll('document') as File[]).map((f) => f.name)).toEqual(['foto.jpg']);
+  });
+
+  it('continues a stored chat under its id', async () => {
+    const stored = [
+      { id: 1, role: 'user', text: 'Frage', input_type: 'text', answer: null, documents: [] },
+      { id: 2, role: 'assistant', text: 'Antwort', input_type: null, answer: { type: 'answer' }, documents: [] },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(stored), { status: 200 })),
+    );
+    expect(await api.openChat('chat-1')).toEqual(stored);
+    expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]).toBe(
+      '/chats/chat-1/messages',
+    );
+
+    const sent = fakeBackend([{ text: 'Weiter' }]);
+    await api.ask({ text: 'Noch eine Frage' });
+    expect(sent[0]['chat_id']).toBe('chat-1');
   });
 });

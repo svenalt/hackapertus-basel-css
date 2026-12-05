@@ -1,0 +1,82 @@
+<header class="page-header">
+  <a mat-icon-button class="back" routerLink="/" [attr.aria-label]="t('assistant.back')">
+    <mat-icon>arrow_back_ios_new</mat-icon>
+  </a>
+  <h1>{{ t('register.title') }}</h1>
+</header>
+
+<main class="page">
+  <p class="lead">{{ t('register.lead') }}</p>
+
+  @if (error(); as key) {
+    <p class="error" role="alert">{{ t(key) }}</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('register.firstName') }}</mat-label>
+      <input matInput formControlName="firstName" autocomplete="given-name" />
+      <mat-error>{{ t('register.firstNameRequired') }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('register.lastName') }}</mat-label>
+      <input matInput formControlName="lastName" autocomplete="family-name" />
+      <mat-error>{{ t('register.lastNameRequired') }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('register.email') }}</mat-label>
+      <input matInput type="email" formControlName="email" autocomplete="email" />
+      <mat-error>{{ t('register.emailInvalid') }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('login.insuranceNumber') }}</mat-label>
+      <input matInput formControlName="insuranceNumber" autocomplete="username" />
+      <mat-hint>{{ t('register.insuranceNumberHint') }}</mat-hint>
+      <mat-error>{{ t('register.insuranceNumberInvalid') }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('login.password') }}</mat-label>
+      <input
+        matInput
+        formControlName="password"
+        autocomplete="new-password"
+        [type]="hidePassword() ? 'password' : 'text'"
+      />
+      <button
+        mat-icon-button
+        matSuffix
+        type="button"
+        [attr.aria-label]="t(hidePassword() ? 'login.showPassword' : 'login.hidePassword')"
+        (click)="hidePassword.set(!hidePassword())"
+      >
+        <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+      </button>
+      <mat-hint>{{ t('register.passwordHint', { min: minPassword }) }}</mat-hint>
+      <mat-error>{{ t('register.passwordTooShort', { min: minPassword }) }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ t('register.repeat') }}</mat-label>
+      <input
+        matInput
+        formControlName="repeat"
+        autocomplete="new-password"
+        [type]="hidePassword() ? 'password' : 'text'"
+      />
+      <mat-error>{{ t('register.repeatRequired') }}</mat-error>
+    </mat-form-field>
+    @if (form.hasError('mismatch')) {
+      <p class="error" role="alert">{{ t('register.mismatch') }}</p>
+    }
+
+    <button mat-flat-button class="primary" type="submit" [disabled]="busy()">
+      {{ t('register.submit') }}
+    </button>
+  </form>
+
+  <a class="link" routerLink="/login">{{ t('register.toLogin') }}</a>
+</main>

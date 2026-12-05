@@ -1,0 +1,65 @@
+<header class="page-header">
+  <span class="spacer"></span>
+  <h1>{{ t('account.title') }}</h1>
+  <a mat-icon-button class="settings" routerLink="/einstellungen" [attr.aria-label]="t('settings.title')">
+    <mat-icon>settings</mat-icon>
+  </a>
+  <button mat-icon-button class="logout" [attr.aria-label]="t('account.logout')" (click)="logout()">
+    <mat-icon>logout</mat-icon>
+  </button>
+</header>
+
+<main class="page">
+  @if (auth.user(); as user) {
+    <h2 class="hello">{{ t('account.hello', { name: user.first_name }) }}</h2>
+    <p class="lead">{{ t('account.insuranceNumber', { number: user.insurance_number }) }}</p>
+  }
+
+  <a mat-flat-button class="primary" routerLink="/assistent">
+    <mat-icon>add</mat-icon>
+    {{ t('account.newChat') }}
+  </a>
+
+  <section class="card">
+    <a class="row nav" matRipple routerLink="/dokumente">
+      <mat-icon>description</mat-icon>
+      <span class="text">
+        <span class="title">{{ t('documents.title') }}</span>
+        <span class="sub">{{ t('account.documentsSub') }}</span>
+      </span>
+      <mat-icon>chevron_right</mat-icon>
+    </a>
+  </section>
+
+  <h2 class="section-title">{{ t('account.chats') }}</h2>
+  <section class="card">
+    @if (chats(); as list) {
+      @if (list.length === 0) {
+        <p class="empty">{{ t('account.noChats') }}</p>
+      } @else {
+        <ul class="list chats">
+          @for (chat of list; track chat.id) {
+            <li class="row">
+              <a class="text" matRipple routerLink="/assistent" [queryParams]="{ chat: chat.id }">
+                <span class="title">{{ chat.title }}</span>
+                <span class="sub">{{ chat.updated_at | date: 'dd.MM.yyyy, HH:mm' }}</span>
+              </a>
+              <button
+                mat-icon-button
+                class="delete"
+                [attr.aria-label]="t('account.deleteChat', { title: chat.title })"
+                (click)="delete(chat)"
+              >
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    } @else if (failed()) {
+      <p class="empty">{{ t('account.chatsFailed') }}</p>
+    } @else {
+      <p class="empty">{{ t('account.loading') }}</p>
+    }
+  </section>
+</main>

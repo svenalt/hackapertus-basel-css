@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
-import { ASSISTANT_API_URL } from './assistant-api';
+import { API_URL } from '../../shared/api-url';
 
 /** Why reading aloud failed, in words the chat can show. */
 export class SpeechError extends Error {
@@ -20,7 +20,7 @@ export class SpeechError extends Error {
  */
 @Injectable({ providedIn: 'root' })
 export class SpeechApi {
-  private readonly apiUrl = inject(ASSISTANT_API_URL);
+  private readonly apiUrl = inject(API_URL);
   private readonly i18n = inject(I18n);
 
   /**

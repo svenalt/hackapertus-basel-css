@@ -136,7 +136,7 @@ body {
 // "Wir sind für Sie da": a floating card instead of a full-width bottom sheet.
 .ka-sheet-panel {
   width: calc(100% - 34px);
-  max-width: 356px;
+  max-width: 356px !important; // the overlay sets max-width: 100% inline
 
   .mat-bottom-sheet-container {
     --mat-bottom-sheet-container-background-color: #fff;
@@ -308,8 +308,9 @@ html:has(app-assistant) .ka-sheet-backdrop {
   }
 }
 
-// Route change login <-> assistant: the login recedes (depth and blur) while the
-// assistant opens as a circle from the tapped row; back plays it in reverse.
+// Route change welcome screen <-> assistant, through the help sheet: the welcome screen
+// recedes (depth and blur) while the assistant opens as a circle from the tapped row;
+// back plays it in reverse. app.config.ts picks the kind of each route change.
 // The row's position is set in --ka-reveal-y by the help sheet.
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -324,6 +325,16 @@ html.ka-vt-open {
   }
   &::view-transition-new(root) {
     animation: ka-reveal 0.66s cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+}
+
+// Any other route change (the account pages, a new chat from the account): a short crossfade.
+html.ka-vt-fade {
+  &::view-transition-old(root) {
+    animation: ka-fade-out 0.18s ease both;
+  }
+  &::view-transition-new(root) {
+    animation: ka-fade-in 0.18s ease both;
   }
 }
 
@@ -402,41 +413,6 @@ html.ka-vt-close {
     filter: none;
   }
 }
-@keyframes ka-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes ka-rise {
-  from {
-    opacity: 0;
-    transform: translateY(26px) scale(0.9);
-    filter: blur(6px);
-  }
-  70% {
-    filter: blur(0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: blur(0);
-  }
-}
-@keyframes ka-burst {
-  0% {
-    transform: scale(0.9);
-    opacity: 0.5;
-  }
-  100% {
-    transform: scale(1.9);
-    opacity: 0;
-  }
-}
 @keyframes ka-pulse {
   0% {
     transform: scale(1);
@@ -459,26 +435,6 @@ html.ka-vt-close {
   100% {
     transform: none;
     opacity: 1;
-  }
-}
-@keyframes ka-down {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(100%);
-  }
-}
-@keyframes ka-up {
-  from {
-    opacity: 0;
-    transform: translateY(100%);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 
