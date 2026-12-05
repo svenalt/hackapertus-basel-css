@@ -111,6 +111,10 @@ tts="$(choose "Text-to-speech: your Hugging Face Inference Endpoint (hf_endpoint
 set_var TTS_BACKEND "$tts"
 case "$tts" in
     hf_endpoint)
+        echo "  HF_TTS_ENDPOINT_URL is the address of a Qwen3-TTS server you create yourself on" >&2
+        echo "  Hugging Face (src/tts/README.md, \"Inference Endpoint\"), e.g." >&2
+        echo "  https://xxxxxxxx.eu-west-1.aws.endpoints.huggingface.cloud. Needed only for" >&2
+        echo "  hf_endpoint; without one, choose hf_provider or hf_space." >&2
         ask_value HF_TTS_ENDPOINT_URL "URL of the Inference Endpoint (HF_TTS_ENDPOINT_URL)"
         need_hf_token=yes ;;
     hf_provider) need_hf_token=yes ;;
