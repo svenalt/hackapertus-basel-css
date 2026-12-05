@@ -13,16 +13,19 @@ const MESSAGES: Record<Lang, Messages> = { de, en, fr, it };
 /**
  * The interface language: German, French, Italian or English.
  *
- * The phone's language settings decide: the first language in the device's list that
- * the app has (navigator.languages; Swiss German counts as German), else German. A
- * change in the settings while the app is open applies at once. There is no picker
- * in the app. Templates call t('key'); it reads the language signal, so they
+ * Before login, the phone's language settings decide: the first language in the
+ * device's list that the app has (navigator.languages; Swiss German counts as German),
+ * else German; a change in the settings while the app is open applies at once. Once
+ * logged in, the language the user chose (registration, Settings) applies instead
+ * (Auth calls choose); after logout the device's again. Templates call t('key'); it reads the language signal, so they
  * update on a switch.
  */
 @Injectable({ providedIn: 'root' })
 export class I18n {
   private readonly document = inject(DOCUMENT);
   readonly lang = signal<Lang>(deviceLang());
+  /** The logged-in user's language, which the device's settings do not change. */
+  private chosen: Lang | null = null;
 
   constructor() {
     effect(() => {
@@ -30,9 +33,19 @@ export class I18n {
     });
     // Fired when the language in the phone (or browser) settings changes.
     const view = this.document.defaultView;
-    const follow = () => this.lang.set(deviceLang());
+    const follow = () => {
+      if (!this.chosen) this.lang.set(deviceLang());
+    };
     view?.addEventListener('languagechange', follow);
     inject(DestroyRef).onDestroy(() => view?.removeEventListener('languagechange', follow));
+  }
+
+  /** The user's language after login, or null after logout: back to the device's. */
+  choose(lang: string | null | undefined): void {
+    const next = isLang(lang) ? lang : null;
+    if (next) this.lang.set(next);
+    else if (this.chosen) this.lang.set(deviceLang());
+    this.chosen = next;
   }
 
   /** The message for key in the current language; {name} placeholders are filled from params. */

@@ -112,10 +112,11 @@ network settings) and accept the certificate warning: the certificate is self-si
 
 ## Languages
 
-The interface is in German, French and English. The language set in the phone's
-settings decides: the first language in the device's list that the app has (Swiss
-German counts as German), else German. A change in the settings applies at once.
-There is no language picker in the app.
+The interface is in German, French, Italian and English. Before login, the language
+set in the phone's settings decides: the first language in the device's list that the
+app has (Swiss German counts as German), else German; a change in the settings applies
+at once. Once logged in, the language the user chose at registration or in Settings
+applies, also to the questions sent; after logout the phone's again.
 
 All texts are in `src/app/i18n/messages/`: `de.ts` is the source, `fr.ts` and `en.ts`
 must have the same keys (the build fails otherwise). In a template, inject the

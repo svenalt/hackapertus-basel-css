@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { deviceLang, I18n } from './i18n';
+import { Auth } from '../shared/auth';
 import { de } from './messages/de';
 import { en } from './messages/en';
 import { fr } from './messages/fr';
@@ -26,6 +27,24 @@ describe('I18n', () => {
     expect(i18n.t('files.remove', { name: 'a.pdf' })).toBe('Rimuovere a.pdf');
     i18n.lang.set('en');
     expect(i18n.t('welcome.title')).toBe('Welcome back');
+  });
+
+  it("uses the logged-in user's language, and the device's before login and after logout", () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-CH']);
+    const user = { token: 't', user: { id: 1, preferred_language: 'it' } };
+    localStorage.setItem('css.auth', JSON.stringify(user));
+    const i18n = TestBed.inject(I18n);
+    TestBed.inject(Auth);
+    TestBed.tick();
+    expect(i18n.lang()).toBe('it');
+    // The device's settings change: the user's choice still applies.
+    window.dispatchEvent(new Event('languagechange'));
+    expect(i18n.lang()).toBe('it');
+    TestBed.inject(Auth).logout();
+    TestBed.tick();
+    expect(i18n.lang()).toBe('fr');
+    localStorage.clear();
+    vi.restoreAllMocks();
   });
 
   it('takes the first supported language from the phone settings', () => {

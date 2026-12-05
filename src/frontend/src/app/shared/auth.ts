@@ -1,6 +1,7 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { API_URL } from './api-url';
+import { I18n } from '../i18n/i18n';
 
 export type Language = 'de' | 'fr' | 'it' | 'en';
 
@@ -52,6 +53,12 @@ export class Auth {
 
   readonly user = computed(() => this.stored()?.user ?? null);
   readonly loggedIn = computed(() => this.stored() !== null);
+
+  constructor() {
+    // The app speaks the user's language once logged in, the device's before and after.
+    const i18n = inject(I18n);
+    effect(() => i18n.choose(this.user()?.preferred_language));
+  }
 
   async login(insuranceNumber: string, password: string): Promise<void> {
     const form = new URLSearchParams({ username: insuranceNumber.trim(), password });
