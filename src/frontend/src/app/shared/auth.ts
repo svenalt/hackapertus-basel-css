@@ -66,6 +66,27 @@ export class Auth {
     );
   }
 
+  /** Changes the email or the preferred language (PATCH /me); keeps the updated user. */
+  async updateAccount(change: Partial<Pick<User, 'email' | 'preferred_language'>>): Promise<void> {
+    const response = await this.fetch('/me', {
+      method: 'PATCH',
+      body: JSON.stringify(change),
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const user = (await response.json()) as User;
+    const stored = this.stored();
+    if (stored) this.save({ ...stored, user });
+  }
+
+  /** A new password (POST /me/password); 403 when the current one is wrong. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await this.fetch('/me/password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   logout(): void {
     localStorage.removeItem(STORAGE_KEY);
     this.stored.set(null);

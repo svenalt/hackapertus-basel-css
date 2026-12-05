@@ -9,6 +9,7 @@ export const it: Messages = {
   'title.register': 'CSS · Registrazione',
   'title.account': 'CSS · Il mio conto',
   'title.documents': 'CSS · I miei documenti',
+  'title.settings': 'CSS · Impostazioni',
 
   // Login screen
   'welcome.help': 'Aiuto e contatto',
@@ -77,6 +78,25 @@ export const it: Messages = {
     'Eliminare la chat «{title}»? I suoi documenti restano sotto «I miei documenti».',
   'account.chatDeleted': 'Chat eliminata',
   'account.deleteFailed': 'Non è stato possibile eliminare la chat.',
+
+  // Settings (account details, password)
+  'settings.title': 'Impostazioni',
+  'settings.details': 'Dati personali',
+  'settings.name': 'Nome',
+  'settings.fixedHint': 'Il nome e il numero d’assicurato sono modificati dal centro servizio clienti della CSS.',
+  'settings.language': 'Lingua preferita',
+  'settings.languageHint': 'Per lettere ed e-mail della CSS',
+  'settings.save': 'Salvare',
+  'settings.saved': 'Salvato',
+  'settings.emailTaken': 'Esiste già un conto per questo indirizzo e-mail.',
+  'settings.saveFailed': 'Non è stato possibile salvare i dati.',
+  'settings.password': 'Cambiare la password',
+  'settings.currentPassword': 'Password attuale',
+  'settings.newPassword': 'Nuova password',
+  'settings.changePassword': 'Cambiare la password',
+  'settings.passwordChanged': 'Password cambiata',
+  'settings.currentWrong': 'La password attuale è sbagliata.',
+  'settings.passwordFailed': 'Non è stato possibile cambiare la password.',
 
   // My documents
   'documents.title': 'I miei documenti',

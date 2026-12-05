@@ -10,6 +10,7 @@ export const de = {
   'title.register': 'CSS · Registrieren',
   'title.account': 'CSS · Mein Konto',
   'title.documents': 'CSS · Meine Dokumente',
+  'title.settings': 'CSS · Einstellungen',
 
   // Login screen
   'welcome.help': 'Hilfe und Kontakt',
@@ -76,6 +77,25 @@ export const de = {
   'account.confirmDelete': 'Chat «{title}» löschen? Dokumente daraus bleiben unter «Meine Dokumente».',
   'account.chatDeleted': 'Chat gelöscht',
   'account.deleteFailed': 'Der Chat konnte nicht gelöscht werden.',
+
+  // Settings (account details, password)
+  'settings.title': 'Einstellungen',
+  'settings.details': 'Persönliche Angaben',
+  'settings.name': 'Name',
+  'settings.fixedHint': 'Name und Versicherten-Nummer ändert das Kundenservice-Center der CSS.',
+  'settings.language': 'Bevorzugte Sprache',
+  'settings.languageHint': 'Für Briefe und E-Mails der CSS',
+  'settings.save': 'Speichern',
+  'settings.saved': 'Gespeichert',
+  'settings.emailTaken': 'Für diese E-Mail-Adresse gibt es schon ein Konto.',
+  'settings.saveFailed': 'Die Angaben konnten nicht gespeichert werden.',
+  'settings.password': 'Passwort ändern',
+  'settings.currentPassword': 'Aktuelles Passwort',
+  'settings.newPassword': 'Neues Passwort',
+  'settings.changePassword': 'Passwort ändern',
+  'settings.passwordChanged': 'Passwort geändert',
+  'settings.currentWrong': 'Das aktuelle Passwort ist falsch.',
+  'settings.passwordFailed': 'Das Passwort konnte nicht geändert werden.',
 
   // My documents
   'documents.title': 'Meine Dokumente',

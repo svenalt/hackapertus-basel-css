@@ -22,6 +22,9 @@ Not developed yet.
   4. A judge that needs no person, checked against those verdicts, and a set of test
      cases that is held back. Only then: a model proposes a knowledge base entry or a
      prompt change for a failed case, the evaluation runs, and a person approves it.
+- **Dark mode.** A setting in the settings page (light, dark, as the device), stored on
+  the device. Needs a dark version of every page first: today the colours are fixed
+  (`color-scheme: light`, white and navy written into the styles).
 - Enhance the examples with generation?
 - **Several documents per question.** Today `/ask` reads one `document` and the frontend
   sends only the first attachment. Decided so far:

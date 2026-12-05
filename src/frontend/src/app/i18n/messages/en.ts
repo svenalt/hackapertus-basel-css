@@ -9,6 +9,7 @@ export const en: Messages = {
   'title.register': 'CSS · Register',
   'title.account': 'CSS · My account',
   'title.documents': 'CSS · My documents',
+  'title.settings': 'CSS · Settings',
 
   // Login screen
   'welcome.help': 'Help and contact',
@@ -75,6 +76,25 @@ export const en: Messages = {
   'account.confirmDelete': 'Delete chat «{title}»? Its documents stay under «My documents».',
   'account.chatDeleted': 'Chat deleted',
   'account.deleteFailed': 'The chat could not be deleted.',
+
+  // Settings (account details, password)
+  'settings.title': 'Settings',
+  'settings.details': 'Personal details',
+  'settings.name': 'Name',
+  'settings.fixedHint': 'Name and insurance number are changed by the CSS customer service centre.',
+  'settings.language': 'Preferred language',
+  'settings.languageHint': 'For letters and emails from CSS',
+  'settings.save': 'Save',
+  'settings.saved': 'Saved',
+  'settings.emailTaken': 'There is already an account for this email address.',
+  'settings.saveFailed': 'Your details could not be saved.',
+  'settings.password': 'Change password',
+  'settings.currentPassword': 'Current password',
+  'settings.newPassword': 'New password',
+  'settings.changePassword': 'Change password',
+  'settings.passwordChanged': 'Password changed',
+  'settings.currentWrong': 'The current password is wrong.',
+  'settings.passwordFailed': 'The password could not be changed.',
 
   // My documents
   'documents.title': 'My documents',

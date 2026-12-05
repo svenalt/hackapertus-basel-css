@@ -9,6 +9,7 @@ export const fr: Messages = {
   'title.register': 'CSS · Inscription',
   'title.account': 'CSS · Mon compte',
   'title.documents': 'CSS · Mes documents',
+  'title.settings': 'CSS · Paramètres',
 
   // Login screen
   'welcome.help': 'Aide et contact',
@@ -75,6 +76,25 @@ export const fr: Messages = {
   'account.confirmDelete': 'Supprimer la conversation «{title}» ? Ses documents restent sous «Mes documents».',
   'account.chatDeleted': 'Conversation supprimée',
   'account.deleteFailed': 'La conversation n’a pas pu être supprimée.',
+
+  // Settings (account details, password)
+  'settings.title': 'Paramètres',
+  'settings.details': 'Données personnelles',
+  'settings.name': 'Nom',
+  'settings.fixedHint': 'Le nom et le numéro d’assuré sont modifiés par le centre de service clientèle de la CSS.',
+  'settings.language': 'Langue préférée',
+  'settings.languageHint': 'Pour les lettres et e-mails de la CSS',
+  'settings.save': 'Enregistrer',
+  'settings.saved': 'Enregistré',
+  'settings.emailTaken': 'Un compte existe déjà pour cette adresse e-mail.',
+  'settings.saveFailed': 'Les données n’ont pas pu être enregistrées.',
+  'settings.password': 'Modifier le mot de passe',
+  'settings.currentPassword': 'Mot de passe actuel',
+  'settings.newPassword': 'Nouveau mot de passe',
+  'settings.changePassword': 'Modifier le mot de passe',
+  'settings.passwordChanged': 'Mot de passe modifié',
+  'settings.currentWrong': 'Le mot de passe actuel est incorrect.',
+  'settings.passwordFailed': 'Le mot de passe n’a pas pu être modifié.',
 
   // My documents
   'documents.title': 'Mes documents',

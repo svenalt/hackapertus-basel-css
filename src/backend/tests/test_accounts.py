@@ -130,6 +130,67 @@ def test_me_needs_a_valid_token(token):
     assert response.status_code == 401
 
 
+# --- Settings ----------------------------------------------------------------
+
+
+def test_email_and_language_can_be_changed():
+    token = register()["access_token"]
+    response = client.patch("/me", json={"email": "Neu@Example.ch", "preferred_language": "it"}, headers=headers(token))
+    assert response.status_code == 200
+    assert (response.json()["email"], response.json()["preferred_language"]) == ("neu@example.ch", "it")
+    me = client.get("/me", headers=headers(token)).json()
+    assert (me["email"], me["first_name"], me["insurance_number"]) == ("neu@example.ch", "Alice", "123.456.789")
+
+
+def test_a_field_left_out_stays_as_it_is():
+    token = register()["access_token"]
+    response = client.patch("/me", json={"preferred_language": "fr"}, headers=headers(token))
+    assert response.json()["email"] == "alice@example.ch"
+
+
+def test_name_and_insurance_number_cannot_be_changed():
+    token = register()["access_token"]
+    client.patch("/me", json={"first_name": "Eve", "insurance_number": "999"}, headers=headers(token))
+    me = client.get("/me", headers=headers(token)).json()
+    assert (me["first_name"], me["insurance_number"]) == ("Alice", "123.456.789")
+
+
+def test_email_of_another_account_is_refused():
+    register(BOB)
+    token = register()["access_token"]
+    assert client.patch("/me", json={"email": "BOB@example.ch"}, headers=headers(token)).status_code == 409
+    assert client.patch("/me", json={"email": "alice@example.ch"}, headers=headers(token)).status_code == 200
+
+
+@pytest.mark.parametrize("change", [{"email": "no-at-sign"}, {"preferred_language": "es"}])
+def test_settings_are_validated(change):
+    token = register()["access_token"]
+    assert client.patch("/me", json=change, headers=headers(token)).status_code == 422
+
+
+def test_password_change_needs_the_current_password():
+    token = register()["access_token"]
+    wrong = {"current_password": "falsch-123", "new_password": "neues-passwort"}
+    assert client.post("/me/password", json=wrong, headers=headers(token)).status_code == 403
+    right = {"current_password": ALICE["password"], "new_password": "neues-passwort"}
+    assert client.post("/me/password", json=right, headers=headers(token)).status_code == 204
+    login = lambda password: client.post("/auth/login", data={"username": "123.456.789", "password": password})
+    assert login("neues-passwort").status_code == 200
+    assert login(ALICE["password"]).status_code == 401
+    assert client.get("/me", headers=headers(token)).status_code == 200  # still logged in
+
+
+def test_new_password_must_be_long_enough():
+    token = register()["access_token"]
+    short = {"current_password": ALICE["password"], "new_password": "kurz"}
+    assert client.post("/me/password", json=short, headers=headers(token)).status_code == 422
+
+
+def test_settings_need_a_login():
+    assert client.patch("/me", json={"preferred_language": "fr"}).status_code == 401
+    assert client.post("/me/password", json={"current_password": "x", "new_password": "yyyyyyyy"}).status_code == 401
+
+
 def test_expired_token_is_refused(monkeypatch):
     user_id = register()["user"]["id"]
     monkeypatch.setenv("ACCESS_TOKEN_MINUTES", "-1")

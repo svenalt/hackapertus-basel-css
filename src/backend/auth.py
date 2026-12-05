@@ -89,11 +89,14 @@ class UserOut(BaseModel):
     preferred_language: Language
 
 
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
 class Registration(BaseModel):
     insurance_number: str = Field(min_length=3, max_length=30, pattern=r"^[0-9A-Za-z.\-]+$")
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
-    email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
     preferred_language: Language = "de"
     password: str = Field(min_length=8, max_length=200)
 
@@ -143,3 +146,43 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], session: Sessio
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser) -> UserOut:
     return UserOut.model_validate(user, from_attributes=True)
+
+
+
+class AccountChange(BaseModel):
+    """What a user can change in the settings; a field left out stays as it is."""
+
+    email: str | None = Field(None, max_length=254, pattern=EMAIL_PATTERN)
+    preferred_language: Language | None = None
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+@router.patch("/me", response_model=UserOut)
+def change_account(change: AccountChange, user: CurrentUser, session: SessionDep) -> UserOut:
+    """Email and preferred language; 409 when the email belongs to another account."""
+    if change.email is not None:
+        email = change.email.strip().lower()
+        taken = session.exec(select(User).where(User.email == email, User.id != user.id)).first()
+        if taken:
+            raise HTTPException(409, "email already registered")
+        user.email = email
+    if change.preferred_language is not None:
+        user.preferred_language = change.preferred_language
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return UserOut.model_validate(user, from_attributes=True)
+
+
+@router.post("/me/password", status_code=204)
+def change_password(change: PasswordChange, user: CurrentUser, session: SessionDep) -> None:
+    """A new password, only with the current one; 403 when that is wrong. The login stays valid."""
+    if not password_hash.verify(change.current_password, user.password_hash):
+        raise HTTPException(403, "current password is wrong")
+    user.password_hash = password_hash.hash(change.new_password)
+    session.add(user)
+    session.commit()

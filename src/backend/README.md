@@ -57,6 +57,19 @@ Logged-in users' chats and documents are stored in SQLite (`models.py`, `db.py`)
 `storage/` next to the code or, in Docker, in the `api-storage` volume. The tables are
 created when the API first uses the database.
 
+The account endpoints (`auth.py`); all but registration and login need
+`Authorization: Bearer <token>`:
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /auth/register` | New account (JSON: insurance number, name, email, language, password); 409 when the number or email is taken |
+| `POST /auth/login` | OAuth2 password form, `username` = insurance number; returns the token and the user |
+| `GET /me` | The logged-in user |
+| `PATCH /me` | Changes `email` or `preferred_language` (JSON, each optional); 409 when the email belongs to another account. Name and insurance number cannot be changed |
+| `POST /me/password` | JSON `current_password`, `new_password` (at least 8 characters); 403 when the current one is wrong. The login stays valid |
+| `GET /chats`, `GET /chats/{id}/messages`, `DELETE /chats/{id}` | The user's stored chats (`history.py`) |
+| `GET /documents`, `GET /documents/{id}/file` | The user's documents |
+
 Then five mock users are added, each with past chats and 2 to 5 synthetic statements of
 benefits, so the account pages have something to show. A user that is already there is
 left as it is. Set `NO_MOCK_DB=1` to leave them out, and always on an installation that
