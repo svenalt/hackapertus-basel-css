@@ -1218,9 +1218,11 @@ export class Assistant implements OnDestroy {
       (greeting ??= this.greeted ? '' : this.greeting(language, answer));
     let said = '';
     // Each sentence goes with the language of the answer: it picks the voice that reads it.
-    const say = (text: string, language?: string) => {
+    // `greeted` = the text starts with the greeting already (the finished answer), so it
+    // is not added a second time ("Buongiorno! Buongiorno!").
+    const say = (text: string, language?: string, greeted = false) => {
       for (const part of sentencesOf(text)) {
-        const first = said ? '' : greetIn(language, text);
+        const first = said || greeted ? '' : greetIn(language, text);
         this.greeted = true;
         sentence(first + part, language);
         said = said ? `${said} ${part}` : first + part;
@@ -1279,7 +1281,7 @@ export class Assistant implements OnDestroy {
     const text = failed ? reply.answer : greetIn(reply.language, reply.answer) + reply.answer;
     if (!failed) this.greeted = true;
     const rest = restAfter(text, said);
-    if (rest !== null) say(rest, failed ? undefined : reply.language);
+    if (rest !== null) say(rest, failed ? undefined : reply.language, true);
     else {
       // The backend changed the answer after its first sentences (a second try of the
       // model, a fixed text instead of a recommendation): they are dropped unheard, since

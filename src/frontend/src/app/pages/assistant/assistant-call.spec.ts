@@ -146,6 +146,21 @@ describe('Assistant in a call', () => {
     expect(spoken().join(' ')).not.toMatch(/Buongiorno!\s*Buongiorno!/);
   });
 
+  it('greets once when the answer comes whole, without text written before it', async () => {
+    // As the backend's fixed refusal of a medical question: no preview, only the finished answer.
+    ask.mockResolvedValueOnce({
+      transcript: 'Buongiorno, sono malato, che cosa devo fare?',
+      answer: 'Non posso rispondere a domande mediche.',
+      sources: [],
+      offerHotline: true,
+      language: 'it',
+    });
+    await inCall();
+    vad.say();
+    await vi.waitFor(() => expect(spoken().join(' ')).toContain('Non posso rispondere a domande mediche.'));
+    expect(spoken().join(' ').match(/Buongiorno!/g)).toHaveLength(1);
+  });
+
   it('reads an error out without a greeting, and greets the next answer', async () => {
     ask.mockRejectedValueOnce(new Error('POST /ask/stream failed with 502'));
     const { harness, el } = await inCall();
