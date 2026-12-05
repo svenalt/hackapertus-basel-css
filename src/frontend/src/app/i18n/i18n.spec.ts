@@ -83,4 +83,59 @@ describe('I18n', () => {
       localStorage.removeItem('css.auth');
     }
   });
+
+  describe('with UI_LANGUAGE from the backend', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    const config = (body: unknown, status = 200) =>
+      vi.fn(async () => new Response(JSON.stringify(body), { status }));
+
+    it('takes the configured language and keeps it when the phone language changes', async () => {
+      const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+      const fetchMock = config({ ui_language: 'it' });
+      vi.stubGlobal('fetch', fetchMock);
+      const i18n = TestBed.inject(I18n);
+
+      await i18n.loadConfigured();
+      expect(fetchMock).toHaveBeenCalledWith('/config', expect.anything());
+      expect(i18n.lang()).toBe('it');
+
+      languages.mockReturnValue(['fr-CH']);
+      window.dispatchEvent(new Event('languagechange'));
+      expect(i18n.lang()).toBe('it');
+    });
+
+    it('wins over the preferred language of the logged-in user', async () => {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+      vi.stubGlobal('fetch', config({ ui_language: 'fr' }));
+      const i18n = TestBed.inject(I18n);
+      i18n.setAccountLanguage('it');
+      expect(i18n.lang()).toBe('it');
+
+      await i18n.loadConfigured();
+      expect(i18n.lang()).toBe('fr');
+      i18n.setAccountLanguage(null);
+      expect(i18n.lang()).toBe('fr');
+    });
+
+    it('keeps the device language without one, or without an answer', async () => {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-CH']);
+      const i18n = TestBed.inject(I18n);
+
+      vi.stubGlobal('fetch', config({ ui_language: null }));
+      await i18n.loadConfigured();
+      expect(i18n.lang()).toBe('fr');
+
+      vi.stubGlobal('fetch', config({ detail: 'Not Found' }, 404));
+      await i18n.loadConfigured();
+      expect(i18n.lang()).toBe('fr');
+
+      vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+      await i18n.loadConfigured();
+      expect(i18n.lang()).toBe('fr');
+    });
+  });
 });

@@ -272,6 +272,8 @@ A person's rating of one answer, as JSON:
 | `rating` | yes | `up` or `down` |
 | `reason` | no | Why it was not helpful: `wrong`, `not_understood`, `unclear`, `no_answer` or `other` |
 | `comment` | no | The person's own words, max. 500 characters |
+| `question` | no | The question of the rated turn (the transcript of a spoken one), max. 4000 characters. Sent only when the person agreed to share it |
+| `answer` | no | The text of the rated answer, max. 4000 characters. Sent with `question` |
 
 ```bash
 curl -H 'Content-Type: application/json' \
@@ -284,6 +286,25 @@ wrong or missing API key. A second rating of the same answer replaces the
 first: the chat sends the thumb at once and the reason when the person gives
 one. The rating is only kept when recording is switched on, see
 [Interaction records and ratings](#interaction-records-and-ratings).
+
+`question` and `answer` are the consent of the person: the rating sheet of the
+app has a box "share this question and the answer to improve the assistant",
+empty at first, and the app sends the two texts only when it is ticked. The API
+does not look the turn up, as it keeps none; it takes the texts as sent, takes
+personal data out and keeps them with the rating. Documents are never part of
+it.
+
+## `GET /config`
+
+Settings the app reads once at its start, without a login or API key:
+
+```json
+{"ui_language": "fr"}
+```
+
+`ui_language` is `UI_LANGUAGE` from `.env` (`de`, `fr`, `it` or `en`), or `null` when it
+is unset: then the language of the phone or browser decides. The app sends its language
+with every question, so the answers and the voice follow it.
 
 ### Conversations
 
@@ -825,6 +846,7 @@ Known limits:
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |
 | `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` and `/feedback` |
 | `CORS_ORIGINS` | `*` | Comma-separated frontend origins |
+| `UI_LANGUAGE` | unset: the device's language | Interface language of the app, `de`, `fr`, `it` or `en`, passed on in `GET /config`; the app then asks and answers in it. Another value stops the API at startup |
 | `MAX_AUDIO_MB` | `15` | Upload limit for audio |
 | `MAX_DOCUMENT_MB` | `30` | Upload limit per document |
 | `MAX_DOCUMENTS` | `10` | Documents per question, `document` and `document_id` together; each photo is one reading call to a model |
@@ -835,7 +857,7 @@ Known limits:
 | `JWT_SECRET` | unset: a random key at each start | Key that signs login tokens; unset, every restart logs everyone out |
 | `ACCESS_TOKEN_MINUTES` | `480` | How long a login lasts |
 | `NO_MOCK_DB` | unset: mock users are added | Any value but `0`, `false` or `no` leaves out the [mock users](#users-stored-chats-and-mock-data) |
-| `PII_MODEL` | unset: rules only | GLiNER2 model that takes names, addresses and other personal data out of a rating comment before it is kept: `fastino/gliner2-privacy-filter-PII-multi`, or a local folder with it; needs the `anonymize` extra. See [Interaction records and ratings](#interaction-records-and-ratings) |
+| `PII_MODEL` | unset: rules only | GLiNER2 model that takes names, addresses and other personal data out of a rating comment and a shared question and answer before they are kept: `fastino/gliner2-privacy-filter-PII-multi`, or a local folder with it; needs the `anonymize` extra. See [Interaction records and ratings](#interaction-records-and-ratings) |
 | `APP_VERSION` | unset | A name for the running version in the records and in `/health`, e.g. the commit of the image |
 
 ## Interaction records and ratings
@@ -876,8 +898,24 @@ A line for a rating names the answer by its `turn_id`:
  "comment_removed": {"ID_NUMBER": 1}}
 ```
 
-The comment is the only text of a person that is kept. The person wrote it to
-be read and the form asks for no personal details; still, before it is written
+When the person ticked "share this question and the answer" in the rating
+sheet, the line also holds that one turn:
+
+```json
+{"event": "feedback", "time": "2026-12-05T09:31:10+00:00", "turn_id": "a89caad9-…", "rating": "down",
+ "reason": "wrong", "comment": null, "comment_removed": {},
+ "shared": {"question": "Ich bin [PERSON], Policennummer [ID_NUMBER]. Was zahle ich bei 2'000 Franken Franchise?",
+            "question_removed": {"PERSON": 1, "ID_NUMBER": 1},
+            "answer": "Sie tragen die ersten 2'000 Franken selbst.", "answer_removed": {}}}
+```
+
+Without the tick there is no `shared`. A rating up has no sheet, so it shares
+nothing. Only the rated turn is kept, not the conversation around it and no
+document; the answer is the text the person read.
+
+The comment and a shared turn are the only text of a person that is kept. The
+person wrote the comment to be read, the form asks for no personal details,
+and the turn is kept only with the tick; still, before a text is written
 it goes through [anonymize.py](anonymize.py), and only its output may be
 stored. Two detectors read the same original text, and what either finds is
 replaced by its label. For storage a missed name is a leak and an extra
@@ -952,25 +990,28 @@ with concrete health details shorter, or not at all, needs a classifier of
 such details, which is not built. Romansh and written Swiss German are not in
 the training data of the model, and 33 made-up comments are no measurement of
 real ones. That is why level 3 below has a person read the text before use.
-Any text a later version keeps, such as the questions of level 3, has to go
-through `anonymize()` the same way.
+A question says more about a person than a comment does (a diagnosis, a
+treatment, an amount), so this limit weighs more for a shared turn. Any other
+text a later version keeps has to go through `anonymize()` the same way.
 
 `uv run pytest` tests the rules and the model step against a stand-in. With
 the extra installed,
 `PII_MODEL=fastino/gliner2-privacy-filter-PII-multi uv run pytest tests/test_anonymize.py`
 also runs the real model on every case of `anonymize_cases.json`.
 
-What may be kept is a decision of the insurer, so the design has three levels
-and the prototype stops at the second:
+What may be kept is a decision of the insurer, so the design has three levels:
 
 | Level | What is kept | State |
 | --- | --- | --- |
 | 1 | What the voicebot did (the `turn` line) and the rating | Built, off by default |
 | 2 | The comment a person writes with a rating, anonymized | Built, kept with level 1 |
-| 3 | The question and the answer of a conversation the person agrees to share, with personal data taken out and read by a person before use | Not built |
+| 3 | The question and the answer of a turn the person agrees to share with a rating down, with personal data taken out and read by a person before use | Built for one turn per rating, kept with level 1; the reading is done by hand from the report |
 
-Level 3 is what new test cases and knowledge base entries would be written
-from. Levels 1 and 2 say where to look.
+Level 3 is what new test cases and knowledge base entries are written from.
+Levels 1 and 2 say where to look. Open at level 3: the insurer has to decide
+whether it wants this text at all and for how long, a person cannot yet take a
+shared turn back, and an operator who wants levels 1 and 2 only has no switch
+for it other than removing the box from the app.
 
 [scripts/interaction_report.py](../../scripts/interaction_report.py) turns the
 files into a report per version: answer types, how often each check stepped
@@ -995,11 +1036,14 @@ first start.
 
 ## Scaling
 
-The API keeps no state, neither in the process nor in a store: the conversation
-travels with each request in `history`. So it scales by running more containers
-behind a load balancer, and no user statements are stored on the server. The
-one exception is switched on by the operator: with `INTERACTION_LOG_DIR`, the
-API appends what the voicebot did and the ratings to a file, without the text
-of the conversation ([Interaction records and ratings](#interaction-records-and-ratings)). Speech
+Without a login the API keeps no state, neither in the process nor in a store:
+the conversation travels with each request in `history`. So it scales by running
+more containers behind a load balancer. With a login, the chats and documents of
+the user are in the database, which the containers share
+([Users, stored chats and mock data](#users-stored-chats-and-mock-data)). One more
+store is switched on by the operator: with `INTERACTION_LOG_DIR`, the
+API appends what the voicebot did and the ratings to a file. Of a conversation
+it holds only a turn that a person agreed to share with a rating
+([Interaction records and ratings](#interaction-records-and-ratings)). Speech
 recognition runs as its own service (`STT_URL`) so it can get its own GPU pool,
 and Apertus inference runs behind the gateway.

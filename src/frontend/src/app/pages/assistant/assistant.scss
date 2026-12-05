@@ -219,6 +219,23 @@ mat-icon {
   gap: 6px;
 }
 
+// A call turn waiting for the rest of what the caller says.
+.continuing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--ka-mid);
+
+  .working-dot {
+    width: 8px;
+    height: 8px;
+    margin-top: 0;
+  }
+}
+
 .voice-row {
   display: flex;
   align-items: center;
@@ -1027,6 +1044,10 @@ mat-icon {
       background: var(--ka-soft);
       color: var(--ka-navy);
     }
+
+    &.is-disabled {
+      opacity: 0.4;
+    }
   }
 
   > span {
@@ -1116,6 +1137,10 @@ mat-icon {
     background: var(--ka-rec);
     border-color: var(--ka-rec);
     color: #fff;
+  }
+
+  &.is-send.is-disabled {
+    opacity: 0.4;
   }
 
   &.is-send {

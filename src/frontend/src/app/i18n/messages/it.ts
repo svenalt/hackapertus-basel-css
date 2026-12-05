@@ -148,6 +148,9 @@ export const it: Messages = {
   'chat.rate.comment': 'Volete aggiungere qualcosa? (facoltativo)',
   'chat.rate.hint':
     'Per favore niente dati personali come nome, numero d’assicurato o dati sulla salute.',
+  'chat.rate.share': 'Condividere questa domanda e la risposta per migliorare l’assistente',
+  'chat.rate.shareHint':
+    'Nomi, numeri e indirizzi vengono rimossi automaticamente prima del salvataggio. I vostri documenti non vengono trasmessi.',
   'chat.rate.send': 'Inviare',
   'chat.rate.close': 'Chiudere',
   'chat.rate.thanks': 'Grazie per il vostro riscontro',
@@ -283,5 +286,6 @@ export const it: Messages = {
   'call.filler3': 'Controllo le mie fonti.',
   // Said when the checked answer differs from what was already read aloud
   'call.correction': 'Mi correggo.',
+  'call.continuing': 'Completamento in corso…',
   'call.cannotSpeak': 'Al momento non posso leggere la risposta ad alta voce. La trovate nella chat.',
 };

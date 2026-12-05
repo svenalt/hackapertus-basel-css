@@ -209,6 +209,7 @@ AskEvent = TranscriptEvent | TextEvent | AnswerEvent | ErrorEvent
 RatingReason = Literal["wrong", "not_understood", "unclear", "no_answer", "other"]
 
 MAX_COMMENT_CHARS = 500
+MAX_SHARED_CHARS = 4000  # a shared question or answer; the frontend cuts a longer one
 
 
 class Feedback(BaseModel):
@@ -221,4 +222,15 @@ class Feedback(BaseModel):
         None,
         max_length=MAX_COMMENT_CHARS,
         description="The person's own words; numbers and addresses that identify a person are taken out before it is kept",
+    )
+    question: str | None = Field(
+        None,
+        max_length=MAX_SHARED_CHARS,
+        description="The question of the rated turn (the transcript of a spoken one). The app sends it only when the "
+        "person agreed to share it for improving the voicebot; kept like the comment, with personal data taken out",
+    )
+    answer: str | None = Field(
+        None,
+        max_length=MAX_SHARED_CHARS,
+        description="The text of the rated answer, sent and kept like the question",
     )

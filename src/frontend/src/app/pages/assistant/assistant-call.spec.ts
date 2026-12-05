@@ -181,7 +181,8 @@ describe('Assistant in a call', () => {
     });
   });
 
-  it('takes a turn back out of the chat when the caller keeps speaking', async () => {
+  /** A turn whose request is aborted, as when the caller goes on before the answer begins. */
+  const abortable = () =>
     ask.mockImplementationOnce(
       (_question: Question, _progress: Progress, options?: AskOptions) =>
         new Promise<Reply>((_resolve, reject) =>
@@ -190,23 +191,51 @@ describe('Assistant in a call', () => {
           ),
         ),
     );
+
+  /** The caller speaks, then goes on before the answer begins. */
+  async function goOnSpeaking() {
+    abortable();
     const { harness, el } = await inCall();
     vad.say();
     harness.fixture.detectChanges();
-    expect(el.querySelectorAll('.user-voice')).toHaveLength(1);
-
+    const bubble = el.querySelector('.user-voice');
+    expect(bubble).not.toBeNull();
     vad.callbacks.onSpeechStart();
     vad.callbacks.onSpeechConfirmed();
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(el.querySelectorAll('.user-voice')).toHaveLength(0);
+      expect(el.querySelector('.ai')).toBeNull();
     });
-    // The greeting was not used up: the next answer still starts with it.
-    vad.callbacks.onSpeechEnd(new Float32Array(8000).fill(0.1));
+    return { harness, el, bubble };
+  }
+
+  it('keeps a turn the caller goes on with, marked as being added to, without its answer', async () => {
+    const { el, bubble } = await goOnSpeaking();
+    expect(el.querySelectorAll('.user-voice')).toHaveLength(1);
+    expect(el.querySelector('.user-voice')).toBe(bubble);
+    expect(el.querySelector('.user-voice .continuing')?.textContent).toContain('Wird ergänzt');
+  });
+
+  it('sends the whole turn from the same bubble, and still greets', async () => {
+    const { harness, el, bubble } = await goOnSpeaking();
+    const before = bubble!.querySelector('.duration')?.textContent;
+    vad.callbacks.onSpeechEnd(new Float32Array(48000).fill(0.1));
+    // The greeting was not used up: the answer to the whole turn still starts with it.
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
       expect(el.querySelector('.ai .bubble.bot p')?.textContent?.trim()).toMatch(/^Grüezi! /);
     });
+    expect(el.querySelectorAll('.user-voice')).toHaveLength(1);
+    expect(el.querySelector('.user-voice')).toBe(bubble); // not removed and added again
+    expect(el.querySelector('.user-voice .continuing')).toBeNull();
+    expect(bubble!.querySelector('.duration')?.textContent).not.toBe(before);
+  });
+
+  it('drops a turn still waiting for the rest when the call ends', async () => {
+    const { harness, el } = await goOnSpeaking();
+    el.querySelector<HTMLButtonElement>('.hang-up')!.click();
+    harness.fixture.detectChanges();
+    expect(el.querySelectorAll('.user-voice')).toHaveLength(0);
   });
 
   it('shows neither "Fertig" nor mute: only hanging up', async () => {

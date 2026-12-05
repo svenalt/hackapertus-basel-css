@@ -86,6 +86,12 @@
                     </div>
                   }
                 </div>
+                @if (m.continuing) {
+                  <div class="continuing" role="status">
+                    <span class="working-dot" aria-hidden="true"></span>
+                    {{ t('call.continuing') }}
+                  </div>
+                }
                 <button class="chip" [attr.aria-expanded]="m.open" (click)="toggleTranscript(m.id)">
                   <mat-icon>notes</mat-icon>
                   {{ t(m.open ? 'chat.hideText' : 'chat.showText') }}
@@ -370,7 +376,8 @@
                 class="ka-round is-primary send"
                 matRipple
                 [attr.aria-label]="t('text.send')"
-                [class.is-disabled]="!canSend()"
+                [class.is-disabled]="!canSend() || answering()"
+                [attr.aria-disabled]="!canSend() || answering()"
                 (pointerdown)="$event.preventDefault()"
                 (click)="sendText()"
               >
@@ -471,6 +478,8 @@
               <button
                 class="big-mic is-send pop"
                 matRipple
+                [class.is-disabled]="answering()"
+                [attr.aria-disabled]="answering()"
                 [attr.aria-label]="t('rec.sendVoice')"
                 (click)="sendVoice()"
               >
@@ -512,6 +521,8 @@
                   class="ka-round is-primary"
                   matRipple
                   [attr.aria-label]="t('rec.sendNow')"
+                  [class.is-disabled]="answering()"
+                  [attr.aria-disabled]="answering()"
                   (click)="sendVoice()"
                 >
                   <mat-icon>arrow_upward</mat-icon>

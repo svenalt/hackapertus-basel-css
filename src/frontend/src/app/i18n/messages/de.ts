@@ -147,6 +147,9 @@ export const de = {
   'chat.rate.comment': 'Möchten Sie etwas ergänzen? (freiwillig)',
   'chat.rate.hint':
     'Bitte keine persönlichen Angaben wie Name, Versicherten-Nummer oder Gesundheitsdaten.',
+  'chat.rate.share': 'Diese Frage und die Antwort zur Verbesserung des Assistenten teilen',
+  'chat.rate.shareHint':
+    'Namen, Nummern und Adressen werden vor dem Speichern automatisch entfernt. Ihre Dokumente werden nicht mitgeschickt.',
   'chat.rate.send': 'Senden',
   'chat.rate.close': 'Schliessen',
   'chat.rate.thanks': 'Danke für Ihre Rückmeldung',
@@ -284,6 +287,7 @@ export const de = {
   'call.filler3': 'Ich prüfe das in meinen Quellen.',
   // Said when the checked answer differs from what was already read aloud
   'call.correction': 'Ich korrigiere mich.',
+  'call.continuing': 'Wird ergänzt…',
   'call.cannotSpeak': 'Ich kann die Antwort gerade nicht vorlesen. Sie steht im Chat.',
 };
 

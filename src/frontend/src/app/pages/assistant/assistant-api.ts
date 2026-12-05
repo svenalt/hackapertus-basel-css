@@ -44,6 +44,8 @@ export interface Reply {
   turnId?: string;
   /** The answer asks for the document the question was about: offer to send it below the answer. */
   askDocument?: boolean;
+  /** The question answered: the text or transcript, for documents sent alone the one they answer. */
+  question?: string;
 }
 
 /** What the backend tells before the answer is finished (POST /ask/stream). */
@@ -76,10 +78,24 @@ export type RatingReason = (typeof RATING_REASONS)[number];
 /** Longest comment the backend takes (src/backend/schemas.py MAX_COMMENT_CHARS). */
 export const MAX_COMMENT_CHARS = 500;
 
-/** What a person adds to a rating down; both are optional. */
+/** Longest shared question or answer the backend takes (src/backend/schemas.py MAX_SHARED_CHARS). */
+export const MAX_SHARED_CHARS = 4000;
+
+/** A question and the answer to it. */
+export interface Exchange {
+  question: string;
+  answer: string;
+}
+
+/** What a person adds to a rating down; all of it is optional. */
 export interface RatingDetails {
   reason?: RatingReason;
   comment?: string;
+  /**
+   * The rated turn, only when the person agreed in the rating sheet to share it for
+   * improving the assistant. The backend takes personal data out before it keeps it.
+   */
+  shared?: Exchange;
 }
 
 /** A message of a stored chat, as GET /chats/{id}/messages returns it (src/backend/history.py). */
@@ -237,8 +253,9 @@ export class AssistantApi {
     const { turn_id, transcript, answer } = result;
     const asked = transcript?.text ?? ('text' in question ? question.text : '');
     // Documents sent alone have no text of their own: the backend names their question.
+    const answered = result.question || asked;
     this.history.push(
-      { role: 'user', text: result.question || asked },
+      { role: 'user', text: answered },
       { role: 'assistant', text: answer.text },
     );
     return {
@@ -253,6 +270,7 @@ export class AssistantApi {
       uncertainty: answer.uncertainty?.trim() || undefined,
       turnId: turn_id,
       askDocument: answer.guardrails?.includes('missing_document') ?? false,
+      question: answered,
     };
   }
 
@@ -269,6 +287,10 @@ export class AssistantApi {
         rating,
         reason: details.reason ?? null,
         comment: details.comment?.trim() || null,
+        ...(details.shared && {
+          question: details.shared.question.trim().slice(0, MAX_SHARED_CHARS),
+          answer: details.shared.answer.trim().slice(0, MAX_SHARED_CHARS),
+        }),
       }),
     });
     if (!response.ok) throw new Error(`POST /feedback failed with ${response.status}`);

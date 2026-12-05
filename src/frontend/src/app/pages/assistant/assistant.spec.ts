@@ -7,7 +7,7 @@ import { routes } from '../../app.routes';
 import { I18n } from '../../i18n/i18n';
 import { AssistantApi, Progress, Question, Rating, RatingDetails, Reply } from './assistant-api';
 import { fileTypeOf } from './assistant';
-import { formatDuration, liveIssue, micErrorOf, recordingIssue, toBars } from './recorder';
+import { formatDuration, liveIssue, micErrorOf, Recording, recordingIssue, toBars } from './recorder';
 import { SpeechApi, SpeechError } from './speech-api';
 
 class FakeApi {
@@ -750,6 +750,24 @@ describe('Assistant', () => {
     expect(lastToast()).toContain('Danke für Ihre Rückmeldung');
   });
 
+  it('hands the rated turn to the sheet and sends it only when the person shares it', async () => {
+    const { harness, el } = await open();
+    const sheet = fakeRatingSheet();
+    const { down } = await answered(harness, el);
+    // The answer as the person read it: the first one of a chat starts with the greeting.
+    const turn = { question: 'Was ist eine Franchise?', answer: 'Grüezi! Eine Antwort.' };
+
+    down.click();
+    await harness.fixture.whenStable();
+    // The thumb goes out at once, without the text of the turn.
+    expect(api.rate).toHaveBeenCalledExactlyOnceWith('turn-1', 'down', undefined);
+    expect(sheet.open.mock.calls[0][1]).toEqual(expect.objectContaining({ data: turn }));
+
+    sheet.close({ reason: 'wrong', shared: turn });
+    await harness.fixture.whenStable();
+    expect(api.rate).toHaveBeenLastCalledWith('turn-1', 'down', { reason: 'wrong', shared: turn });
+  });
+
   it('keeps the rating down when the sheet is closed without a reason', async () => {
     const { harness, el } = await open();
     const sheet = fakeRatingSheet();
@@ -792,8 +810,11 @@ describe('Assistant', () => {
     await harness.fixture.whenStable();
     el.querySelector<HTMLButtonElement>('button.send')!.click();
   }
+  // The visible, typed text only: the <p> also holds a screen-reader copy of the answer.
   const answers = (el: HTMLElement) =>
-    [...el.querySelectorAll('.ai .bubble.bot:not(.working) p')].map((p) => p.textContent?.trim());
+    [...el.querySelectorAll('.ai .bubble.bot:not(.working) p > span[aria-hidden="true"]')].map(
+      (span) => span.textContent?.trim(),
+    );
 
   it('greets in the language of the app', async () => {
     TestBed.inject(I18n).lang.set('fr');
@@ -849,8 +870,69 @@ describe('Assistant', () => {
     await ask(harness, el, 'Was ist eine Franchise?');
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(answers(el)[1]).toBe('Grüezi! Eine Antwort.');
+      // The start, as in the tests above: the text is there twice once it is typed out
+      // (for screen readers and as typed), so the whole of it matched only before the first tick.
+      expect(answers(el)[1]).toMatch(/^Grüezi! Eine Antwort\./);
     });
+  });
+
+  /** The first question stays unanswered until `finish` is called. */
+  function holdFirstAnswer() {
+    let finish!: () => void;
+    api.ask.mockImplementationOnce(
+      () =>
+        new Promise<Reply>((resolve) => {
+          finish = () =>
+            resolve({ transcript: 'Frage', answer: 'Eine Antwort.', sources: [], offerHotline: false });
+        }),
+    );
+    return () => finish();
+  }
+
+  it('sends no second text question while the first answer is pending', async () => {
+    const finish = holdFirstAnswer();
+    const { harness, el } = await open();
+    await ask(harness, el, 'Was ist eine Franchise?');
+    await ask(harness, el, 'Und der Selbstbehalt?');
+    harness.fixture.detectChanges();
+    expect(api.ask).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('button.send')?.classList).toContain('is-disabled');
+    // The draft waits, and goes out once the answer is there.
+    expect(el.querySelector<HTMLInputElement>('#ka-draft')!.value).toBe('Und der Selbstbehalt?');
+    finish();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('button.send')?.classList).not.toContain('is-disabled');
+    });
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    expect(api.ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a voice message for review while an answer is pending, and sends it after', async () => {
+    const finish = holdFirstAnswer();
+    const { harness, el } = await open();
+    await ask(harness, el, 'Was ist eine Franchise?');
+    // A recording ready to send, as after releasing the microphone.
+    const page = harness.routeDebugElement!.componentInstance as {
+      review: { set(r: Recording): void };
+      rec: { set(s: string): void };
+    };
+    page.review.set({ blob: new Blob(['x']), url: 'blob:frage', durationMs: 2000, levels: [0.3, 0.4] });
+    page.rec.set('review');
+    harness.fixture.detectChanges();
+    const send = () => el.querySelector<HTMLButtonElement>('.big-mic.is-send')!;
+    expect(send().classList).toContain('is-disabled');
+    send().click();
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenCalledTimes(1);
+    expect(send()).not.toBeNull(); // still there to send later
+    finish();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(send().classList).not.toContain('is-disabled');
+    });
+    send().click();
+    await vi.waitFor(() => expect(api.ask).toHaveBeenCalledTimes(2));
   });
 
   it('offers no rating for a reply that did not come from the backend', async () => {

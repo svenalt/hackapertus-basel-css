@@ -89,6 +89,21 @@ def test_api_key(monkeypatch):
     assert client.get("/health").status_code == 200
 
 
+def test_config_names_the_interface_language(monkeypatch):
+    monkeypatch.delenv("UI_LANGUAGE", raising=False)
+    assert client.get("/config").json() == {"ui_language": None}
+    monkeypatch.setenv("UI_LANGUAGE", " FR ")
+    assert client.get("/config").json() == {"ui_language": "fr"}
+    monkeypatch.setenv("API_KEY", "secret")  # read before the login, like /health
+    assert client.get("/config").status_code == 200
+
+
+def test_wrong_interface_language_is_refused(monkeypatch):
+    monkeypatch.setenv("UI_LANGUAGE", "rm")
+    with pytest.raises(ValueError, match="UI_LANGUAGE"):
+        app_module.ui_language()
+
+
 def test_stt_service_down(monkeypatch):
     monkeypatch.setenv("STT_URL", "http://127.0.0.1:9")
     response = post(files={"audio": ("a.wav", b"RIFF", "audio/wav")})
