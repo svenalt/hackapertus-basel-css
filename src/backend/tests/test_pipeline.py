@@ -753,6 +753,9 @@ def test_cut_off_model_output_is_not_used(kb, monkeypatch):
         ("Sie zahlen CHF 1'370.", "1370", True),
         ("Sie zahlen 1 370 francs.", "1370", True),
         ("Sie zahlen 1370,50 Franken.", "1370.50", True),
+        ("The bill is 1,370 francs.", "1370", True),
+        ("The bill is 1,370.50 francs.", "1370.50", True),
+        ("Sie zahlen 1,370 Franken.", "370", False),
         ("Sie zahlen 3700 Franken.", "370", False),
         ("Sie zahlen 37 Franken.", "370", False),
     ],
@@ -1534,6 +1537,9 @@ def test_amounts_in_the_rows_of_a_statement_are_not_invented(kb):
         ("Total 1'200.00 500.00 70.00 630.00", {"1200", "500", "70", "630"}),
         ("1 370 Franken und 1’370.50 Franken", {"1370", "1370.5"}),
         ("0844 277 277", {"844277277"}),
+        ("The bill is 1,000 francs, my deductible is 300", {"1000", "300"}),
+        ("12,500 francs and 1,234,567", {"12500", "1234567"}),
+        ("370,50 Franken, 1370,50 Franken und 0,5", {"370.5", "1370.5", "0.5"}),
     ],
 )
 def test_thousands_separator_is_not_the_space_between_two_columns(text, found):
