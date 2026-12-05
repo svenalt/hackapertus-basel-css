@@ -59,9 +59,11 @@ class LLMError(Exception):
 # With the schema enforced by the gateway, Apertus sometimes writes "{" and then
 # only blank lines until the token limit (70 seconds for nothing); for some
 # prompts it does so every time, and the gateway has no setting to limit
-# whitespace. Valid JSON never contains these raw sequences, so they end such an
-# output after a few seconds.
-RUNAWAY_WHITESPACE = ["\n\n", "\n \n"]
+# whitespace. These sequences end such an output after a few tokens. A single
+# blank line is not enough: Apertus puts one between two fields of an answer
+# that is fine (seen in most spoken answers), and stopping there cut the JSON,
+# so every such answer was asked for a second time, 5 to 7 seconds later.
+RUNAWAY_WHITESPACE = ["\n\n\n", "\n \n \n"]
 
 
 def fields_as_text(schema: dict) -> str:
@@ -103,12 +105,35 @@ def _check(result: object, schema: dict) -> dict:
 
 def _parse_json(content: str, schema: dict, parse: Callable[[dict], Any] | None = None) -> Any:
     """The JSON object in the model's text, checked against the schema or by parse; raises ValueError."""
-    found = json.loads(content[content.index("{") : content.rindex("}") + 1])
+    try:
+        found = json.loads(content[content.index("{") : content.rindex("}") + 1])
+    except ValueError:
+        found = _closed(content, schema)
     if parse is None:
         return _check(found, schema)
     if not isinstance(found, dict):
         raise ValueError("not a JSON object")
     return parse(found)
+
+
+def _closed(content: str, schema: dict) -> Any:
+    """An object cut off after a complete field, closed; raises ValueError if it is not one.
+
+    Apertus sometimes writes only blank lines after the text of an answer, until
+    RUNAWAY_WHITESPACE ends it: the object then lacks its closing brace and the
+    fields after the text, in the spoken answer only "rueckfrage", which is
+    mostly null. Fields that may be null and are missing are null; any other
+    missing field still makes the output unusable.
+    """
+    start = content.find("{")
+    if start < 0:
+        raise ValueError("no JSON object in the output")
+    found = json.loads(content[start:].rstrip().rstrip(",") + "}")
+    if isinstance(found, dict):
+        for field, spec in schema.get("properties", {}).items():
+            if field not in found and "null" in (spec["type"] if isinstance(spec["type"], list) else [spec["type"]]):
+                found[field] = None
+    return found
 
 
 async def _claude_json(

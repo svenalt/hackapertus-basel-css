@@ -207,11 +207,14 @@ const STREAM_TICK_MS = 28;
 /** The sentences of a text, split where the backend's checks split them: an end mark, then a space. */
 function sentencesOf(text: string): string[] {
   return text
-    .replace(/([.!?…])\s+/g, '$1\n')
-    .split('\n')
+    .split(SENTENCE_END)
     .map((part) => part.trim())
     .filter(Boolean);
 }
+
+/** After . ! ? or …, but not the full stop of a date ("ab dem 1. Januar"); as in src/tts/api.py. */
+const SENTENCE_END =
+  /(?<=[.!?…])(?<!\d\.)\s+|(?<=\d\.)\s+(?=\S+[\s.,;:!?])(?!(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)/;
 
 /** What text says after the words of said, or null if it does not start with them; spaces do not count. */
 function restAfter(text: string, said: string): string | null {
@@ -1117,7 +1120,7 @@ export class Assistant implements OnDestroy {
     this.toVoice();
     this.notice.set(null);
     void this.conversation.start({
-      answer: (audio, signal, sentence) => this.answerTurn(audio, signal, sentence),
+      answer: (audio, signal, sentence, retract) => this.answerTurn(audio, signal, sentence, retract),
       notice: (message) => showToast(this.snackBar, message),
     });
   }
@@ -1134,6 +1137,7 @@ export class Assistant implements OnDestroy {
     audio: Float32Array,
     signal: AbortSignal,
     sentence: (text: string, language?: string) => void,
+    retract: () => void,
   ): Promise<{ id: number; text: string } | null> {
     const blob = encodeWav(audio);
     const recording: Recording = {
@@ -1154,7 +1158,7 @@ export class Assistant implements OnDestroy {
           ? { ...m, recording, bars, transcript: '', shown: 0, transcribing: true, continuing: false }
           : m,
       );
-      return this.answerStreaming({ audio: blob }, previous.id, signal, sentence);
+      return this.answerStreaming({ audio: blob }, previous.id, signal, sentence, retract);
     }
     const id = this.nextId++;
     this.messages.update((list) => [
@@ -1172,7 +1176,7 @@ export class Assistant implements OnDestroy {
         attachments: [],
       },
     ]);
-    return this.answerStreaming({ audio: blob }, id, signal, sentence);
+    return this.answerStreaming({ audio: blob }, id, signal, sentence, retract);
   }
 
   /**
@@ -1188,7 +1192,8 @@ export class Assistant implements OnDestroy {
     question: Question,
     voiceId: number,
     signal: AbortSignal,
-    sentence: (text: string) => void,
+    sentence: (text: string, language?: string) => void,
+    retract: () => void,
   ): Promise<{ id: number; text: string } | null> {
     const aiId = this.nextId++;
     this.messages.update((list) => [
@@ -1202,11 +1207,12 @@ export class Assistant implements OnDestroy {
     let greeting: string | undefined;
     const greetIn = (language?: string) => (greeting ??= this.greeted ? '' : this.greeting(language));
     let said = '';
-    const say = (text: string) => {
+    // Each sentence goes with the language of the answer: it picks the voice that reads it.
+    const say = (text: string, language?: string) => {
       for (const part of sentencesOf(text)) {
-        const first = said ? '' : greetIn();
+        const first = said ? '' : greetIn(language);
         this.greeted = true;
-        sentence(first + part);
+        sentence(first + part, language);
         said = said ? `${said} ${part}` : first + part;
       }
     };
@@ -1229,7 +1235,7 @@ export class Assistant implements OnDestroy {
             if (this.destroyed) return;
             preview += piece;
             show({ working: false, streaming: true, text: greetIn(language) + preview.trimStart() });
-            say(piece);
+            say(piece, language);
           },
         },
         { signal, spoken: true },
@@ -1263,11 +1269,13 @@ export class Assistant implements OnDestroy {
     const text = failed ? reply.answer : greetIn(reply.language) + reply.answer;
     if (!failed) this.greeted = true;
     const rest = restAfter(text, said);
-    if (rest !== null) say(rest);
+    if (rest !== null) say(rest, failed ? undefined : reply.language);
     else {
-      // What was said cannot be taken back: Salus corrects itself and reads the valid answer.
-      sentence(this.t('call.correction'));
-      for (const part of sentencesOf(reply.answer)) sentence(part);
+      // The backend changed the answer after its first sentences (a second try of the
+      // model, a fixed text instead of a recommendation): they are dropped unheard, since
+      // the call reads an answer only once it is complete, and the valid one takes their place.
+      retract();
+      for (const part of sentencesOf(text)) sentence(part, failed ? undefined : reply.language);
     }
     // Its sources and turn id come with it: links below it, and it can be rated like any other.
     // The next step and the limits are shown, not read: the spoken answer is kept short.

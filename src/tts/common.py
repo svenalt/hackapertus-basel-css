@@ -155,6 +155,18 @@ def hf_token() -> str:
     return token
 
 
+def tts_token() -> str:
+    """Token of the Qwen voice (TTS_BACKEND, every language but Swiss German):
+    HF_TTS_TOKEN when set, else HF_TOKEN. The Swiss German voice always uses HF_TOKEN."""
+    token = os.environ.get("HF_TTS_TOKEN", "").strip()
+    return token or hf_token()
+
+
+def tts_token_name() -> str:
+    """The variable tts_token() read, for error messages."""
+    return "HF_TTS_TOKEN" if os.environ.get("HF_TTS_TOKEN", "").strip() else "HF_TOKEN"
+
+
 def pcm16_to_wav(pcm: bytes, sampling_rate: int) -> bytes:
     """Raw 16-bit little-endian mono samples as a WAV file, unchanged."""
     buffer = io.BytesIO()

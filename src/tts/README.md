@@ -147,6 +147,116 @@ request wakes it; until it is ready (a few minutes) `/speak` answers 503 with
 send one request a few minutes ahead, or set the minimum replicas to 1 for
 the duration of the demo (and back to 0 afterwards).
 
+## Swiss German voice
+
+`TTS_GERMAN=schweizerdeutsch` reads German answers with
+[Orpheus](https://huggingface.co/canopylabs/3b-de-ft-research_release) (3B, German)
+and the Swiss German adapter
+[griffing52/orpheus-swiss-german-lora](https://huggingface.co/griffing52/orpheus-swiss-german-lora).
+French, Italian and English stay with `TTS_BACKEND`, because the adapter speaks
+only (Swiss) German. `TTS_GERMAN=hochdeutsch` (or empty) switches back. The
+setting is read when the service starts: restart it after a change.
+
+| Setting | Effect |
+| --- | --- |
+| `TTS_GERMAN` | `hochdeutsch` (default) or `schweizerdeutsch` |
+| `ORPHEUS_BACKEND` | `mlx`: the GPU of an Apple-silicon Mac ([below](#on-a-mac-with-mlx)); `hf_endpoint` (default): your own Inference Endpoint; `local`: this machine with PyTorch, about 5 s per second of speech |
+| `ORPHEUS_MLX_BITS` | with `mlx`: `3` (default) or `4` |
+| `ORPHEUS_MLX_MODEL` | with `mlx`: folder of the prepared model (default: in the Hugging Face cache) |
+| `HF_ORPHEUS_ENDPOINT_URL` | URL of the Orpheus endpoint (uses `HF_TOKEN`) |
+| `HF_TTS_TOKEN` | token for the Qwen voice (every other language), when it is not `HF_TOKEN`; Orpheus keeps `HF_TOKEN` |
+| `ORPHEUS_VOICE` | Orpheus speaker: `tara` (default), `leah`, `jess`, `leo`, `dan`, `mia`, `zac`, `zoe` |
+
+`/health` then shows `"german": "schweizerdeutsch"` and a `swiss_german` block;
+the header `X-TTS-Backend` of a German answer is `orpheus_endpoint` or `orpheus_local`.
+
+No Inference Provider offers the model, and the public demo Space was not
+running when checked (2026-12-05), so it runs on an endpoint of your own:
+
+1. Accept the terms of the base model `canopylabs/3b-de-ft-research_release`
+   (if the page asks for it) with the account of your `HF_TOKEN`.
+2. Upload the handler to a private model repository:
+   ```bash
+   cd src/tts
+   uv run hf upload <your-user>/orpheus-swiss-endpoint orpheus_endpoint . --private
+   ```
+3. Create the endpoint from that repository as in [Inference Endpoint](#inference-endpoint)
+   (Nvidia L4, scale to zero, protected). Add the environment variable
+   `HF_TOKEN` (a read token) if the base model is gated.
+4. Put the URL into `.env` as `HF_ORPHEUS_ENDPOINT_URL` and set `TTS_GERMAN=schweizerdeutsch`.
+
+### On a Mac with MLX
+
+Orpheus is a 3B language model that writes about 82 audio tokens per second
+of speech. With PyTorch on the Mac's GPU (`local`) it makes 15–20 a second,
+five times slower than speaking. [orpheus_mlx_tts.py](orpheus_mlx_tts.py) runs
+it with Apple's MLX instead:
+
+```bash
+cd src/tts
+uv sync --extra orpheus --extra mlx
+uv run python orpheus_mlx_convert.py      # once: merge the adapter, convert, 3-bit (~1.5 GB)
+# .env: TTS_GERMAN=schweizerdeutsch, ORPHEUS_BACKEND=mlx
+uv run --extra orpheus --extra mlx uvicorn api:app --port 8002
+```
+
+What makes it fast enough:
+
+- **Quantized** to 3 bits (4 with `--bits 4`): less memory to read per token, which limits the speed.
+- **Only audio scores:** the model scores just the ~28 700 audio tokens instead of
+  all ~157 000 tokens (its output layer sliced to them).
+- **Decoded while written:** SNAC decodes blocks of frames while the model goes
+  on writing in its own thread (MLX ties its GPU streams to one thread, so one
+  thread loads the model and runs every generation).
+- **In order:** one text at a time, in the order asked; the conversation asks for
+  all sentences of an answer as they are written, 50 ms apart so they arrive in
+  order, and the first is ready first (`ordering.py`).
+- **Short pieces:** a sentence longer than 80 characters is read in pieces cut
+  after commas (at least 30 characters each), so the first sound comes sooner;
+  the frontend (`speechPieces` in `speech-queue.ts`) and `/speak` cut the same
+  way, and the full stop of a date ("1. Januar") ends no sentence.
+  Short texts such as the filler phrases are cached after the first time.
+  The conversation starts reading only once the answer is complete (the backend
+  may still replace it; its sentences are then cancelled and a cancelled text
+  is skipped when its turn comes, so the valid ones do not wait). Because this
+  voice is slower than speech, it also waits until the remaining sentences
+  should be ready before their turn (`SpeechQueue.ready()` in the frontend): a
+  longer pause at the start instead of pauses between sentences.
+- **Replay from the conversation:** the "Vorlesen" button sends the whole answer;
+  when its sentences were already spoken in the call, the audio is joined from
+  the cached sentences (a short pause between them) instead of made again, so a
+  replay starts at once.
+
+Measured on 2026-12-05 on an Apple M5 (16 GB), three German sentences of 2–4 s,
+checked by reading them back with Whisper (`src/stt`):
+
+| Variant | Seconds of work per second of speech | Whisper heard |
+| --- | ---: | --- |
+| PyTorch on MPS (`local`) | ~5 | – |
+| MLX 4-bit, before the changes above | 1.73 | – |
+| MLX 4-bit (`--bits 4`, `ORPHEUS_MLX_BITS=4`) | 1.3 | all three sentences word for word |
+| MLX 3-bit (default) | 1.1 | "Grüezi, hier kann ich Ihnen helfen" for "wie kann ich" |
+
+The model alone writes 66 tokens a second at 4 bits, so it stays somewhat
+slower than speech: in the conversation the next sentence may follow after a
+short pause.
+
+How the handler works ([orpheus_endpoint/handler.py](orpheus_endpoint/handler.py)):
+the prompt is `voice: text` in Orpheus's framing tokens; the generated audio
+tokens are SNAC codes, decoded by `hubertsiuzdak/snac_24khz` to 24 kHz. Orpheus
+stops after a bounded number of audio tokens, so text longer than about 220
+characters is read in sentence groups that are joined with a short pause.
+`ORPHEUS_BACKEND=local` runs the same file in this process (CUDA, else Apple
+MPS in float16, else CPU; the first load downloads about 7 GB).
+
+Limitations: the answers are written in Standard German, and the adapter was
+trained on Swiss German transcripts written as spoken. It reads Standard German
+text with a Swiss voice and accent; real dialect would need the answer
+translated into written Swiss German first. Untested on a GPU from here: the
+token handling is tested (`tests/test_orpheus.py`), the generation itself only
+on the endpoint. The model card names no license; check it and the base
+model's before using it beyond trying it out.
+
 ## Text preparation
 
 [text_prep.py](text_prep.py) rewrites the answer before it is read, for all
@@ -197,7 +307,7 @@ client, a fake `qwen_tts` model): no network, no model download, no token.
 
 ## Limitations
 
-- No streaming: the first sound comes only after the whole answer is generated.
+- No streaming: the first sound of a sentence comes only after the whole sentence is generated.
 - `/speak` has no API key; anyone who can reach it spends your endpoint time
   or provider credit. Keep it behind the frontend's proxy.
 - The local backend in Docker is not included (the image would be many GB);

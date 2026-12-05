@@ -5,6 +5,7 @@ import { CALL_SETTINGS, CallHost, CANNOT_SPEAK, Conversation, FILLERS } from './
 import { AudioPlayer, PlayResult } from './player';
 import { SpeechApi, SpeechError } from './speech-api';
 import { VAD_FACTORY, VadCallbacks, VoiceActivityDetector } from './vad';
+import { QUEUE_SETTINGS } from './speech-queue';
 
 const SAID_FILLERS = FILLERS.map((key) => de[key]);
 const SAID_CANNOT_SPEAK = de[CANNOT_SPEAK];
@@ -70,6 +71,8 @@ interface FakeTurn {
   sentence: (text: string) => void;
   /** The whole answer: its sentences (by default the text as one), then done. */
   reply: (text: string, sentences?: string[]) => void;
+  /** The backend replaced the answer: the sentences so far are void. */
+  retract: () => void;
 }
 
 /** A host whose answers the test hands out one by one. */
@@ -81,6 +84,7 @@ class FakeHost implements CallHost {
     audio: Float32Array,
     signal: AbortSignal,
     sentence: (text: string, language?: string) => void,
+    retract: () => void,
   ) {
     return new Promise<{ id: number; text: string } | null>((resolve) => {
       signal.addEventListener('abort', () => resolve(null));
@@ -90,6 +94,7 @@ class FakeHost implements CallHost {
         audio,
         signal,
         sentence: say,
+        retract,
         reply: (text, sentences = [text]) => {
           sentences.forEach((part) => say(part));
           resolve({ id: this.nextId++, text });
@@ -109,6 +114,7 @@ describe('Conversation', () => {
   let call: Conversation;
 
   beforeEach(() => {
+    QUEUE_SETTINGS.sendGapMs = 0; // each request at once; the gap has its own test
     vi.useFakeTimers();
     vi.spyOn(URL, 'createObjectURL').mockImplementation(
       (blob) => `blob:${(blob as Labelled).label}`,
@@ -294,46 +300,55 @@ describe('Conversation', () => {
     expect(player.played).toEqual([]);
   });
 
-  it('speaks the first sentence while the answer is still being written, then the rest in order', async () => {
+  it('makes the audio while the answer is written, and reads it once it is complete', async () => {
     await started();
     vad.say();
     const turn = host.turns[0];
     turn.sentence('Die Franchise ist ein Jahresbetrag.');
-    await flush();
-    expect(call.state()).toBe('botSpeaking');
-    expect(player.played).toEqual(['blob:Die Franchise ist ein Jahresbetrag.']);
-
     turn.sentence('Danach zahlen Sie zehn Prozent.');
     await flush();
+    expect(speech.speak).toHaveBeenCalledWith('Die Franchise ist ein Jahresbetrag.', 'de', expect.anything());
+    // The backend may still replace the answer: nothing is read yet.
+    expect(call.state()).toBe('thinking');
+    expect(player.played.filter((url) => !url.includes('Moment'))).toEqual([]);
+
+    turn.reply('Die Franchise ist ein Jahresbetrag. Danach zahlen Sie zehn Prozent.', []);
+    await flush();
+    expect(call.state()).toBe('botSpeaking');
+    expect(player.played.at(-1)).toBe('blob:Die Franchise ist ein Jahresbetrag.');
     player.end();
     await flush();
     expect(player.played.at(-1)).toBe('blob:Danach zahlen Sie zehn Prozent.');
-    // The answer is not complete yet: the bot keeps the turn between sentences.
     player.end();
-    await flush();
-    expect(call.state()).toBe('botSpeaking');
-
-    turn.reply('Die Franchise ist ein Jahresbetrag. Danach zahlen Sie zehn Prozent.', []);
     await flush();
     expect(call.state()).toBe('listening');
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:Danach zahlen Sie zehn Prozent.');
   });
 
-  it('stops only the voice when interrupted after the answer began; the answer still completes', async () => {
+  it('drops the sentences of a replaced answer unheard and reads the valid one', async () => {
+    await started();
+    vad.say();
+    const turn = host.turns[0];
+    turn.sentence('Die Franchise beträgt 4321 Franken.');
+    await flush();
+    turn.retract();
+    turn.reply('Die Franchise ist ein fester Jahresbetrag.');
+    await flush();
+    expect(player.played.at(-1)).toBe('blob:Die Franchise ist ein fester Jahresbetrag.');
+    expect(player.played).not.toContain('blob:Die Franchise beträgt 4321 Franken.');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:Die Franchise beträgt 4321 Franken.');
+  });
+
+  it('keeps the answer when the caller speaks again after it began; the new words are a new turn', async () => {
     await started();
     vad.say();
     const turn = host.turns[0];
     turn.sentence('Erster Satz.');
     await flush();
-    await vi.advanceTimersByTimeAsync(CALL_SETTINGS.echoGuardMs + 50);
     vad.say(800);
     expect(turn.signal.aborted).toBe(false);
     // The second turn stands on its own: the first was answered.
     expect(host.turns[1].audio).toHaveLength(800);
-    turn.sentence('Zweiter Satz.');
-    await flush();
-    expect(speech.speak).not.toHaveBeenCalledWith('Zweiter Satz.', 'de', expect.anything());
-    expect(player.played).toEqual(['blob:Erster Satz.']);
   });
 
   it('reads an answer that came without sentences as a whole', async () => {

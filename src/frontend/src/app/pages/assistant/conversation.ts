@@ -17,7 +17,9 @@ export type CallState =
 export interface CallHost {
   /**
    * Shows the turn and asks the backend, reporting each sentence of the answer through
-   * `sentence` as soon as it is written, so speech starts before the answer is complete.
+   * `sentence` as soon as it is written, so its audio is made while the answer is still
+   * being written. `retract` drops the sentences reported so far, when the backend
+   * replaced the answer: the valid sentences follow.
    * Resolves with the whole answer, or null when `signal` aborted it: then the turn is
    * taken back out of the chat, because the caller kept speaking and the next turn
    * contains it.
@@ -26,6 +28,7 @@ export interface CallHost {
     audio: Float32Array,
     signal: AbortSignal,
     sentence: (text: string, language?: string) => void,
+    retract: () => void,
   ): Promise<{ id: number; text: string } | null>;
   /** A short notice for the caller (no microphone, call could not start). */
   notice(message: string): void;
@@ -272,6 +275,8 @@ export class Conversation implements OnDestroy {
           this.pending = undefined;
         }
         queue.add(text, language);
+      }, () => {
+        if (turn === this.turn) queue.clear();
       });
     } catch {
       reply = null;
@@ -288,9 +293,11 @@ export class Conversation implements OnDestroy {
     }
   }
 
-  /** Plays the turn's sentences in order as their audio gets ready. */
+  /** Plays the turn's sentences in order, once the answer can be read without a stop. */
   private async speak(turn: number, queue: SpeechQueue): Promise<void> {
     let played = 0;
+    // Held until the answer can be read without a pause between sentences; fillers cover it.
+    await queue.ready();
     for (;;) {
       const item = await queue.take();
       if (turn !== this.turn || !item) break;

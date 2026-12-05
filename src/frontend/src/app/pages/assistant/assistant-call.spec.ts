@@ -6,6 +6,7 @@ import { I18n } from '../../i18n/i18n';
 import { AskOptions, AssistantApi, Progress, Question, Reply } from './assistant-api';
 import { SpeechApi } from './speech-api';
 import { VAD_FACTORY, VadCallbacks, VoiceActivityDetector } from './vad';
+import { QUEUE_SETTINGS } from './speech-queue';
 
 class FakeVad implements VoiceActivityDetector {
   callbacks!: VadCallbacks;
@@ -28,6 +29,7 @@ describe('Assistant in a call', () => {
   const spoken = () => speak.mock.calls.map(([text]) => text as string);
 
   beforeEach(() => {
+    QUEUE_SETTINGS.sendGapMs = 0; // each request at once; the gap has its own test
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
     vad = new FakeVad();
@@ -153,27 +155,28 @@ describe('Assistant in a call', () => {
     await vi.waitFor(() => expect(spoken()).toContain('Grüezi! Zwischen 300 und 2500 Franken.'));
   });
 
-  it('corrects itself when a check changed what was already said', async () => {
+  it('drops the sentences a check replaced, unheard, and reads the valid answer', async () => {
     ask.mockImplementationOnce(async (_question: Question, progress: Progress) => {
-      progress.text?.('Die Franchise beträgt 4321 Franken.');
+      progress.text?.('Die Franchise beträgt 4321 Franken.', 'de');
       return {
         transcript: 'Was kostet die Franchise?',
         answer: 'Die Franchise ist ein fester Jahresbetrag.',
         sources: [],
         offerHotline: false,
+        language: 'de',
       };
     });
     const { harness, el } = await inCall();
     vad.say();
     await vi.waitFor(() =>
       expect(spoken()).toEqual(
-        expect.arrayContaining([
-          'Grüezi! Die Franchise beträgt 4321 Franken.',
-          'Ich korrigiere mich.',
-          'Die Franchise ist ein fester Jahresbetrag.',
-        ]),
+        expect.arrayContaining(['Grüezi!', 'Die Franchise ist ein fester Jahresbetrag.']),
       ),
     );
+    // No "Ich korrigiere mich": the replaced sentence is cancelled before anything is read.
+    expect(spoken()).not.toContain('Ich korrigiere mich.');
+    const replaced = speak.mock.calls.find(([text]) => text === 'Grüezi! Die Franchise beträgt 4321 Franken.');
+    expect((replaced?.[2] as AbortSignal).aborted).toBe(true);
     // The chat keeps only the valid answer.
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
