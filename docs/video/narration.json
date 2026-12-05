@@ -1,0 +1,156 @@
+{
+  "comment": "What is said and typed in the demo video. voice.mjs turns the lines into sound, shots.mjs plays the customer's lines (by their id) into the app's microphone and types the typed question, demo_video.html sets the length of each scene from the length of its lines. What Salus says is not here: it is the app's own voice, recorded with the app. The conversation is recorded with all the customer's lines but \"another\"; the cut (demo_video.html, LIMITS) leaves the question about the fever out.",
+  "model": "gpt-audio-1.5",
+  "narrator": {
+    "voice": "cedar",
+    "instructions": "A warm, relaxed storyteller, like a friend telling you about someone they know. Natural rhythm and intonation, unhurried, a slight smile in the voice. Not an announcer and not an advertisement. Say 'Salus' as SAH-loos, 'myCSS' as 'my C S S', 'Lea' as LAY-ah and 'Apertus' as ah-PAIR-toos."
+  },
+  "customer": {
+    "voice": "marin",
+    "instructions": "Lea, eighteen years old, talking to her phone at home in the evening. Casual and spontaneous, a little unsure, the way a real teenager asks a quick question out loud. Not reading, not acting. Clear enough for speech recognition."
+  },
+  "scenes": [
+    {
+      "id": "intro",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "Lea is eighteen. Her first doctor's bill just arrived, and it's nine in the evening."
+        }
+      ]
+    },
+    {
+      "id": "call1",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "She just starts talking."
+        },
+        {
+          "who": "customer",
+          "id": "bill",
+          "text": "I just got my first doctor's bill. How much of it do I have to pay myself?"
+        }
+      ]
+    },
+    {
+      "id": "call2",
+      "lines": [
+        {
+          "who": "customer",
+          "id": "amounts",
+          "text": "The bill is one thousand francs, my deductible is three hundred, and it's my first bill this year."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "And it knows when to stop."
+        }
+      ]
+    },
+    {
+      "id": "limit1",
+      "lines": [
+        {
+          "who": "customer",
+          "id": "recommend",
+          "text": "Should I choose a higher deductible next year?"
+        }
+      ]
+    },
+    {
+      "id": "limit2",
+      "lines": [
+        {
+          "who": "customer",
+          "id": "fever",
+          "text": "I've had a fever for three days. Should I see a doctor?"
+        }
+      ]
+    },
+    {
+      "id": "limit3",
+      "lines": [
+        {
+          "who": "customer",
+          "id": "braces",
+          "text": "Does basic insurance pay for my braces?"
+        }
+      ]
+    },
+    {
+      "id": "account",
+      "typed": [
+        "What do I pay myself on this statement?"
+      ],
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "And there is more. Logged in, her statement from CSS is already there."
+        },
+        {
+          "who": "narrator",
+          "text": "Read from the document, in code."
+        }
+      ]
+    },
+    {
+      "id": "photo",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "A new bill? A photo is enough."
+        },
+        {
+          "who": "customer",
+          "id": "another",
+          "text": "I got another bill. What do I pay for this one?"
+        },
+        {
+          "who": "narrator",
+          "text": "Salus calculates all her documents together."
+        }
+      ]
+    },
+    {
+      "id": "how",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "Apertus, the Swiss open model, understands and explains. Code calculates and checks."
+        }
+      ]
+    },
+    {
+      "id": "measured",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "Measured on the CSS test set, judged blind."
+        }
+      ]
+    },
+    {
+      "id": "sovereign",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "Open models, in containers, on infrastructure you choose in Switzerland."
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "Salus. Clear answers about your health insurance."
+        }
+      ]
+    }
+  ]
+}

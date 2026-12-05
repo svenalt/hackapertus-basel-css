@@ -1,0 +1,15 @@
+{
+  "name": "demo-video",
+  "private": true,
+  "type": "module",
+  "description": "Builds the demo video: voices, recordings of the app, and the final file. See README.md.",
+  "scripts": {
+    "voice": "node voice.mjs",
+    "shots": "node shots.mjs",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}
