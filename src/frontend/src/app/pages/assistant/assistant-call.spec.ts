@@ -137,6 +137,30 @@ describe('Assistant in a call', () => {
     await vi.waitFor(() => expect(spoken()).toContain('Bonjour! Entre 300 et 2500 francs.'));
   });
 
+  it('does not greet twice when the answer already greets (reply to a bare greeting)', async () => {
+    const fixed = 'Buongiorno! Sono Salus, l’assistente IA della CSS. Che cosa desidera sapere?';
+    ask.mockResolvedValueOnce({ transcript: 'Ciao', answer: fixed, sources: [], offerHotline: false, language: 'it' });
+    await inCall();
+    vad.say();
+    await vi.waitFor(() => expect(spoken()).toContain('Buongiorno!'));
+    expect(spoken().join(' ')).not.toMatch(/Buongiorno!\s*Buongiorno!/);
+  });
+
+  it('greets once when the answer comes whole, without text written before it', async () => {
+    // As the backend's fixed refusal of a medical question: no preview, only the finished answer.
+    ask.mockResolvedValueOnce({
+      transcript: 'Buongiorno, sono malato, che cosa devo fare?',
+      answer: 'Non posso rispondere a domande mediche.',
+      sources: [],
+      offerHotline: true,
+      language: 'it',
+    });
+    await inCall();
+    vad.say();
+    await vi.waitFor(() => expect(spoken().join(' ')).toContain('Non posso rispondere a domande mediche.'));
+    expect(spoken().join(' ').match(/Buongiorno!/g)).toHaveLength(1);
+  });
+
   it('reads an error out without a greeting, and greets the next answer', async () => {
     ask.mockRejectedValueOnce(new Error('POST /ask/stream failed with 502'));
     const { harness, el } = await inCall();
