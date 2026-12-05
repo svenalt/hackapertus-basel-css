@@ -12,6 +12,7 @@ export const fr: Messages = {
   'title.settings': 'CSS · Paramètres',
 
   // Login screen
+  'language.choose': 'Choisir la langue',
   'welcome.help': 'Aide et contact',
   'welcome.title': 'Bienvenue',
   'welcome.login': 'Connexion',

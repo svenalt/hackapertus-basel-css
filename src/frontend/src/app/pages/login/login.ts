@@ -1,3 +1,4 @@
+import { LanguageSwitch } from '../../shared/language-switch/language-switch';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,7 +12,7 @@ import { ApiError, Auth } from '../../shared/auth';
 /** Login with insurance number and password; then the page asked for, or the account. */
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, RouterLink],
+  imports: [LanguageSwitch, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, RouterLink],
   templateUrl: './login.html',
   styleUrls: ['../../shared/page.scss'],
 })

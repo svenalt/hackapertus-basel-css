@@ -14,11 +14,12 @@ const MESSAGES: Record<Lang, Messages> = { de, en, fr, it };
 /**
  * The interface language: German, French, Italian or English.
  *
- * Before login, UI_LANGUAGE in .env sets it for everyone (the backend passes it on in
- * GET /config, read once at the start). Unset, the phone's language settings decide:
- * the first language in the device's list that the app has (navigator.languages; Swiss
- * German counts as German), else German; a change in the settings while the app is
- * open applies at once. Once logged in, the language the user chose (registration,
+ * Before login, the language picked with the switch on the welcome and login pages
+ * (pick, kept on the device) decides. Without one, UI_LANGUAGE in .env sets it (the
+ * backend passes it on in GET /config, read once at the start). Unset too, the phone's
+ * language settings decide: the first language in the device's list that the app has
+ * (navigator.languages; Swiss German counts as German), else German; a change in the
+ * settings while the app is open applies at once. Once logged in, the language the user chose (registration,
  * Settings) applies instead (Auth calls choose); after logout the one before login
  * again. Templates call t('key'); it reads the language signal, so they update on a
  * switch.
@@ -27,7 +28,9 @@ const MESSAGES: Record<Lang, Messages> = { de, en, fr, it };
 export class I18n {
   private readonly document = inject(DOCUMENT);
   private readonly apiUrl = inject(API_URL);
-  readonly lang = signal<Lang>(deviceLang());
+  /** The language picked on this device before login (pick), if any. */
+  private picked: Lang | null = storedPick();
+  readonly lang = signal<Lang>(this.picked ?? deviceLang());
   /** The language UI_LANGUAGE sets; null while the device's language decides. */
   private configured: Lang | null = null;
   /** The logged-in user's language, before UI_LANGUAGE and the device's settings. */
@@ -40,7 +43,7 @@ export class I18n {
     // Fired when the language in the phone (or browser) settings changes.
     const view = this.document.defaultView;
     const follow = () => {
-      if (!this.chosen && !this.configured) this.lang.set(deviceLang());
+      if (!this.chosen) this.lang.set(this.beforeLogin());
     };
     view?.addEventListener('languagechange', follow);
     inject(DestroyRef).onDestroy(() => view?.removeEventListener('languagechange', follow));
@@ -50,8 +53,24 @@ export class I18n {
   choose(lang: string | null | undefined): void {
     const next = isLang(lang) ? lang : null;
     if (next) this.lang.set(next);
-    else if (this.chosen) this.lang.set(this.configured ?? deviceLang());
+    else if (this.chosen) this.lang.set(this.beforeLogin());
     this.chosen = next;
+  }
+
+  /** The language picked with the switch before login; kept on this device, it wins over UI_LANGUAGE. */
+  pick(lang: Lang): void {
+    this.picked = lang;
+    try {
+      localStorage.setItem(PICKED_KEY, lang);
+    } catch {
+      // Storage blocked: the choice holds until the app is closed.
+    }
+    if (!this.chosen) this.lang.set(lang);
+  }
+
+  /** Before login and after logout: the language picked here, else UI_LANGUAGE, else the device's. */
+  private beforeLogin(): Lang {
+    return this.picked ?? this.configured ?? deviceLang();
   }
 
   /**
@@ -66,7 +85,7 @@ export class I18n {
       const { ui_language } = (await response.json()) as { ui_language?: string | null };
       if (!isLang(ui_language)) return;
       this.configured = ui_language;
-      if (!this.chosen) this.lang.set(ui_language);
+      if (!this.chosen) this.lang.set(this.beforeLogin());
     } catch {
       // Backend not reachable or an old one without /config: the device's language stays.
     }
@@ -83,6 +102,17 @@ export class I18n {
   /** The message for key in another language, such as the one an answer is written in; the current one if the app has no such language. */
   readonly tIn = (lang: string | null | undefined, key: MessageKey): string =>
     MESSAGES[isLang(lang) ? lang : this.lang()][key];
+}
+
+const PICKED_KEY = 'css.lang';
+
+function storedPick(): Lang | null {
+  try {
+    const value = localStorage.getItem(PICKED_KEY);
+    return isLang(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 const isLang = (value: string | null | undefined): value is Lang => LANGS.includes(value as Lang);

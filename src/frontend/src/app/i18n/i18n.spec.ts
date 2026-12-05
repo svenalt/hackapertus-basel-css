@@ -47,6 +47,29 @@ describe('I18n', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps a language picked before login on the device, until a login', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-CH']);
+    const i18n = TestBed.inject(I18n);
+    i18n.pick('it');
+    expect(i18n.lang()).toBe('it');
+    expect(localStorage.getItem('css.lang')).toBe('it');
+    // The phone's settings change: the pick stays.
+    window.dispatchEvent(new Event('languagechange'));
+    expect(i18n.lang()).toBe('it');
+    i18n.choose('de');
+    expect(i18n.lang()).toBe('de');
+    i18n.choose(null);
+    expect(i18n.lang()).toBe('it');
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('starts with the language picked on the device', () => {
+    localStorage.setItem('css.lang', 'en');
+    expect(TestBed.inject(I18n).lang()).toBe('en');
+    localStorage.clear();
+  });
+
   it('takes the first supported language from the phone settings', () => {
     expect(deviceLang(['fr-CH', 'de-CH'])).toBe('fr');
     expect(deviceLang(['it-CH', 'en-GB', 'de'])).toBe('it');
@@ -105,6 +128,15 @@ describe('I18n', () => {
       expect(i18n.lang()).toBe('it');
       i18n.choose(null);
       expect(i18n.lang()).toBe('de');
+    });
+
+    it('gives way to a language picked on the device', async () => {
+      vi.stubGlobal('fetch', config({ ui_language: 'de' }));
+      const i18n = TestBed.inject(I18n);
+      i18n.pick('fr');
+      await i18n.loadConfigured();
+      expect(i18n.lang()).toBe('fr');
+      localStorage.clear();
     });
 
     it('keeps the device language without one, or without an answer', async () => {

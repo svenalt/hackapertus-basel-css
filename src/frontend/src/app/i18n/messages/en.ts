@@ -12,6 +12,7 @@ export const en: Messages = {
   'title.settings': 'CSS · Settings',
 
   // Login screen
+  'language.choose': 'Choose language',
   'welcome.help': 'Help and contact',
   'welcome.title': 'Welcome back',
   'welcome.login': 'Log in',

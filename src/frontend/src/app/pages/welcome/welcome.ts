@@ -1,3 +1,4 @@
+import { LanguageSwitch } from '../../shared/language-switch/language-switch';
 import { Component, inject, OnInit } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,7 +11,7 @@ import { assistantEntry, openHelpSheet } from '../../shared/help-sheet/help-shee
 /** Login screen of the myCSS app: login, registration, and help with the KI-Assistent. */
 @Component({
   selector: 'app-welcome',
-  imports: [MatButtonModule, MatIconModule, RouterLink],
+  imports: [LanguageSwitch, MatButtonModule, MatIconModule, RouterLink],
   templateUrl: './welcome.html',
   styleUrl: './welcome.scss',
 })

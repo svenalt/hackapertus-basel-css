@@ -13,6 +13,7 @@ export const de = {
   'title.settings': 'CSS · Einstellungen',
 
   // Login screen
+  'language.choose': 'Sprache wählen',
   'welcome.help': 'Hilfe und Kontakt',
   'welcome.title': 'Willkommen zurück',
   'welcome.login': 'Login',
