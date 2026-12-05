@@ -48,6 +48,7 @@ Guardrail = Literal[
     "no_usable_answer",
     "personal_identifier",
     "bill_question_fixed",
+    "small_talk",
 ]
 
 

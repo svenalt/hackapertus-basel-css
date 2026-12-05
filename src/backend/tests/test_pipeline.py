@@ -2080,3 +2080,44 @@ def test_a_date_is_not_cut_in_two_while_the_answer_is_written():
     # Still being written: a full stop after a number waits for the whole next word.
     assert not list(split.finditer("Sie gilt ab dem 1. "))
     assert not list(split.finditer("Sie gilt ab dem 1. Jan"))
+
+
+@pytest.mark.parametrize(
+    ("message", "language", "kind", "expected_language"),
+    [
+        ("Grüezi", None, "greeting", "de"),
+        ("Guten Tag, können Sie mir helfen?", None, "greeting", "de"),
+        ("Hallo Salus!", "fr", "greeting", "fr"),
+        ("Bonjour", None, "greeting", "fr"),
+        ("Buongiorno, ho una domanda.", None, "greeting", "it"),
+        ("Hello", None, "greeting", "en"),
+        ("Danke, das hat mir geholfen.", None, "thanks", "de"),
+        ("Merci vielmal", None, "thanks", "de"),
+        ("Merci", "fr", "thanks", "fr"),
+        ("Grazie mille!", None, "thanks", "it"),
+        ("Danke und tschüss", None, "goodbye", "de"),
+        ("Au revoir", None, "goodbye", "fr"),
+    ],
+)
+def test_greeting_thanks_and_goodbye_get_a_fixed_reply_without_the_model(kb, monkeypatch, message, language, kind, expected_language):
+    calls = fake_llm(monkeypatch, reply("nicht benutzt"))
+    result = ask(message, language=language)
+    assert calls == []
+    assert result.text == prompts.SMALL_TALK[kind][expected_language]
+    assert (result.type, result.language, result.guardrails) == ("answer", expected_language, ["small_talk"])
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Guten Tag, was ist die Franchise?",
+        "Danke, aber ich verstehe den Selbstbehalt nicht.",
+        "Danke. Und wie viel zahle ich bei 500 Franken?",
+        "Ich habe heute eine Rechnung bekommen.",
+        "500",
+        "Ja",
+    ],
+)
+def test_messages_with_content_still_go_to_the_model(kb, monkeypatch, message):
+    fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag."))
+    assert pipeline.small_talk(message, "de") is None
