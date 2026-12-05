@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Creates or updates .env at the repo root by asking for the settings that matter:
-# what answers, its key, speech-to-text, the app's language and whether the app is
-# open to the network.
+# what answers, its key, speech-to-text, text-to-speech, the app's language, whether
+# the app is open to the network and whether the demo users are added. It also makes
+# the key that signs logins (JWT_SECRET) when there is none. Then run
+# docker compose up --build.
 # Every other value keeps its default from .env.example (or its current value in .env).
 # Keys are read without being shown on screen.
 #
@@ -13,7 +15,7 @@ ENV_FILE="$ROOT/.env"
 EXAMPLE="$ROOT/.env.example"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-    sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
 fi
 
@@ -56,6 +58,18 @@ choose() {
     done
 }
 
+# Ask for a plain value; Enter keeps the current one.
+ask_value() {
+    local var="$1" question="$2" current answer
+    current="$(get_var "$var")"
+    read -r -p "$question [${current:-not set}]: " answer || answer=""
+    if [[ -n "$answer" ]]; then
+        set_var "$var" "$answer"
+    elif [[ -z "$current" ]]; then
+        echo "  $var stays empty: set it in .env later." >&2
+    fi
+}
+
 # Ask for a key without showing it; Enter keeps the current one.
 ask_secret() {
     local var="$1" question="$2" current answer state="not set"
@@ -89,7 +103,20 @@ esac
 stt="$(choose "Speech-to-text: Whisper in the container (local) or on Hugging Face (hf)?" \
     local hf)"
 set_var STT_BACKEND "$stt"
-if [[ "$stt" == "hf" ]]; then
+need_hf_token=no
+[[ "$stt" == "hf" ]] && need_hf_token=yes
+
+tts="$(choose "Text-to-speech: your Hugging Face Inference Endpoint (hf_endpoint), serverless (hf_provider) or the public Space (hf_space, for trying out)?" \
+    hf_endpoint hf_provider hf_space)"
+set_var TTS_BACKEND "$tts"
+case "$tts" in
+    hf_endpoint)
+        ask_value HF_TTS_ENDPOINT_URL "URL of the Inference Endpoint (HF_TTS_ENDPOINT_URL)"
+        need_hf_token=yes ;;
+    hf_provider) need_hf_token=yes ;;
+esac
+
+if [[ "$need_hf_token" == "yes" ]]; then
     ask_secret HF_TOKEN "Hugging Face token (HF_TOKEN)"
 fi
 
@@ -110,4 +137,18 @@ else
     set_var BIND_ADDRESS 127.0.0.1
 fi
 
+mock="$(choose "Add the demo users with past chats? Their passwords are public: answer no wherever real people use the app" \
+    yes no)"
+if [[ "$mock" == "yes" ]]; then
+    set_var NO_MOCK_DB ""
+else
+    set_var NO_MOCK_DB 1
+fi
+
+if [[ -z "$(get_var JWT_SECRET)" ]]; then
+    set_var JWT_SECRET "$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
+    echo "Made a new JWT_SECRET, so logins survive a restart of the API."
+fi
+
 echo "Done: settings saved in $ENV_FILE"
+echo "Start the app with: docker compose up --build   (then open http://localhost:8080)"
