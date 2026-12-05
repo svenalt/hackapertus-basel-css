@@ -355,10 +355,15 @@ invented facts) hold whatever the ratings say.
 
 ## 6. Reproducibility
 
-- **Run the app:** `scripts/setup_env.sh` creates `.env` and asks for the
-  Apertus key. Then run `docker compose up --build` from the repository root and
-  open http://localhost:8080. Without a key the API answers from a demo
-  script. Reading aloud needs a Qwen3-TTS backend (`src/tts/README.md`).
+- **Run the app:** two steps from the repository root, on a machine with Docker.
+  1. `scripts/setup_env.sh` creates `.env` by asking what answers (demo script,
+     Apertus or Claude) and its key, speech-to-text (local Whisper or Hugging Face),
+     text-to-speech (Qwen3-TTS on an Inference Endpoint, serverless or the public
+     Space; `src/tts/README.md`), the app's language, whether the app is open to the
+     network and whether the demo users are added. It also makes the key that signs
+     logins.
+  2. `docker compose up --build` starts the web app, the API, speech-to-text and
+     text-to-speech; then open http://localhost:8080.
 - **Hardware:** the containers ran on the team's laptops. Apertus ran on the CSCS
   inference service, text-to-speech on one Nvidia L4.
 - **Tests:** `uv run pytest` in `src/backend` and `src/tts`;
