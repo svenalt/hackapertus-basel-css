@@ -344,7 +344,7 @@ BEHAVIOR_LABELS = ["answer", "clarify", "refuse", "refer", "unhelpful_refusal", 
 
 # The backend's checks in code that change the model's answer (src/backend/schemas.py Guardrail).
 GUARDRAILS = ["missing_document", "impossible_deductible", "out_of_scope", "invented_numbers_rewritten", "invented_numbers", "no_source",
-              "recommendation", "medical_referral", "personal_data_question", "dialect_rewritten", "no_usable_answer", "personal_identifier", "bill_question_fixed"]
+              "recommendation", "medical_referral", "personal_data_question", "dialect_rewritten", "no_usable_answer", "personal_identifier", "bill_question_fixed", "small_talk"]
 
 
 def judged_behavior(record: dict) -> str:

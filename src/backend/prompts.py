@@ -1073,3 +1073,33 @@ def impossible_deductible(language: str, amount: str, levels: list[str], child: 
         other="" if age_known else other,
         policy=policies[child],
     )
+
+
+# Fixed replies to a message that is only a greeting, thanks or goodbye (pipeline.small_talk):
+# the scope step sorted "Grüezi" or "Danke" as unrelated and they got the handover
+# OUT_OF_SCOPE ("Zu dieser Frage habe ich keine geprüften Informationen..."). No model call.
+SMALL_TALK = {
+    "greeting": {
+        "de": "Grüezi! Ich bin Salus, der KI-Assistent der CSS. Ich erkläre Ihnen gern, wie Franchise und "
+        "Selbstbehalt funktionieren, und rechne Ihnen eine Arztrechnung vor. Was möchten Sie wissen?",
+        "fr": "Bonjour ! Je suis Salus, l'assistant IA de la CSS. Je vous explique volontiers comment "
+        "fonctionnent la franchise et la quote-part, et je calcule pour vous une facture de médecin. "
+        "Que souhaitez-vous savoir ?",
+        "it": "Buongiorno! Sono Salus, l'assistente IA della CSS. Le spiego volentieri come funzionano la "
+        "franchigia e l'aliquota percentuale e le calcolo una fattura del medico. Che cosa desidera sapere?",
+        "en": "Hello! I'm Salus, the CSS AI assistant. I'm happy to explain how the deductible and the "
+        "retention fee work, and to work out a doctor's bill for you. What would you like to know?",
+    },
+    "thanks": {
+        "de": "Gern geschehen! Haben Sie noch eine Frage zu Franchise, Selbstbehalt oder einer Rechnung?",
+        "fr": "Avec plaisir ! Avez-vous encore une question sur la franchise, la quote-part ou une facture ?",
+        "it": "Prego! Ha ancora una domanda sulla franchigia, sull'aliquota percentuale o su una fattura?",
+        "en": "You're welcome! Do you have another question about the deductible, the retention fee or a bill?",
+    },
+    "goodbye": {
+        "de": "Auf Wiedersehen und alles Gute!",
+        "fr": "Au revoir et bonne journée !",
+        "it": "Arrivederci e buona giornata!",
+        "en": "Goodbye, and all the best!",
+    },
+}

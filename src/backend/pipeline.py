@@ -735,6 +735,90 @@ def _clarify_amounts(text: str, lang: str, year: int | str) -> str:
     return text
 
 
+# Messages that are only a greeting, thanks or goodbye get a fixed reply, with no model call:
+# the scope step sorted "Grüezi" or "Danke" as unrelated ("anderes"), and they got the
+# handover for questions the knowledge base does not cover. Each phrase with its
+# language, None where it is used in several (the app's language decides then).
+_GREETINGS = {
+    "grüezi": "de", "gruezi": "de", "grüessech": "de", "grüessi": "de", "grüss gott": "de", "hoi": "de",
+    "salü": "de", "sali": "de", "servus": "de", "moin": "de", "guten tag": "de", "guten morgen": "de",
+    "guten abend": "de", "guete tag": "de", "guete morge": "de", "guete abig": "de",
+    "bonjour": "fr", "bonsoir": "fr", "salut": "fr", "coucou": "fr",
+    "buongiorno": "it", "buonasera": "it", "salve": "it",
+    "hello": "en", "good morning": "en", "good afternoon": "en", "good evening": "en",
+    "hallo": None, "hi": None, "hey": None, "ciao": None,
+}
+_HELP = {
+    "können sie mir helfen": "de", "koennen sie mir helfen": "de", "kannst du mir helfen": "de",
+    "ich brauche hilfe": "de", "ich habe eine frage": "de",
+    "pouvez vous m aider": "fr", "j ai une question": "fr",
+    "mi può aiutare": "it", "mi puo aiutare": "it", "ho una domanda": "it",
+    "can you help me": "en", "i have a question": "en",
+}
+_THANKS = {
+    "danke": "de", "danke schön": "de", "danke sehr": "de", "danke vielmal": "de", "vielen dank": "de",
+    "herzlichen dank": "de", "merci vielmal": "de", "merci beaucoup": "fr", "merci bien": "fr",
+    "grazie": "it", "grazie mille": "it", "thank you": "en", "thanks": "en", "merci": None,
+}
+_GOODBYES = {
+    "tschüss": "de", "tschüs": "de", "auf wiedersehen": "de", "uf widerluege": "de", "ade": "de",
+    "au revoir": "fr", "arrivederci": "it", "goodbye": "en", "bye": "en", "adieu": None,
+}
+_ADDRESSEE = r"(?: (?:salus|zusammen|miteinander))?"
+# An acknowledgement before a thanks or goodbye ("Ok, merci"). Alone it goes to the model:
+# after "Möchten Sie ein Beispiel?" an "ok" means yes.
+_ACKS = (
+    "ok", "okay", "oke", "ah", "aha", "ah ok", "super", "gut", "sehr gut", "perfekt", "alles klar", "klar",
+    "d accord", "parfait", "très bien", "tres bien", "va bene", "perfetto", "ottimo", "great", "perfect",
+    "alright", "all right", "cool",
+)
+_ACK = rf"(?:(?:{'|'.join(re.escape(a) for a in sorted(_ACKS, key=len, reverse=True))}) )?"
+
+
+def _alternatives(phrases: dict) -> str:
+    return "|".join(re.escape(p) for p in sorted(phrases, key=len, reverse=True))
+
+
+_GREETING_RE = re.compile(rf"^(?:(?P<greet>{_alternatives(_GREETINGS)}){_ADDRESSEE})? ?(?P<help>{_alternatives(_HELP)})?$")
+_GOODBYE_RE = re.compile(rf"^{_ACK}(?:(?P<thanks>{_alternatives(_THANKS)}) (?:und )?)?(?P<bye>{_alternatives(_GOODBYES)}){_ADDRESSEE}$")
+_THANKS_RE = re.compile(rf"^{_ACK}(?P<thanks>{_alternatives(_THANKS)}){_ADDRESSEE}(?P<rest>(?: \S+){{0,5}})$")
+# After a thanks, only a short remark like "das hat mir geholfen": not a "but" or a new question.
+_NOT_JUST_THANKS = re.compile(r"\b(aber|nicht|nein|mais|pas|non|ma|but|not|no|was|wie|wieso|warum|que|quoi|cosa|what|how)\b")
+
+
+def small_talk(question: str, language: str | None) -> Answer | None:
+    """The fixed reply if the message is only a greeting, thanks or goodbye, else None.
+
+    Deliberately narrow: anything with a number or a question beyond "can you help me"
+    goes to the model as before.
+    """
+    if re.search(r"\d", question):
+        return None
+    text = re.sub(r"[^\w\s]", " ", question.lower().replace("’", " ").replace("'", " "))
+    text = " ".join(text.split())
+    if not text:
+        return None
+    kind, phrase_language = None, None
+    if match := _GOODBYE_RE.match(text):
+        kind, phrase_language = "goodbye", _GOODBYES[match["bye"]]
+    elif (match := _GREETING_RE.match(text)) and (match["greet"] or match["help"]):
+        kind = "greeting"
+        phrase_language = (_HELP[match["help"]] if match["help"] else None) or (
+            _GREETINGS[match["greet"]] if match["greet"] else None
+        )
+    elif (match := _THANKS_RE.match(text)) and not _NOT_JUST_THANKS.search(match["rest"] or "") and "?" not in question:
+        kind, phrase_language = "thanks", _THANKS[match["thanks"]]
+    if kind is None:
+        return None
+    lang = phrase_language or language or "de"
+    return Answer(
+        text=prompts.SMALL_TALK[kind][lang],
+        type="answer",
+        language=lang,
+        guardrails=["small_talk"],
+    )
+
+
 async def answer(
     question: str,
     language: str | None,
@@ -796,6 +880,9 @@ async def answer(
             uncertainty="Platzhalter: LLM_BASE_URL ist nicht gesetzt.",
         )
 
+    if not document and not several and (fixed := small_talk(question, language)):
+        log.info("session %s: greeting, thanks or goodbye, fixed reply", session_id or "-")
+        return fixed
     model = os.environ.get("LLM_NAME", "apertus-v1-5-70b")
     if not document and not several and prompts.DOCUMENT_CUE.search(question):
         try:
