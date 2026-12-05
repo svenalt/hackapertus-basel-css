@@ -142,15 +142,15 @@ document in the prototype was public or invented. The one exception to
 "invented" is the reference voice for the clone, from a team member with their
 consent.
 
-### Scalability and cost (CSS requirement: 1 million users)
+### Scalability and cost
 
 The API, speech-to-text and text-to-speech are separate stateless services, so
 each one scales by adding instances behind a load balancer. Each also gets its own
 GPU pool. The figures below are an **estimate, not measured**. They need a load
-test, and CSS has yet to say whether "1 million users" means registered
-customers or users at the same time.
+test.
 
-**Design point.** 1 million customers. On a peak day (January, when the bills
+**Design point.** 1 million customers, about the number of users of the myCSS
+customer portal. On a peak day (January, when the bills
 arrive), 8 % use the voicebot and ask 3 questions each, and 15 % of these
 questions come in the peak hour. That makes 36 000 questions in that hour,
 **10 questions per second**, and about **500 conversations at the same time**
@@ -164,12 +164,22 @@ questions come in the peak hour. That makes 36 000 questions in that hour,
 | Qwen3-TTS 1.7B | ~15 s of audio, if 30 % of answers are read aloud | ~2 × real time per L4 (measured on a shared GPU: 0.7 ×, without batching) | ~20 L4 |
 
 Speech recognition and Apertus fit in about 20 GPUs at the peak. Text-to-speech
-is the least measured part and probably the largest cost. It gets cheaper by
+is the least measured part and needs the most GPUs. It gets cheaper by
 streaming audio sentence by sentence, batching, using the 0.6B model, and
 caching fixed texts (handovers, filler phrases). At night every pool scales
-down. The cost is the GPU hours times the price of the Swiss provider:
-**TODO:** CHF per GPU hour (H100 and L4) at the chosen provider, and the monthly
-total.
+down.
+
+**Cost** (list prices without VAT, read on 5 December 2026). An L4 costs from
+CHF 0.29 per hour at Infomaniak, billed by the hour. An H100 costs CHF 3 090 per
+month at Safe Swiss Cloud without commitment, about CHF 4.20 per hour; Infomaniak
+and Phoeniqs give H100 prices only on request. At these prices the pools for the
+peak, 13 H100 (12 for the 70B, 1 for the 8B) and 25 L4, cost about CHF 62 per
+hour: **under 0.2 Rappen per question** at 10 questions per second. Kept running
+all month, they cost about **CHF 45 000 per month** (13 × CHF 3 090 + 25 × 730 h
+× CHF 0.29), almost nine tenths of it for Apertus. That is the upper bound for
+this load, since the pools can shrink outside the peak where the provider bills
+by the hour. The L4 price of Infomaniak is a starting price; at the
+CHF 1 040 per month of Safe Swiss Cloud, the month comes to about CHF 66 000.
 
 ## 3. Use of Apertus
 
@@ -363,8 +373,15 @@ invented facts) hold whatever the ratings say.
 
 ## License
 
-The code is under Apache-2.0 (`LICENSE`); this report is under Creative Commons
-Attribution 4.0 (CC-BY-4.0). All HackApertus projects are open source.
+As the HackApertus terms (section 6) require: the code is under Apache-2.0
+(`LICENSE`); this report and the other documentation are under Creative Commons
+Attribution 4.0 (CC-BY-4.0); the data the team made is under the Community Data
+License Agreement – Permissive 2.0 (CDLA-Permissive-2.0). That data is the
+knowledge base (`src/backend/kb/`), the test cases, generated test documents
+and evaluation results (`src/eval/`), the mock users, chats and statements
+(`src/backend/mock/`) and the test cases for anonymization
+(`src/backend/tests/anonymize_cases.json`). The challenge data in `data/` comes
+from CSS and is not licensed by the team.
 
 ## References
 
@@ -377,3 +394,5 @@ Attribution 4.0 (CC-BY-4.0). All HackApertus projects are open source.
 - KVG (SR 832.10), KVV (SR 832.102), KLV (SR 832.112.31): fedlex.admin.ch
 - BAG, priminfo.admin.ch, ch.ch, css.ch: pages listed in `src/backend/kb/README.md`
 - arc42: arc42.org
+- GPU prices: infomaniak.com/en/hosting/gpu, safeswisscloud.com/en/cloud-computing/ai-artificial-intelligence-gpu-computing/, phoeniqs.com/de/ki/gpu (read on 5 December 2026)
+- CDLA-Permissive-2.0: cdla.dev/permissive-2-0
