@@ -15,7 +15,8 @@ Transcribed from a photo of the slide.
 - Optional: feel free to use the following frameworks:
   - BMAD Method: <https://docs.bmad-method.org/>
   - AI Hero skills: <https://www.aihero.dev/skills>
-  - CSS Web Proxy – Mitteilung (TODO: URL not legible on the slide, ask the CSS mentors)
+  - CSS Web Proxy – Mitteilung, linked on the slide to
+    <https://github.com/ai-unified-process/marketplace>
 
 See also [challenge_description.md](../challenge_description.md), section 3
 "Technical Preferences", and the optional myCSS app integration in section 2.

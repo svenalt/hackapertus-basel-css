@@ -2,8 +2,7 @@
 
 Source: CSS challenge presentation, Hack Apertus Basel, 04/05 Dec 2026, slide 17
 ("Voicebot for Swiss Health Insurance Customers", classified as public).
-Transcribed from a photo of the slide. The scalability requirement was stated
-by CSS during the challenge presentation; it is not on the slide.
+Transcribed from a photo of the slide.
 
 ## Validation with test set
 
@@ -30,12 +29,3 @@ knowledge limits must be visible.
 - Sovereign deployability
 - Feasibility
 - Pitch and presentation
-
-## Scalability requirement
-
-- The solution must be able to serve **1 million users**.
-- TODO: Ask the CSS mentors whether this means 1 million registered customers in total or a
-  specific number of concurrent users or sessions. This decides the sizing of speech
-  recognition, Apertus inference and text-to-speech.
-- Document in the technical report how the architecture reaches this scale and what it costs,
-  in the sovereign setting (on-premise, air-gapped or Swiss cloud).

@@ -97,6 +97,10 @@ The submission must:
 
 All Hack Apertus projects are open-sourced. Please check our Terms & Conditions for specific licensing details (6. What you build is open source): https://hackapertus.ch/terms-and-conditions
 
+This project: code under Apache-2.0 (`LICENSE`), documentation under CC-BY-4.0, and the
+data the team made (knowledge base, test cases, mock data) under CDLA-Permissive-2.0.
+Details in [technical_report.md](technical_report.md#license).
+
 ## Support
 
 ### FAQ
