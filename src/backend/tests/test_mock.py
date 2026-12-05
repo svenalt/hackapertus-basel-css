@@ -92,7 +92,7 @@ def test_the_newest_statement_is_unread_and_the_others_have_a_chat(with_mocks):
     assert newest["chat_id"] is None
     for document in older:
         messages = client.get(f"/chats/{document['chat_id']}/messages", headers=headers).json()
-        assert messages[0]["document"]["id"] == document["id"]
+        assert [d["id"] for d in messages[0]["documents"]] == [document["id"]]
         assert "Franken" in messages[1]["text"]  # the split, as the voicebot words it (explanation.py)
 
 

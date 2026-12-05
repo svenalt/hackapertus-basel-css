@@ -101,9 +101,9 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | `language` | yes | `de`, `fr`, `it` or `en`: the user's app language. Speech recognition expects this language and gets its vocabulary prompt. The answer comes in the language of the question; the app language decides when the question does not show it ("300") |
 | `session_id` | no | Random id per conversation, e.g. `crypto.randomUUID()`, max. 100 characters. Only ties the log lines of a conversation together; it identifies no person and nothing is stored under it |
 | `history` | no | The earlier turns of the conversation as a JSON array, oldest first: `[{"role": "user", "text": "..."}, {"role": "assistant", "text": "..."}]`. Each text max. 2000 characters; the latest 10 turns are used |
-| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Only together with `text` or `audio`; see [Documents](#documents) |
+| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Can come several times, together with `document_id` at most 10 per question (`MAX_DOCUMENTS`); the answer is still about the first one (see [Documents](#documents)). Only together with `text` or `audio` |
 | `chat_id` | no | Logged in: the stored chat to continue, max. 100 characters; a new id starts a chat. The earlier turns then come from the chat, not from `history` |
-| `document_id` | no | Logged in: one of the user's documents (`GET /documents`) the question is about, instead of `document`. The text read when it arrived is used again and the document is not stored twice; another user's id answers 404, without a login 401 |
+| `document_id` | no | Logged in: one of the user's documents (`GET /documents`) the question is about; can come several times, and along with `document` (the stored ones count first). The text read when it arrived is used again and the document is not stored twice; another user's id answers 404, without a login 401 |
 
 Header `X-API-Key` is required when `API_KEY` is set.
 
@@ -178,10 +178,11 @@ failed. The frontend can ignore it; the
 `document` is `null` without a document; with one it holds the text read from
 it, which the frontend can show so the user sees what was read:
 `{"filename": "rechnung.pdf", "kind": "pdf" | "word" | "image", "pages": 1, "text": "...", "truncated": false}`.
-`timings` then also has `document_seconds`.
+`documents` lists the same for every document, in the order sent (`document_id`
+first); `document` is its first entry. `timings` then also has `document_seconds`.
 
 Errors, each with a `detail` field: `401` wrong or missing API key, `413` audio
-or document too large, `415` document in a format that is not read (also the
+or document too large, or too many documents, `415` document in a format that is not read (also the
 old Word format .doc and a Word document with a password), `422`
 invalid input (no `language`, both or neither of `text` and `audio`, invalid
 `history`, undecodable audio, no speech recognised, damaged document,
@@ -306,7 +307,11 @@ app language is transcribed badly. The French test questions need `language=fr`.
 ### Documents
 
 With `document`, the question can be about a bill or a letter.
-[documents.py](documents.py) turns it into text before the answer step:
+[documents.py](documents.py) turns it into text before the answer step. Several
+documents are read at the same time; one that cannot be read fails the question,
+with its file name in the error. The answer is about the first document for now:
+answering about all of them is the next step of "Several documents per question"
+in [IDEAS.md](../../IDEAS.md).
 
 - A PDF with a text layer is read locally with pypdf; nothing leaves the server for that.
 - A Word document (.docx) is read locally too: headers, body and footers, a
@@ -337,8 +342,8 @@ should be checked against `document.text`.
 Without a login the API keeps no state, so the frontend sends the same file
 again with every follow-up about it (`form.set('document', file)`), e.g. when the
 user answers a clarifying question about the deductible. For a photo, that reads
-it again. Logged in, a question without a document gets the text of the latest
-document of its chat, so a follow-up needs no file.
+it again. Logged in, a question without a document gets the documents of the latest
+question of its chat that had any, so a follow-up needs no file.
 
 When the person expects the voicebot to have a document and none came with the
 question ("was bedeutet die Position auf der Abrechnung im Anhang?"), the reply
@@ -754,7 +759,8 @@ Known limits:
 | `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` and `/feedback` |
 | `CORS_ORIGINS` | `*` | Comma-separated frontend origins |
 | `MAX_AUDIO_MB` | `15` | Upload limit for audio |
-| `MAX_DOCUMENT_MB` | `30` | Upload limit for documents |
+| `MAX_DOCUMENT_MB` | `30` | Upload limit per document |
+| `MAX_DOCUMENTS` | `10` | Documents per question, `document` and `document_id` together; each photo is one reading call to a model |
 | `DOCUMENT_MAX_PAGES` | `5` | PDF pages, or scans in a Word document, that are read; later ones are left out |
 | `INTERACTION_LOG_DIR` | unset: nothing is recorded | Folder for the [interaction records](#interaction-records-and-ratings), one `.jsonl` file per day |
 | `DATABASE_URL` | SQLite in `storage/css.db` | Database of users, chats, messages and documents |

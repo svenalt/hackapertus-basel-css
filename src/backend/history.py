@@ -1,7 +1,7 @@
 """A logged-in user's chats, messages and documents: storing them and the endpoints to read them.
 
-POST /ask (app.py) calls start_chat, chat_turns, own_document, chat_document and
-save_exchange; the routes below let the frontend list chats, reopen one, delete one and
+POST /ask (app.py) calls start_chat, chat_turns, own_document, chat_documents,
+store_document and save_exchange; the routes below let the frontend list chats, reopen one, delete one and
 list and download documents. A user only
 ever sees their own: anything else answers 404, as if it did not exist.
 """
@@ -9,6 +9,7 @@ ever sees their own: anything else answers 404, as if it did not exist.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -21,7 +22,7 @@ from sqlmodel import Session, col, select
 import db
 from auth import CurrentUser
 from db import SessionDep
-from models import Chat, Document, Message, User, now
+from models import Chat, Document, Message, MessageDocument, User, now
 from schemas import Answer, DocumentText, Language, Turn
 
 TITLE_CHARS = 80
@@ -54,7 +55,7 @@ class MessageOut(BaseModel):
     text: str
     input_type: str | None
     answer: Answer | None
-    document: DocumentOut | None
+    documents: list[DocumentOut] = Field(description="What the question was about, in the order sent; empty for an answer")
     created_at: datetime
 
 
@@ -105,14 +106,54 @@ def document_text(document: Document) -> DocumentText:
     )
 
 
-def chat_document(session: Session, chat: Chat) -> Document | None:
-    """The document of the latest question in the chat that had one: follow-up questions are about it too."""
-    return session.exec(
-        select(Document)
-        .join(Message, col(Message.document_id) == col(Document.id))
+def chat_documents(session: Session, chat: Chat) -> list[Document]:
+    """The documents of the latest question in the chat that had any: follow-up questions are about them too."""
+    latest = session.exec(
+        select(MessageDocument.message_id)
+        .join(Message, col(MessageDocument.message_id) == col(Message.id))
         .where(Message.chat_id == chat.id)
         .order_by(col(Message.id).desc())
     ).first()
+    if latest is None:
+        return []
+    return list(
+        session.exec(
+            select(Document)
+            .join(MessageDocument, col(MessageDocument.document_id) == col(Document.id))
+            .where(MessageDocument.message_id == latest)
+            .order_by(col(MessageDocument.position))
+        ).all()
+    )
+
+
+def store_document(
+    session: Session,
+    user: User,
+    chat: Chat,
+    data: bytes,
+    filename: str | None,
+    content_type: str | None,
+    read: DocumentText | None,
+) -> Document:
+    """Saves a document sent with a question: the file under DOCUMENTS_DIR, its row and the text read from it."""
+    name = Path(filename or "dokument").name or "dokument"
+    relative = Path(str(user.id)) / f"{uuid.uuid4().hex}{Path(name).suffix.lower()[:10]}"
+    path = db.documents_dir() / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    document = Document(
+        user_id=user.id,
+        chat_id=chat.id,
+        filename=name,
+        content_type=content_type or "application/octet-stream",
+        size_bytes=len(data),
+        storage_path=relative.as_posix(),
+        extracted_text=read.text if read else None,
+        pages=read.pages if read else None,
+    )
+    session.add(document)
+    session.flush()
+    return document
 
 
 def save_exchange(
@@ -124,47 +165,21 @@ def save_exchange(
     input_type: str,
     language: str,
     answer: Answer,
-    document_bytes: bytes = b"",
-    document_name: str | None = None,
-    document_type: str | None = None,
-    read: DocumentText | None = None,
-    stored: Document | None = None,
+    documents: Sequence[Document] = (),
 ) -> None:
-    """Stores the question (with its document, if any) and the answer.
-
-    A new document comes as document_bytes and is saved; stored is one the user already
-    has (own_document), which the question only refers to.
-    """
-    document = stored
-    if document_bytes:
-        name = Path(document_name or "dokument").name or "dokument"
-        relative = Path(str(user.id)) / f"{uuid.uuid4().hex}{Path(name).suffix.lower()[:10]}"
-        path = db.documents_dir() / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(document_bytes)
-        document = Document(
-            user_id=user.id,
-            chat_id=chat.id,
-            filename=name,
-            content_type=document_type or "application/octet-stream",
-            size_bytes=len(document_bytes),
-            storage_path=relative.as_posix(),
-            extracted_text=read.text if read else None,
-            pages=read.pages if read else None,
-        )
-        session.add(document)
-        session.flush()
-    session.add(
-        Message(
-            chat_id=chat.id,
-            user_id=user.id,
-            role="user",
-            text=question,
-            language=language,
-            input_type=input_type,
-            document_id=document.id if document else None,
-        )
+    """Stores the question, linked to the documents it was about (store_document, own_document), and the answer."""
+    message = Message(
+        chat_id=chat.id,
+        user_id=user.id,
+        role="user",
+        text=question,
+        language=language,
+        input_type=input_type,
     )
+    session.add(message)
+    session.flush()
+    for position, document in enumerate(documents):
+        session.add(MessageDocument(message_id=message.id, document_id=document.id, position=position))
     session.add(
         Message(
             chat_id=chat.id,
@@ -212,12 +227,16 @@ def list_chats(user: CurrentUser, session: SessionDep) -> list[Chat]:
 @router.get("/chats/{chat_id}/messages", response_model=list[MessageOut])
 def list_messages(chat_id: str, user: CurrentUser, session: SessionDep) -> list[MessageOut]:
     chat = _own_chat(session, user, chat_id)
-    rows = session.exec(
-        select(Message, Document)
-        .join(Document, col(Message.document_id) == col(Document.id), isouter=True)
+    messages = session.exec(select(Message).where(Message.chat_id == chat.id).order_by(col(Message.id))).all()
+    documents: dict[int, list[DocumentOut]] = {}
+    for message_id, document in session.exec(
+        select(MessageDocument.message_id, Document)
+        .join(Document, col(MessageDocument.document_id) == col(Document.id))
+        .join(Message, col(MessageDocument.message_id) == col(Message.id))
         .where(Message.chat_id == chat.id)
-        .order_by(col(Message.id))
-    ).all()
+        .order_by(col(MessageDocument.message_id), col(MessageDocument.position))
+    ).all():
+        documents.setdefault(message_id, []).append(_document_out(document, chat))
     return [
         MessageOut(
             id=message.id,
@@ -225,10 +244,10 @@ def list_messages(chat_id: str, user: CurrentUser, session: SessionDep) -> list[
             text=message.text,
             input_type=message.input_type,
             answer=Answer.model_validate_json(message.answer_json) if message.answer_json else None,
-            document=_document_out(document, chat) if document else None,
+            documents=documents.get(message.id, []),
             created_at=message.created_at,
         )
-        for message, document in rows
+        for message in messages
     ]
 
 
@@ -236,7 +255,12 @@ def list_messages(chat_id: str, user: CurrentUser, session: SessionDep) -> list[
 def delete_chat(chat_id: str, user: CurrentUser, session: SessionDep) -> Response:
     """Deletes the chat and its messages; its documents stay, without a chat."""
     chat = _own_chat(session, user, chat_id)
-    for message in session.exec(select(Message).where(Message.chat_id == chat.id)).all():
+    messages = session.exec(select(Message).where(Message.chat_id == chat.id)).all()
+    ids = [message.id for message in messages]
+    for link in session.exec(select(MessageDocument).where(col(MessageDocument.message_id).in_(ids))).all():
+        session.delete(link)
+    session.flush()
+    for message in messages:
         session.delete(message)
     for document in session.exec(select(Document).where(Document.chat_id == chat.id)).all():
         document.chat_id = None
@@ -255,9 +279,10 @@ def list_documents(user: CurrentUser, session: SessionDep) -> list[DocumentOut]:
     ).all()
     latest: dict[int, Chat] = {}
     for document_id, chat in session.exec(
-        select(Message.document_id, Chat)
+        select(MessageDocument.document_id, Chat)
+        .join(Message, col(MessageDocument.message_id) == col(Message.id))
         .join(Chat, col(Message.chat_id) == col(Chat.id))
-        .where(Message.user_id == user.id, col(Message.document_id).is_not(None))
+        .where(Message.user_id == user.id)
         .order_by(col(Message.id))
     ).all():
         latest[document_id] = chat

@@ -1,7 +1,9 @@
 """Database tables: CSS users, their chats, the messages of each chat and their documents.
 
 Every message carries both its chat_id and the user_id of the chat's owner, also for the
-assistant's replies; `role` tells who wrote it. db.py creates the tables.
+assistant's replies; `role` tells who wrote it. A question can be about several documents
+and a document can come up in several questions: message_documents links them. db.py
+creates the tables.
 """
 
 from __future__ import annotations
@@ -70,5 +72,14 @@ class Message(SQLModel, table=True):
     language: str
     input_type: str | None = Field(default=None, description="text or audio; only for the user's messages")
     answer_json: str | None = Field(default=None, description="The whole Answer as JSON; only for the assistant's messages")
-    document_id: int | None = Field(default=None, foreign_key="documents.id", description="Document the question was about: sent with it, or picked from the user's documents")
     created_at: datetime = Field(default_factory=now)
+
+
+class MessageDocument(SQLModel, table=True):
+    """A document a question was about: sent with it, or picked from the user's documents."""
+
+    __tablename__ = "message_documents"
+
+    message_id: int = Field(foreign_key="messages.id", primary_key=True)
+    document_id: int = Field(foreign_key="documents.id", primary_key=True, index=True)
+    position: int = Field(description="Order in which the documents came with the question, from 0")

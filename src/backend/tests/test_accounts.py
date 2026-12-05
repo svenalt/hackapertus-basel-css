@@ -332,8 +332,8 @@ def test_uploaded_document_is_stored_and_linked_to_its_chat(read_documents, reco
     assert document["chat_title"] == "Was muss ich zahlen?"
 
     messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
-    assert messages[0]["document"]["id"] == document["id"]
-    assert messages[1]["document"] is None
+    assert [d["id"] for d in messages[0]["documents"]] == [document["id"]]
+    assert messages[1]["documents"] == []
 
     file = client.get(f"/documents/{document['id']}/file", headers=headers(token))
     assert file.status_code == 200
@@ -401,7 +401,7 @@ def test_question_about_a_stored_document_reuses_its_text(read_documents, record
     assert len(documents) == 1, "the document is not stored twice"
     assert documents[0]["chat_id"] == chat_id, "the latest chat that asked about it"
     messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
-    assert messages[0]["document"]["id"] == document_id
+    assert [d["id"] for d in messages[0]["documents"]] == [document_id]
 
 
 def test_follow_up_questions_get_the_chats_document(read_documents, recorded_answers):
@@ -413,7 +413,7 @@ def test_follow_up_questions_get_the_chats_document(read_documents, recorded_ans
     assert recorded_answers[-1]["document_text"] == "Rechnung CHF 200"
     assert response.json()["document"] is None, "the follow-up sent no document of its own"
     messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
-    assert messages[2]["document"] is None
+    assert messages[2]["documents"] == []
 
 
 def test_a_new_chat_gets_no_document_of_another_chat(read_documents, recorded_answers):
@@ -436,12 +436,101 @@ def test_document_id_needs_a_login():
     assert ask(None, "Was steht da?", data_extra={"document_id": 1}).status_code == 401
 
 
-def test_document_and_document_id_together_are_refused(read_documents):
+# --- Several documents per question ----------------------------------------------
+
+
+@pytest.fixture
+def read_by_name(monkeypatch):
+    """Reading a document gives a text that names it; records the names read."""
+    from schemas import DocumentText
+
+    names = []
+
+    async def read(data, filename):
+        names.append(filename)
+        return DocumentText(filename=filename, kind="pdf", pages=1, text=f"Text von {filename}", truncated=False)
+
+    monkeypatch.setattr(app_module.documents, "read", read)
+    return names
+
+
+def pdf(name: str) -> tuple:
+    return ("document", (name, b"%PDF " + name.encode(), "application/pdf"))
+
+
+def test_several_documents_are_read_stored_and_linked_in_order(read_by_name, recorded_answers):
     token = register()["access_token"]
-    response = ask(
-        token,
-        "Rechnung",
-        data_extra={"document_id": 1},
-        files={"document": ("rechnung.pdf", b"%PDF", "application/pdf")},
-    )
+    chat_id = str(uuid.uuid4())
+    response = ask(token, "Was muss ich zahlen?", chat_id, files=[pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf")])
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [d["filename"] for d in body["documents"]] == ["a.pdf", "b.pdf", "c.pdf"]
+    assert body["document"]["filename"] == "a.pdf"
+    assert sorted(read_by_name) == ["a.pdf", "b.pdf", "c.pdf"]
+    # Until the answer is about all of them (IDEAS.md), it is about the first.
+    assert recorded_answers[-1]["document_text"] == "Text von a.pdf"
+
+    messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
+    assert [d["filename"] for d in messages[0]["documents"]] == ["a.pdf", "b.pdf", "c.pdf"]
+    stored = client.get("/documents", headers=headers(token)).json()
+    assert sorted(d["filename"] for d in stored) == ["a.pdf", "b.pdf", "c.pdf"]
+    assert all(d["chat_id"] == chat_id for d in stored)
+
+
+def test_stored_documents_and_uploads_can_be_mixed(read_by_name, recorded_answers):
+    token = register()["access_token"]
+    ask(token, "Rechnung", files=[pdf("alt.pdf")])
+    old = client.get("/documents", headers=headers(token)).json()[0]["id"]
+    read_by_name.clear()
+    chat_id = str(uuid.uuid4())
+    response = ask(token, "Und diese?", chat_id, data_extra={"document_id": [old, old]}, files=[pdf("neu.pdf")])
+    assert response.status_code == 200, response.text
+    assert [d["filename"] for d in response.json()["documents"]] == ["alt.pdf", "neu.pdf"]
+    assert read_by_name == ["neu.pdf"], "the stored document is not read again"
+    messages = client.get(f"/chats/{chat_id}/messages", headers=headers(token)).json()
+    assert [d["filename"] for d in messages[0]["documents"]] == ["alt.pdf", "neu.pdf"]
+    assert len(client.get("/documents", headers=headers(token)).json()) == 2
+
+
+def test_follow_up_gets_the_documents_of_the_latest_question_with_any(read_by_name, recorded_answers):
+    token = register()["access_token"]
+    chat_id = str(uuid.uuid4())
+    ask(token, "Erste", chat_id, files=[pdf("a.pdf")])
+    ask(token, "Zweite", chat_id, files=[pdf("b.pdf"), pdf("c.pdf")])
+    ask(token, "Und warum?", chat_id)
+    assert recorded_answers[-1]["document_text"] == "Text von b.pdf"
+
+
+def test_too_many_documents_are_refused(read_by_name):
+    response = ask(None, "Was muss ich zahlen?", files=[pdf(f"{n}.pdf") for n in range(app_module.MAX_DOCUMENTS + 1)])
+    assert response.status_code == 413
+    assert read_by_name == []
+
+
+def test_several_documents_without_a_login(read_by_name, recorded_answers):
+    response = ask(None, "Was muss ich zahlen?", files=[pdf("a.pdf"), pdf("b.pdf")])
+    assert response.status_code == 200
+    assert [d["filename"] for d in response.json()["documents"]] == ["a.pdf", "b.pdf"]
+
+
+def test_one_unreadable_document_names_itself(monkeypatch):
+    from schemas import DocumentText
+
+    async def read(data, filename):
+        if filename == "kaputt.pdf":
+            raise app_module.documents.InvalidDocument("damaged PDF")
+        return DocumentText(filename=filename, kind="pdf", pages=1, text="ok", truncated=False)
+
+    monkeypatch.setattr(app_module.documents, "read", read)
+    response = ask(None, "Was muss ich zahlen?", files=[pdf("gut.pdf"), pdf("kaputt.pdf")])
     assert response.status_code == 422
+    assert "kaputt.pdf" in response.json()["detail"]
+
+
+def test_deleting_a_chat_with_several_documents_keeps_them(read_by_name):
+    token = register()["access_token"]
+    chat_id = str(uuid.uuid4())
+    ask(token, "Rechnungen", chat_id, files=[pdf("a.pdf"), pdf("b.pdf")])
+    assert client.delete(f"/chats/{chat_id}", headers=headers(token)).status_code == 204
+    documents = client.get("/documents", headers=headers(token)).json()
+    assert sorted((d["filename"], d["chat_id"]) for d in documents) == [("a.pdf", None), ("b.pdf", None)]

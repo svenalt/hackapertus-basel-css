@@ -119,7 +119,12 @@ class AskResponse(BaseModel):
     turn_id: str = Field(description="Random id of this answer; POST /feedback names it to rate the answer")
     input_type: Literal["text", "audio"]
     transcript: Transcript | None = Field(None, description="Only set for audio input")
-    document: DocumentText | None = Field(None, description="Only set when a document was sent: the text read from it")
+    document: DocumentText | None = Field(
+        None, description="Only set when a document was sent: the text read from it; the first one of several"
+    )
+    documents: list[DocumentText] = Field(
+        default_factory=list, description="The text read from each document, in the order sent: document_id first"
+    )
     answer: Answer
     timings: dict[str, float] = Field(description="Seconds per processing step")
     chat_id: str | None = Field(None, description="Only set when logged in: the chat the exchange was stored in")

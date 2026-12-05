@@ -146,7 +146,7 @@ def _statement(session: Session, user: User, invoice: dict, asked: bool) -> None
     history.save_exchange(
         session, user, chat, question=invoice["question"], input_type="text", language="de",
         answer=_answer(explanation.steps(share, "de"), ["franchise", "selbstbehalt"]),
-        stored=document,
+        documents=[document],
     )
     # Asked a few days after the statement arrived, at 10:00.
     asked = datetime.combine(issued + timedelta(days=2), time(10))

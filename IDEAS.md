@@ -31,13 +31,12 @@ Not developed yet.
   CSS. Next: receive the user's real statements and letters from CSS's systems, mark the
   ones not opened or asked about yet, and let the voicebot point to a new one ("Your
   statement of 20.11 arrived: shall I explain it?").
-- **Several documents per question.** Today `/ask` reads one `document` and the frontend
-  sends only the first attachment. Decided so far:
-  - `/ask` accepts the `document` form field more than once; one document keeps working
-    as now (curl examples, evaluation).
-  - No limit on the number of files: the chat drops its `MAX_FILES = 5` and keeps 15 MB
-    per file; the backend keeps 30 MB per document; nginx goes from 16 MB to 200 MB per
-    request. The frontend sends every attachment.
+- **Several documents per question.** Step A is done: `/ask` takes `document` and
+  `document_id` several times (at most 10 per question, `MAX_DOCUMENTS`), reads them in
+  parallel and stores them all with the question (`message_documents`); the chat sends
+  every file and picks several from "My documents"; nginx takes 200 MB per request. The
+  answer is still about the first document. Step B, the answer about all of them, is
+  what follows. Decided so far:
   - Two paths in `pipeline.py`: one document goes through today's code unchanged (the
     evaluation only has single-document cases, in the capabilities suite); two or more go
     through a new path:
@@ -65,5 +64,3 @@ Not developed yet.
   - Different people (the two samples in `data/` are Anna and Lea) and different years
     must not be added up: what does the answer say then?
   - Which test cases to add, since the evaluation has none with several documents.
-  - Where the limits stay: the agreed 200 MB in nginx, and whether the backend needs a
-    total or count limit after all (each photo is one reading call to a model).
