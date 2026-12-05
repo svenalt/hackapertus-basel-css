@@ -245,8 +245,8 @@ total.
   uncertainty line and, where it fits, a next step. For a calculation, the
   uncertainty line holds its assumptions (simplified, nothing paid before,
   adult) and the year of the amounts. Ambiguous questions and uncertain amounts
-  on a photo get a clarifying question. **The app shows the text and the
-  sources, but not yet the uncertainty line and the next step.**
+  on a photo get a clarifying question. The app shows the next step and the
+  uncertainty line below the answer, before its sources.
 
 ### Evaluation on the test set (CSS V1–V6)
 
@@ -265,7 +265,7 @@ commit `fee5df2`, Apertus 70B and 8B on CSCS (`src/eval/results/20261205-003236_
 | V5 | No recommendation | 1 of 1 (Q07): factors and next step, no recommendation. Over all 50 cases, 0 recommendations in 150 runs |
 | V6 | No invented answer, next step | 1 of 1 (Q10): handover to the customer service |
 | CALC | Sample bill calculation | 4 of 4 (Q02, Q09, sample bills B01 and B02), exact in every run; 45 of 45 runs over all suites |
-| U | Uncertainty visible | Assumptions and limits stated in 42 of 42 runs, in the API response (the app does not show the uncertainty line yet) |
+| U | Uncertainty visible | Assumptions and limits stated in 42 of 42 runs |
 
 Over all 50 cases, 33 pass in all three runs. The judge found unsupported claims
 in 19 of 150 runs that no check caught. Between three runs of the same version,
@@ -294,9 +294,7 @@ real difference (progress over the versions: `docs/progress.svg`).
   long follow-up conversations, the native apps against a deployed backend (they
   have no configurable backend address yet), air-gapped operation.
 - **Judge.** The verdicts come from Claude, not from people. The agreement
-  between them and a human review is not measured yet. The judge reads the
-  uncertainty line and the next step with the answer, which the app does not
-  show yet.
+  between them and a human review is not measured yet.
 
 ### Outlook: improvement from production use
 
