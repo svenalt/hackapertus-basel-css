@@ -188,6 +188,21 @@ def test_rating_without_reason_and_comment(log_dir):
     assert client.post("/feedback", json={"turn_id": "7f3c", "rating": "up"}).status_code == 204
     (feedback,) = records(log_dir)
     assert (feedback["rating"], feedback["reason"], feedback["comment"]) == ("up", None, None)
+    # Question and answer are kept only when the app sends them: the person agreed to share them.
+    assert "shared" not in feedback
+
+
+def test_shared_question_and_answer_are_kept_with_the_rating(log_dir):
+    rating = {"turn_id": "7f3c", "rating": "down", "reason": "no_answer", "question": QUESTION, "answer": ANSWER_TEXT}
+    assert client.post("/feedback", json=rating).status_code == 204
+    (feedback,) = records(log_dir)
+    assert (feedback["rating"], feedback["reason"], feedback["comment"]) == ("down", "no_answer", None)
+    assert feedback["shared"] == {
+        "question": QUESTION,
+        "question_removed": {},
+        "answer": ANSWER_TEXT,
+        "answer_removed": {},
+    }
 
 
 @pytest.mark.parametrize(
@@ -200,8 +215,20 @@ def test_rating_without_reason_and_comment(log_dir):
         {"turn_id": "7f3c", "rating": "down", "reason": "rude"},
         {"turn_id": "7f3c", "rating": "down", "comment": "x" * 501},
         {"turn_id": "x" * 101, "rating": "up"},
+        {"turn_id": "7f3c", "rating": "down", "question": "x" * 4001, "answer": "y"},
+        {"turn_id": "7f3c", "rating": "down", "question": "x", "answer": "y" * 4001},
     ],
-    ids=["no turn", "empty turn", "no rating", "unknown rating", "unknown reason", "comment too long", "turn id too long"],
+    ids=[
+        "no turn",
+        "empty turn",
+        "no rating",
+        "unknown rating",
+        "unknown reason",
+        "comment too long",
+        "turn id too long",
+        "shared question too long",
+        "shared answer too long",
+    ],
 )
 def test_rejects_an_invalid_rating(log_dir, rating):
     assert client.post("/feedback", json=rating).status_code == 422

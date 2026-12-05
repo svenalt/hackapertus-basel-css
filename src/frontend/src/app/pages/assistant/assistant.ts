@@ -26,7 +26,7 @@ import { MicGlyph } from '../../shared/mic-glyph';
 import { SalusGlyph } from '../../shared/salus-glyph';
 import { Auth, downloadDocument } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
-import { AssistantApi, Question, Rating, RatingDetails, Reply, SourceLink, sourceLinks, StoredMessage } from './assistant-api';
+import { AssistantApi, Exchange, Question, Rating, RatingDetails, Reply, SourceLink, sourceLinks, StoredMessage } from './assistant-api';
 import { CallBar } from './call-bar';
 import { openDocumentPicker } from './document-picker';
 import { listDocuments } from '../../shared/documents';
@@ -1214,17 +1214,28 @@ export class Assistant implements OnDestroy {
 
   /**
    * Thumbs below an answer. A rating down also asks what was wrong: the thumb is sent
-   * at once, so closing the sheet loses nothing, and the reason follows if given.
+   * at once, so closing the sheet loses nothing, and the reason follows if given. The
+   * sheet also offers to share the question and the answer: they leave the chat with
+   * the rating only when the person ticks that box.
    */
   protected rate(message: AiMessage, rating: Rating): void {
     if (message.rating !== rating) void this.sendRating(message, rating);
     if (rating === 'up' || this.ratingSheet) return;
-    const sheet = openRatingSheet(this.bottomSheet, this.t);
+    const sheet = openRatingSheet(this.bottomSheet, this.t, this.turnOf(message));
     this.ratingSheet = sheet;
     sheet.afterDismissed().subscribe((details) => {
       this.ratingSheet = undefined;
       if (details && !this.destroyed) void this.sendRating(message, 'down', details);
     });
+  }
+
+  /** The question an answer replies to (the transcript of a spoken one) and the answer. */
+  private turnOf(answer: AiMessage): Exchange | undefined {
+    const all = this.messages();
+    const asked = all[all.findIndex((m) => m.id === answer.id) - 1];
+    const question =
+      asked?.kind === 'voice' ? asked.transcript : asked?.kind === 'text' ? asked.text : '';
+    return question.trim() && answer.text.trim() ? { question, answer: answer.text } : undefined;
   }
 
   private async sendRating(

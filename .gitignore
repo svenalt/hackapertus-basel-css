@@ -36,3 +36,7 @@ models/
 *.ref.wav
 # Audio written by src/tts/speak_samples.py
 src/tts/samples/
+
+# Data of the running API: users, chats and uploaded documents (css.db, documents/) and,
+# with INTERACTION_LOG_DIR pointing here, the interaction records
+src/backend/storage/

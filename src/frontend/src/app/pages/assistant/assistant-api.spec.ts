@@ -383,6 +383,8 @@ describe('AssistantApi', () => {
     const sent = fakeFeedback();
     await api.rate('turn-1', 'up');
     expect(sent).toEqual([{ turn_id: 'turn-1', rating: 'up', reason: null, comment: null }]);
+    expect(sent[0]).not.toHaveProperty('question');
+    expect(sent[0]).not.toHaveProperty('answer');
   });
 
   it('sends the reason and the comment with a rating down', async () => {
@@ -392,6 +394,24 @@ describe('AssistantApi', () => {
     expect(sent).toEqual([
       { turn_id: 'turn-1', rating: 'down', reason: 'wrong', comment: 'Der Betrag stimmt nicht.' },
       { turn_id: 'turn-1', rating: 'down', reason: null, comment: null },
+    ]);
+  });
+
+  it('sends the question and the answer only when the person shared them', async () => {
+    const sent = fakeFeedback();
+    await api.rate('turn-1', 'down', {
+      reason: 'wrong',
+      shared: { question: ' Was ist eine Franchise? ', answer: 'x'.repeat(4100) },
+    });
+    expect(sent).toEqual([
+      {
+        turn_id: 'turn-1',
+        rating: 'down',
+        reason: 'wrong',
+        comment: null,
+        question: 'Was ist eine Franchise?',
+        answer: 'x'.repeat(4000),
+      },
     ]);
   });
 
