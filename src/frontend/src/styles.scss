@@ -200,6 +200,57 @@ html:has(app-assistant) .ka-sheet-backdrop {
   }
 }
 
+// Below the text of an answer (pages/assistant): what to do next, then its limits, such
+// as the assumptions of a calculation. Smaller than the answer, which stays the message.
+.ka-notes {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ka-note {
+  display: flex;
+  gap: 8px;
+  padding: 0 10px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 300;
+  color: var(--ka-mid);
+
+  mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    font-size: 16px;
+  }
+
+  &.next-step {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--ka-soft);
+    font-weight: 400;
+    color: var(--ka-navy);
+
+    mat-icon {
+      color: var(--ka-blue);
+    }
+  }
+}
+
+.ka-note-label {
+  display: block;
+  font-weight: 500;
+  color: var(--ka-navy);
+}
+
+.ka-note-text {
+  display: block;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 // "Was war nicht hilfreich?" in the assistant: the same floating card. Its own
 // classes, because the assistant page hides ka-sheet-panel (above).
 .ka-rating-panel {

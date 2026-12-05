@@ -27,6 +27,8 @@ function fakeBackend(
     transcript?: string;
     language?: string;
     sources?: object[];
+    next_step?: string | null;
+    uncertainty?: string | null;
     preview?: string[];
   }[],
 ) {
@@ -51,6 +53,8 @@ function fakeBackend(
             type: next.type ?? 'answer',
             language: next.language ?? 'de',
             sources: next.sources ?? [],
+            next_step: next.next_step ?? null,
+            uncertainty: next.uncertainty ?? null,
           },
           timings: {},
         },
@@ -210,6 +214,23 @@ describe('AssistantApi', () => {
     expect((await api.ask({ text: 'Quelles franchises ?' })).sources).toEqual([
       { url, publisher: 'Office fédéral de la santé publique', topic: null },
     ]);
+  });
+
+  it('passes on the next step and the limits of an answer, when there are any', async () => {
+    fakeBackend([
+      {
+        text: 'Sie zahlen 370 Franken.',
+        next_step: 'Rechnung in der myCSS-App prüfen. ',
+        uncertainty: 'Vereinfachtes Beispiel. Der Höchstbetrag gilt für Erwachsene.',
+      },
+      { text: 'Gern geschehen.', next_step: null, uncertainty: '  ' },
+    ]);
+    const bill = await api.ask({ text: 'Rechnung 1000, Franchise 300' });
+    expect(bill.nextStep).toBe('Rechnung in der myCSS-App prüfen.');
+    expect(bill.uncertainty).toBe('Vereinfachtes Beispiel. Der Höchstbetrag gilt für Erwachsene.');
+    const thanks = await api.ask({ text: 'Danke' });
+    expect(thanks.nextStep).toBeUndefined();
+    expect(thanks.uncertainty).toBeUndefined();
   });
 
   it('offers the hotline for a handover', async () => {

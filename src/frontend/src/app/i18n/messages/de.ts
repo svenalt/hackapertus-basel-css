@@ -44,6 +44,8 @@ export const de = {
   'chat.showText': 'Text anzeigen',
   'chat.hideText': 'Text ausblenden',
   'chat.sources': 'Quellen',
+  'chat.nextStep': 'Nächster Schritt',
+  'chat.note': 'Hinweis',
   'chat.error': 'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
   'chat.rate.label': 'Antwort bewerten',
   'chat.rate.up': 'Hilfreich',

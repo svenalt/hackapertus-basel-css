@@ -140,6 +140,28 @@
                         <span class="caret"></span>
                       }
                     </p>
+                    @if ((m.nextStep || m.uncertainty) && written(m)) {
+                      <div class="ka-notes pop">
+                        @if (m.nextStep) {
+                          <div class="ka-note next-step">
+                            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                            <div>
+                              <span class="ka-note-label">{{ t('chat.nextStep') }}</span>
+                              <span class="ka-note-text">{{ m.nextStep }}</span>
+                            </div>
+                          </div>
+                        }
+                        @if (m.uncertainty) {
+                          <div class="ka-note uncertainty">
+                            <mat-icon aria-hidden="true">info</mat-icon>
+                            <div>
+                              <span class="ka-note-label">{{ t('chat.note') }}</span>
+                              <span class="ka-note-text">{{ m.uncertainty }}</span>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
                     @if (written(m)) {
                       <button
                         mat-button
