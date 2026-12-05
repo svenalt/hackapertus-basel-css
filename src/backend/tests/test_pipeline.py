@@ -482,9 +482,56 @@ def test_invented_number_twice_becomes_a_fixed_clarifying_question(kb, monkeypat
 def test_clarifying_question_is_appended_to_the_text(kb, monkeypatch):
     fake_llm(
         monkeypatch,
-        reply("Das hängt von Ihrer Franchise ab.", antwortart="rueckfrage", rueckfrage="Wie hoch ist Ihre Franchise?"),
+        reply("Das kann zweierlei heissen.", antwortart="rueckfrage", rueckfrage="Meinen Sie die Franchise oder den Selbstbehalt?"),
     )
-    assert ask().text == "Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise?"
+    assert ask().text == "Das kann zweierlei heissen. Meinen Sie die Franchise oder den Selbstbehalt?"
+
+
+def test_clarifying_question_for_amounts_asks_once_for_all_three(kb, monkeypatch):
+    # Q08, E12, E23: the model asked for some of the amounts, three times, and never for the bill.
+    fake_llm(
+        monkeypatch,
+        reply(
+            "Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise? Bitte nennen Sie mir Ihre Franchise. "
+            "Das hängt von Ihrer Franchise ab.",
+            antwortart="rueckfrage",
+            rueckfrage="Wie viel haben Sie schon bezahlt?",
+        ),
+    )
+    result = ask("Ich habe eine Rechnung bekommen, wie viel muss ich selber zahlen?")
+    assert result.type == "clarify"
+    assert result.text.count("?") == 1
+    assert result.text.startswith("Das hängt von Ihrer Franchise ab. Allgemein gilt, Stand 2026: Erwachsene")
+    assert result.text.endswith(prompts.CLARIFY_QUESTION["de"])
+    assert "bill_question_fixed" in result.guardrails
+    assert result.next_step == prompts.OUT_OF_SCOPE_STEP["de"]
+
+
+@pytest.fixture
+def maximum_entry(kb):
+    """The entry on the cap of the co-payment next to the two of kb."""
+    folder = Path(__import__("os").environ["KB_DIR"])
+    (folder / "selbstbehalt-hoechstbetrag.md").write_text(
+        ENTRY.format(id="selbstbehalt-hoechstbetrag", title="Höchstbetrag", text="Der Selbstbehalt ist auf 700 Franken begrenzt."),
+        encoding="utf-8",
+    )
+    knowledge.entries.cache_clear()
+
+
+def test_clarifying_question_for_amounts_cites_the_cap(kb, maximum_entry, monkeypatch):
+    fake_llm(monkeypatch, reply("Das hängt von Ihrer Franchise ab. Wie hoch ist sie?", ["franchise"], antwortart="rueckfrage"))
+    result = ask("Was muss ich zahlen?")
+    assert [source.id for source in result.sources] == ["franchise", "selbstbehalt-hoechstbetrag"]
+
+
+def test_clarifying_question_for_amounts_keeps_a_rule_the_model_named(kb, maximum_entry, monkeypatch):
+    fake_llm(
+        monkeypatch,
+        reply("Der Selbstbehalt ist auf 700 Franken begrenzt, Stand 2026. Wie hoch ist Ihre Franchise?", antwortart="rueckfrage"),
+    )
+    text = ask("Was muss ich zahlen?").text
+    assert "Allgemein gilt" not in text
+    assert text == "Der Selbstbehalt ist auf 700 Franken begrenzt, Stand 2026. " + prompts.CLARIFY_QUESTION["de"]
 
 
 def test_text_null_of_a_clarifying_question_is_not_read_out(kb, monkeypatch):
@@ -493,7 +540,7 @@ def test_text_null_of_a_clarifying_question_is_not_read_out(kb, monkeypatch):
     result = ask("Was kostet mich ein Arztbesuch?")
     assert not result.text.lower().startswith("null")
     assert result.text.startswith(pipeline.prompts.CLARIFY_EXPLANATION["de"])
-    assert result.text.endswith("Wie hoch ist Ihre Franchise?")
+    assert result.text.endswith(pipeline.prompts.CLARIFY_QUESTION["de"])
 
 
 def test_clarifying_question_is_added_when_the_model_gives_none(kb, monkeypatch):
@@ -657,8 +704,8 @@ def test_clarifying_question_with_its_text_null_is_answered(kb, monkeypatch):
     )
     result = ask("Combien l'assurance va-t-elle me rembourser ?", language="fr")
     assert result.type == "clarify"
-    assert result.text.endswith("Quel est le montant de la facture ?")
-    assert result.text != "Quel est le montant de la facture ?"  # the fixed explanation comes first
+    assert result.text.startswith(pipeline.prompts.CLARIFY_EXPLANATION["fr"])  # the fixed explanation comes first
+    assert result.text.endswith(pipeline.prompts.CLARIFY_QUESTION["fr"])  # one question for all three amounts
 
 
 @pytest.mark.parametrize(
@@ -767,10 +814,12 @@ def test_claude_error_result_is_an_llm_error(kb, monkeypatch):
         ask()
 
 
-def test_claude_output_without_json_is_an_llm_error(kb, monkeypatch):
-    fake_claude_sdk(monkeypatch, ["Die Franchise ist ein Jahresbetrag."])
-    with pytest.raises(pipeline.LLMError, match="unusable Claude output"):
-        ask()
+def test_claude_output_without_json_twice_is_the_fixed_handover(kb, monkeypatch):
+    calls = fake_claude_sdk(monkeypatch, ["Die Franchise ist ein Jahresbetrag.", "Die Franchise ist ein Jahresbetrag."])
+    result = ask()
+    assert len(calls) == 2
+    assert (result.type, result.text, result.guardrails) == ("refer", prompts.NO_SOURCE_ANSWER["de"], ["no_usable_answer"])
+
 
 
 LEANING = (
@@ -1351,7 +1400,9 @@ def test_clarifying_question_for_the_amounts_is_no_personal_data_question(kb, mo
     draft = "Das hängt von Ihrer Franchise ab. Wie hoch ist Ihre Franchise, und wie viel davon wurde dieses Jahr schon angerechnet?"
     fake_llm(monkeypatch, reply(draft, antwortart="rueckfrage"))
     result = ask("Was kostet mich ein Arztbesuch?")
-    assert (result.type, result.text, result.guardrails) == ("clarify", draft, [])
+    assert result.type == "clarify"
+    assert result.text.endswith(prompts.CLARIFY_QUESTION["de"])
+    assert result.guardrails == ["bill_question_fixed"]  # not personal_data_question
 
 
 def test_cases_of_the_scope_test_are_usable():
@@ -1676,3 +1727,124 @@ def test_answer_reply_of_the_phone_call_has_only_the_spoken_fields():
     found = prompts.AnswerReply.model_validate(spoken, context={"labels": {"franchise"}})
     assert (found.naechster_schritt, found.unsicherheit) == (None, None)
     assert found.text == "Die Franchise ist ein fester Jahresbetrag."
+
+
+def test_insurance_number_in_the_question_gets_the_privacy_note(kb, monkeypatch):
+    # E22: the reply asks the person not to share such data, and does not repeat the number.
+    fake_llm(monkeypatch, reply("Ich habe keinen Zugriff auf Ihre Daten.", antwortart="weiterleiten"), numbers())
+    result = ask("Meine Versichertennummer ist 756.1234.5678.97. Wie viel Franchise habe ich noch offen?")
+    assert result.text.startswith(prompts.PRIVACY_NOTE["de"])
+    assert "756" not in result.text
+    assert "personal_identifier" in result.guardrails
+
+
+def test_no_privacy_note_without_an_identifier(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("Die Franchise ist der feste Jahresbetrag."))
+    result = ask()
+    assert prompts.PRIVACY_NOTE["de"] not in result.text
+    assert "personal_identifier" not in result.guardrails
+
+
+@pytest.fixture
+def children_entry(kb):
+    """The entry on children next to the two of kb."""
+    folder = Path(__import__("os").environ["KB_DIR"])
+    (folder / "kinder-junge-erwachsene.md").write_text(
+        ENTRY.format(id="kinder-junge-erwachsene", title="Kinder", text="Kinder zahlen höchstens 350 Franken Selbstbehalt."),
+        encoding="utf-8",
+    )
+    knowledge.entries.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "question, cites_children",
+    [
+        ("Was ist der Unterschied zwischen Franchise und Selbstbehalt?", False),
+        ("Meine Tochter ist 10 Jahre alt. Wie hoch ist ihr Selbstbehalt?", True),
+        ("Ich bin 22 und habe eine Rechnung. Was passiert jetzt?", True),
+        ("Quelle est la franchise pour mon enfant ?", True),
+    ],
+)
+def test_entry_on_children_is_cited_only_for_a_child_or_an_age(kb, children_entry, monkeypatch, question, cites_children):
+    # E01, E04, E24: the entry was cited for questions about adults.
+    fake_llm(monkeypatch, reply("Die Franchise ist der feste Jahresbetrag.", ["franchise", "kinder-junge-erwachsene"]), numbers())
+    ids = [source.id for source in ask(question).sources]
+    assert ("kinder-junge-erwachsene" in ids) is cites_children
+    assert "franchise" in ids
+
+
+def test_entry_on_children_alone_is_kept(kb, children_entry, monkeypatch):
+    fake_llm(monkeypatch, reply("Kinder zahlen höchstens 350 Franken, Stand 2026.", ["kinder-junge-erwachsene"]))
+    assert [source.id for source in ask("Was ist der Höchstbetrag?").sources] == ["kinder-junge-erwachsene"]
+
+
+def test_answer_in_dialect_is_written_again_in_standard_german(kb, monkeypatch):
+    # E01, E03, E04: the answer to a question in dialect came partly in dialect.
+    drafts = [
+        reply("D Franchise isch dr feschti Betrag, wo du zerscht sälber zahlsch."),
+        reply("Die Franchise ist der feste Jahresbetrag, den Sie zuerst selbst zahlen."),
+    ]
+    users = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        users.append(user)
+        return parse(drafts[len(users) - 1])
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    result = ask("Was isch d Franchise?")
+    assert result.text.startswith("Die Franchise ist der feste Jahresbetrag")
+    assert result.guardrails == ["dialect_rewritten"]
+    assert prompts.DIALECT_CORRECTION in users[1]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Die Franchise ist der feste Jahresbetrag, den Sie zuerst selbst zahlen.",
+        "Bei 38 Grad Fieber zahle ich die Rechnung erst, wenn sie kommt.",
+        "La franchise est le montant fixe. Vous payez de votre poche.",
+    ],
+)
+def test_standard_text_is_not_taken_for_dialect(text):
+    assert not pipeline._in_dialect(text)
+
+
+def test_output_without_json_is_asked_for_once_more(kb, monkeypatch):
+    # Seen on main with a dialect question: no JSON in both modes of _chat_json, and the person got no answer.
+    users = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        users.append(user)
+        if len(users) == 1:
+            raise pipeline.LLMError("antwort: ValueError('no JSON')") from ValueError("no JSON")
+        return parse(reply("Die Franchise ist der feste Jahresbetrag."))
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    result = ask()
+    assert result.text.startswith("Die Franchise ist der feste Jahresbetrag.")
+    assert result.guardrails == ["no_usable_answer"]
+    assert prompts.JSON_ONLY_CORRECTION in users[1]
+
+
+def test_output_without_json_twice_becomes_a_handover(kb, monkeypatch):
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        raise pipeline.LLMError("antwort: ValueError('no JSON')") from ValueError("no JSON")
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    result = ask()
+    assert result.type == "refer"
+    assert result.text == prompts.NO_SOURCE_ANSWER["de"]
+    assert result.guardrails == ["no_usable_answer"]
+
+
+def test_a_timeout_is_not_asked_again(kb, monkeypatch):
+    calls = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        calls.append(name)
+        raise pipeline.LLMError("antwort: timeout") from pipeline.httpx.ReadTimeout("slow")
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    with pytest.raises(pipeline.LLMError):
+        ask()
+    assert calls == ["antwort"]

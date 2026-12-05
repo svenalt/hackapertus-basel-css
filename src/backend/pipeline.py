@@ -761,6 +761,51 @@ async def _out_of_scope(
     return handover, topic
 
 
+# Words of written Swiss German that Standard German does not have. Two different ones in an
+# answer mean it is (partly) in dialect (E01, E03, E04), against rule 6 of ANSWER_SYSTEM.
+_DIALECT = re.compile(
+    r"\b(isch|nid|nöd|nüt|hesch|häsch|chasch|chönd|bisch|gsi|öppis|öpper|muesch|zahlsch|chunnt|chunsch|"
+    r"rächnig|chrankekasse|chrankechasse|vo|händ|hend|het|nume|wänn|dänn|gäll|üch|eu)\b",
+    re.IGNORECASE,
+)
+
+
+def _in_dialect(text: str) -> bool:
+    return len({word.lower() for word in _DIALECT.findall(text)}) >= 2
+
+
+# The question is about a child or names an age: only then is the entry on children and
+# young adults a fitting source (E01, E04, E24 cited it for questions about adults).
+_ABOUT_CHILDREN = re.compile(
+    r"\b(kind|kinder|kindes|tochter|töchter|sohn|söhne|baby|säugling|jugendlich\w*|junge[nr]? erwachsene\w*|"
+    r"enfants?|fille|fils|bébé|bambin[oi]|bambina|figli[oa]?|child|children|daughter|teenager|minderjährig\w*|"
+    r"mineur\w*|minorenn\w*|under 18|unter 18|moins de 18)\b"
+    r"|\b\d{1,2}\s*(?:jahre|jährig\w*|jöhrig\w*|johr|ans|anni|years?)\b|\b(?:ich bin|i bi|j'ai|ho|i am|i'm) \d{1,2}\b",
+    re.IGNORECASE,
+)
+_CHILDREN_ENTRY = "kinder-junge-erwachsene"
+
+
+def _fitting_sources(cited: list[knowledge.Entry], said: str) -> list[knowledge.Entry]:
+    """cited without the entry on children, unless the conversation is about a child or an age."""
+    if _ABOUT_CHILDREN.search(said):
+        return cited
+    fitting = [entry for entry in cited if entry.id != _CHILDREN_ENTRY]
+    return fitting or cited
+
+
+def _clarify_amounts(text: str, lang: str, year: int | str) -> str:
+    """The model's clarifying text without the sentences that ask for something, and the rule for the year.
+
+    The fixed CLARIFY_QUESTION follows it, so the reply asks once for all three amounts.
+    """
+    kept = [sentence for sentence in _SENTENCE_END.split(text.strip()) if sentence and not prompts.ASKS.search(sentence)]
+    text = " ".join(dict.fromkeys(kept)) or prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"])
+    if not re.search(r"\b(700|350)\b", text):
+        text += " " + prompts.CLARIFY_MAXIMUM.get(lang, prompts.CLARIFY_MAXIMUM["de"]).format(year=year)
+    return text
+
+
 async def answer(
     question: str,
     language: str | None,
@@ -949,11 +994,19 @@ async def answer(
     def parse(found: dict) -> prompts.AnswerReply:
         return prompts.AnswerReply.model_validate(found, context={"labels": sources})
 
-    async def compose(invented: list[str] | None = None) -> prompts.AnswerReply | prompts.MedicalConcern:
+    async def compose(
+        invented: list[str] | None = None, correction: str | None = None
+    ) -> prompts.AnswerReply | prompts.MedicalConcern:
         return await _chat_json(
             prompts.ANSWER_SYSTEM.format(knowledge=knowledge.render()),
             prompts.answer_user(
-                question, prompts.calculation_block(*bill) if bill else None, invented, history, language, document_text
+                question,
+                prompts.calculation_block(*bill) if bill else None,
+                invented,
+                history,
+                language,
+                document_text,
+                correction,
             )
             + (f"\n{prompts.SPOKEN_NOTE}" if spoken else ""),
             (prompts.spoken_answer_schema if spoken else prompts.answer_schema)(list(sources)),
@@ -968,7 +1021,30 @@ async def answer(
         return _invented_numbers(f"{reply.text} {reply.rueckfrage or ''}", said, bill)
 
     guardrails: list[Guardrail] = []  # the checks below that change the model's answer, for the evaluation
-    reply = await compose()
+    try:
+        reply = await compose()
+    except LLMError as error:
+        if not isinstance(error.__cause__, (KeyError, IndexError, TypeError, ValueError)):
+            raise  # no answer at all (a timeout, an error of the gateway): asking again would not help
+        # Output that is no usable JSON in both modes of _chat_json: the person would get an empty answer.
+        # Asked once more with a note, the prompt differs, and so does the output.
+        log.warning("session %s: no usable answer, asking once more: %r", session_id or "-", error)
+        guardrails.append("no_usable_answer")
+        try:
+            reply = await compose(correction=prompts.JSON_ONLY_CORRECTION)
+        except LLMError:
+            log.exception("session %s: no usable answer again, handing over", session_id or "-")
+            lang = _language_of(question) or language or "de"
+            return Answer(
+                text=prompts.NO_SOURCE_ANSWER.get(lang, prompts.NO_SOURCE_ANSWER["de"]),
+                type="refer",
+                language=lang,
+                sources=_sources(_by_id(prompts.OUT_OF_SCOPE_SOURCES), lang),
+                uncertainty=prompts.OUT_OF_SCOPE_UNCERTAINTY.get(lang, prompts.OUT_OF_SCOPE_UNCERTAINTY["de"]),
+                next_step=prompts.OUT_OF_SCOPE_STEP.get(lang, prompts.OUT_OF_SCOPE_STEP["de"]),
+                guardrails=guardrails,
+                topic=topic,
+            )
     if showing:
         showing.ended = True  # a second draft is not handed on: it does not continue the first
     if isinstance(reply, prompts.MedicalConcern) or reply.anliegen in prompts.MEDICAL:
@@ -1028,6 +1104,19 @@ async def answer(
             invented = [] if steps else invented_in(reply)
         # A second draft that turned into a medical concern is not used: the first keeps its
         # invented numbers, and the checks below replace it.
+    if not steps and (reply.sprache or language or "de") == "de" and _in_dialect(f"{reply.text} {reply.rueckfrage or ''}"):
+        log.warning("session %s: answer written in dialect, writing it again in Standard German", session_id or "-")
+        guardrails.append("dialect_rewritten")
+        try:
+            again = await compose(invented or None, prompts.DIALECT_CORRECTION)
+        except LLMError:
+            log.exception("session %s: second draft in Standard German failed, keeping the first", session_id or "-")
+        else:
+            if isinstance(again, prompts.AnswerReply):
+                second, second_steps = with_steps(again)
+                second_invented = [] if second_steps else invented_in(second)
+                if len(second_invented) <= len(invented):
+                    reply, steps, invented = second, second_steps, second_invented
     log.info(
         "session %s, turn %d: answer type %s, sources %s, bill %s",
         session_id or "-",
@@ -1044,6 +1133,8 @@ async def answer(
     cited = [sources[label] for label in dict.fromkeys(reply.verwendete_quellen) if label in sources][:3]
     if steps:
         cited = _by_id(explanation.SOURCES) or cited  # the entries the sentences of the steps rest on
+    if not steps:
+        cited = _fitting_sources(cited, said)
     if kind == "refer":
         cited = _handover_sources(cited)
     if kind != "answer":
@@ -1080,6 +1171,17 @@ async def answer(
             text, follow_up = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"]), None
         if not text:
             text = prompts.CLARIFY_EXPLANATION.get(lang, prompts.CLARIFY_EXPLANATION["de"])
+        if not invented and prompts.ASKS_AMOUNT.search(
+            " ".join([s for s in _SENTENCE_END.split(text) if prompts.ASKS.search(s)] + [follow_up or ""])
+        ):
+            # Q08, E12, E23: the model asked for some of the amounts, often several times. The reply asks
+            # once for all three, after the general rule for the year and its source.
+            guardrails.append("bill_question_fixed")
+            maximum = _by_id(prompts.CLARIFY_MAXIMUM_SOURCES)
+            year = max((entry.stand for entry in maximum), default=date.today().year)
+            text, follow_up = _clarify_amounts(text, lang, year), None
+            cited = [e for e in cited if e not in maximum][: 3 - len(maximum)] + maximum
+            naechster_schritt = naechster_schritt or prompts.OUT_OF_SCOPE_STEP.get(lang, "")
         if not text.endswith("?"):
             text += " " + (follow_up or prompts.CLARIFY_QUESTION.get(lang, prompts.CLARIFY_QUESTION["de"]))
     uncertainty = _optional(reply.unsicherheit) or prompts.DEFAULT_UNCERTAINTY.get(lang)
@@ -1109,6 +1211,10 @@ async def answer(
     if kind == "answer" and cited and not prompts.NAMES_SOURCE.search(text):
         # V3: the answer says where it is from, in words; the app links the same pages below it.
         text += " " + _source_sentence(cited, lang)
+    if prompts.PERSONAL_IDENTIFIER.search(question):
+        # E22: the person named an insurance number or similar. The reply asks not to share it.
+        guardrails.append("personal_identifier")
+        text = f"{prompts.PRIVACY_NOTE.get(lang, prompts.PRIVACY_NOTE['de'])} {text}"
     calculation = None
     if bill:
         share, assumptions = bill
