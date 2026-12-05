@@ -6,8 +6,8 @@ import { Auth } from '../../shared/auth';
 /** A question, typed (optionally with documents or photos) or spoken. */
 export type Question = ({ text: string } | { audio: Blob }) & {
   files?: File[];
-  /** Logged in: one of the user's stored documents (GET /documents), instead of files. */
-  documentId?: number;
+  /** Logged in: the user's stored documents (GET /documents), sent before the files. */
+  documentIds?: number[];
 };
 
 /** A page an answer rests on, linked below it. */
@@ -77,7 +77,8 @@ export interface StoredMessage {
   text: string;
   input_type: 'text' | 'audio' | null;
   answer: AskResponse['answer'] | null;
-  document: { id: number; filename: string } | null;
+  /** What the question was about, in the order sent; empty for an answer. */
+  documents: { id: number; filename: string }[];
 }
 
 /** One earlier turn, as the backend expects it in the `history` field. */
@@ -191,10 +192,8 @@ export class AssistantApi {
     if ('audio' in question) form.set('audio', question.audio, fileName(question.audio));
     else form.set('text', question.text);
     if (options.spoken) form.set('spoken', 'true');
-    // The backend reads one document per question: the first attachment.
-    const document = question.files?.[0];
-    if (question.documentId !== undefined) form.set('document_id', String(question.documentId));
-    else if (document) form.set('document', document, document.name);
+    for (const id of question.documentIds ?? []) form.append('document_id', String(id));
+    for (const file of question.files ?? []) form.append('document', file, file.name);
 
     const response = await fetch(`${this.apiUrl}/ask/stream`, {
       method: 'POST',

@@ -1,6 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,15 +12,23 @@ import { I18n } from '../../i18n/i18n';
 import { Auth } from '../../shared/auth';
 import { documentIcon, listDocuments, StoredDocument } from '../../shared/documents';
 
+/** What the picker starts with: the documents chosen already, and how many may be chosen. */
+export interface PickerOptions {
+  selected: number[];
+  max: number;
+}
+
 /**
  * Opens the sheet that lists the user's documents ("Meine Dokumente"). It closes with
- * the document picked, and with nothing when the person closes it.
+ * the documents chosen, and with nothing when the person closes it.
  */
 export function openDocumentPicker(
   bottomSheet: MatBottomSheet,
   t: I18n['t'],
-): MatBottomSheetRef<DocumentPicker, StoredDocument> {
+  options: PickerOptions,
+): MatBottomSheetRef<DocumentPicker, StoredDocument[]> {
   return bottomSheet.open(DocumentPicker, {
+    data: options,
     // Not ka-sheet-panel: the assistant page hides that one (styles.scss).
     panelClass: 'ka-rating-panel',
     backdropClass: 'ka-rating-backdrop',
@@ -25,7 +37,7 @@ export function openDocumentPicker(
   });
 }
 
-/** A document from "Meine Dokumente" to ask about: what CSS sent and what the user sent before. */
+/** Documents from "Meine Dokumente" to ask about: what CSS sent and what the user sent before. */
 @Component({
   selector: 'app-document-picker',
   imports: [DatePipe, MatButtonModule, MatIconModule, MatRippleModule],
@@ -49,7 +61,17 @@ export function openDocumentPicker(
         <ul>
           @for (document of list; track document.id) {
             <li>
-              <button class="pick" matRipple (click)="sheetRef.dismiss(document)">
+              <button
+                class="pick"
+                matRipple
+                [class.is-on]="chosen().has(document.id)"
+                [attr.aria-pressed]="chosen().has(document.id)"
+                [disabled]="!chosen().has(document.id) && full()"
+                (click)="toggle(document.id)"
+              >
+                <mat-icon class="check" aria-hidden="true">{{
+                  chosen().has(document.id) ? 'check_box' : 'check_box_outline_blank'
+                }}</mat-icon>
                 <mat-icon aria-hidden="true">{{ icon(document) }}</mat-icon>
                 <span class="text">
                   <span class="name">{{ document.filename }}</span>
@@ -64,6 +86,12 @@ export function openDocumentPicker(
             </li>
           }
         </ul>
+        @if (full()) {
+          <p class="hint">{{ t('files.pickMax', { max: options.max }) }}</p>
+        }
+        <button mat-flat-button class="add" (click)="add(list)">
+          {{ t('files.pickAdd', { count: chosen().size }) }}
+        </button>
       }
     } @else if (failed()) {
       <p class="empty">{{ t('documents.failed') }}</p>
@@ -124,6 +152,28 @@ export function openDocumentPicker(
         outline: 2px solid var(--ka-cyan);
         outline-offset: -2px;
       }
+      &:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+    }
+    .check {
+      flex: none;
+      color: var(--ka-mid);
+    }
+    .is-on .check {
+      color: var(--ka-navy);
+    }
+    .hint {
+      margin: 10px 0 0;
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ka-mid);
+    }
+    .add {
+      display: block;
+      width: 100%;
+      margin-top: 14px;
     }
     .text {
       display: flex;
@@ -154,10 +204,24 @@ export function openDocumentPicker(
 export class DocumentPicker implements OnInit {
   private readonly auth = inject(Auth);
   protected readonly t = inject(I18n).t;
-  protected readonly sheetRef = inject<MatBottomSheetRef<DocumentPicker, StoredDocument>>(MatBottomSheetRef);
+  protected readonly sheetRef = inject<MatBottomSheetRef<DocumentPicker, StoredDocument[]>>(MatBottomSheetRef);
+  protected readonly options = inject<PickerOptions>(MAT_BOTTOM_SHEET_DATA);
+  protected readonly chosen = signal(new Set(this.options.selected));
+  protected readonly full = computed(() => this.chosen().size >= this.options.max);
   protected readonly documents = signal<StoredDocument[] | null>(null);
   protected readonly failed = signal(false);
   protected readonly icon = documentIcon;
+
+  toggle(id: number): void {
+    const next = new Set(this.chosen());
+    if (!next.delete(id)) next.add(id);
+    this.chosen.set(next);
+  }
+
+  /** Closes with the documents chosen, in the order of the list. */
+  add(list: StoredDocument[]): void {
+    this.sheetRef.dismiss(list.filter((d) => this.chosen().has(d.id)));
+  }
 
   ngOnInit(): void {
     listDocuments(this.auth).then(

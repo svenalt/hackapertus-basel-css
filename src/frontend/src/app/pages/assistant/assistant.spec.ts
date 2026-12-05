@@ -755,9 +755,9 @@ describe('Assistant, stored chat', () => {
       text: 'Was muss ich zahlen?',
       input_type: 'text',
       answer: null,
-      document: { id: 7, filename: 'rechnung.pdf' },
+      documents: [{ id: 7, filename: 'rechnung.pdf' }],
     },
-    { id: 2, role: 'assistant', text: 'Sie zahlen 200 Franken.', input_type: null, answer: { type: 'answer' }, document: null },
+    { id: 2, role: 'assistant', text: 'Sie zahlen 200 Franken.', input_type: null, answer: { type: 'answer' }, documents: [] },
   ];
   let api: { ask: ReturnType<typeof vi.fn>; newConversation: ReturnType<typeof vi.fn>; openChat: ReturnType<typeof vi.fn> };
 
@@ -813,15 +813,30 @@ describe('Assistant, stored chat', () => {
       expect(el.querySelector('.pending-files')?.textContent).toContain('leistungsabrechnung.pdf');
     });
 
+    // A file goes along with it, not in its place.
+    const photo = new File(['jpg'], 'foto.jpg', { type: 'image/jpeg' });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:foto');
+    const picker = el.querySelector<HTMLInputElement>('input[type=file][multiple]')!;
+    Object.defineProperty(picker, 'files', { value: [photo], configurable: true });
+    picker.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    expect(el.querySelectorAll('.pending-files li')).toHaveLength(2);
+
     const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
     input.value = 'Was muss ich zahlen?';
     input.dispatchEvent(new Event('input'));
     await harness.fixture.whenStable();
     el.querySelector<HTMLButtonElement>('button.send')!.click();
     await harness.fixture.whenStable();
-    expect(api.ask).toHaveBeenCalledWith({ text: 'Was muss ich zahlen?', documentId: 8 }, expect.anything());
+    expect(api.ask).toHaveBeenCalledWith(
+      { text: 'Was muss ich zahlen?', files: [photo], documentIds: [8] },
+      expect.anything(),
+    );
+    vi.restoreAllMocks();
     expect(el.querySelector('.pending-files')).toBeNull();
-    expect(el.querySelector('.user-text .file-chip')?.textContent).toContain('leistungsabrechnung.pdf');
+    const sent = [...el.querySelectorAll('.user-text .file-chip')].map((c) => c.textContent);
+    expect(sent.join(' ')).toContain('foto.jpg');
+    expect(sent.join(' ')).toContain('leistungsabrechnung.pdf');
     vi.unstubAllGlobals();
   });
 });

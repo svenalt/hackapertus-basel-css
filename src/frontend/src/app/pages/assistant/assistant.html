@@ -61,7 +61,7 @@
                     *ngTemplateOutlet="sentFiles; context: { $implicit: m.attachments }"
                   ></ng-container>
                 }
-                @if (m.document; as doc) {
+                @for (doc of m.documents ?? []; track doc.id) {
                   <ng-container *ngTemplateOutlet="storedFile; context: { $implicit: doc }"></ng-container>
                 }
                 <div class="bubble user voice">
@@ -122,7 +122,7 @@
                     *ngTemplateOutlet="sentFiles; context: { $implicit: m.attachments }"
                   ></ng-container>
                 }
-                @if (m.document; as doc) {
+                @for (doc of m.documents ?? []; track doc.id) {
                   <ng-container *ngTemplateOutlet="storedFile; context: { $implicit: doc }"></ng-container>
                 }
                 @if (m.text) {
@@ -265,7 +265,7 @@
     <!-- Over the chat, just above the dock, so the dock keeps its height:
        files waiting to be sent, and notices that come with buttons. -->
     <div class="dock-float">
-      @if ((attachments().length || linked()) && !recording()) {
+      @if ((attachments().length || linked().length) && !recording()) {
         <ng-container *ngTemplateOutlet="pendingFiles"></ng-container>
       }
       @if (!typing() && actionNotice()) {
@@ -538,7 +538,7 @@
 
 <ng-template #pendingFiles>
   <ul class="pending-files" [attr.aria-label]="t('files.pending')">
-    @if (linked(); as doc) {
+    @for (doc of linked(); track doc.id) {
       <li class="file-chip pop" [title]="t('files.picked', { name: doc.filename })">
         <mat-icon aria-hidden="true">folder_open</mat-icon>
         <span class="file-name">{{ doc.filename }}</span>
@@ -546,7 +546,7 @@
           class="file-remove"
           matRipple
           [attr.aria-label]="t('files.remove', { name: doc.filename })"
-          (click)="linked.set(null)"
+          (click)="unlink(doc.id)"
         >
           <mat-icon>close</mat-icon>
         </button>

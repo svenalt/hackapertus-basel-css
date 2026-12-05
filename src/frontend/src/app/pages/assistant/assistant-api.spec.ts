@@ -30,10 +30,12 @@ function fakeBackend(
     preview?: string[];
   }[],
 ) {
-  const sent: Record<string, FormDataEntryValue>[] = [];
+  const sent: Record<string, FormDataEntryValue>[] & { forms?: FormData[] } = [];
+  sent.forms = [];
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     expect(url).toBe('/ask/stream');
     expect(init.method).toBe('POST');
+    sent.forms!.push(init.body as FormData);
     sent.push(Object.fromEntries((init.body as FormData).entries()));
     const next = answers[sent.length - 1];
     const transcript = next.transcript ? { text: next.transcript, language: 'de' } : null;
@@ -117,12 +119,13 @@ describe('AssistantApi', () => {
     expect(sent[0]['language']).toBe('fr');
   });
 
-  it('sends the first attached file as the document', async () => {
+  it('sends every attached file as a document, in order', async () => {
     const sent = fakeBackend([{ text: 'Sie zahlen 100 Franken.' }]);
     const bill = new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' });
     const photo = new File(['jpg'], 'foto.jpg', { type: 'image/jpeg' });
     await api.ask({ text: 'Was muss ich zahlen?', files: [bill, photo] });
-    expect((sent[0]['document'] as File).name).toBe('rechnung.pdf');
+    const files = sent.forms![0].getAll('document') as File[];
+    expect(files.map((f) => f.name)).toEqual(['rechnung.pdf', 'foto.jpg']);
   });
 
   it('names a conversation turn frage.wav', async () => {
@@ -390,17 +393,18 @@ describe('AssistantApi, logged in', () => {
     expect(init.headers).toEqual({ Authorization: 'Bearer tok' });
   });
 
-  it('sends a stored document by its id instead of a file', async () => {
+  it('sends stored documents by their id, along with the files', async () => {
     const sent = fakeBackend([{ text: 'Sie zahlen 80 Franken.' }]);
-    await api.ask({ text: 'Was muss ich zahlen?', documentId: 8 });
-    expect(sent[0]['document_id']).toBe('8');
-    expect(sent[0]['document']).toBeUndefined();
+    const photo = new File(['jpg'], 'foto.jpg', { type: 'image/jpeg' });
+    await api.ask({ text: 'Was muss ich zahlen?', documentIds: [8, 9], files: [photo] });
+    expect(sent.forms![0].getAll('document_id')).toEqual(['8', '9']);
+    expect((sent.forms![0].getAll('document') as File[]).map((f) => f.name)).toEqual(['foto.jpg']);
   });
 
   it('continues a stored chat under its id', async () => {
     const stored = [
-      { id: 1, role: 'user', text: 'Frage', input_type: 'text', answer: null, document: null },
-      { id: 2, role: 'assistant', text: 'Antwort', input_type: null, answer: { type: 'answer' }, document: null },
+      { id: 1, role: 'user', text: 'Frage', input_type: 'text', answer: null, documents: [] },
+      { id: 2, role: 'assistant', text: 'Antwort', input_type: null, answer: { type: 'answer' }, documents: [] },
     ];
     vi.stubGlobal(
       'fetch',

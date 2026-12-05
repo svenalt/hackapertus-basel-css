@@ -74,8 +74,8 @@ interface VoiceMessage {
   /** Just sent: grow the bubble from the microphone and the waveform bar by bar. */
   fresh: boolean;
   attachments: Attachment[];
-  /** One of the user's stored documents the question is about ("Meine Dokumente"). */
-  document?: StoredRef;
+  /** The user's stored documents the question is about ("Meine Dokumente"). */
+  documents?: StoredRef[];
 }
 
 /** A document stored in the backend, by its id (GET /documents). */
@@ -104,10 +104,10 @@ interface TextMessage {
   text: string;
   attachments: Attachment[];
   /**
-   * Stored document the question is about: picked from "Meine Dokumente", or the one sent
-   * with it in a stored chat reopened later. Downloaded from the backend.
+   * Stored documents the question is about: picked from "Meine Dokumente", or the ones
+   * sent with it in a stored chat reopened later. Downloaded from the backend.
    */
-  document?: StoredRef;
+  documents?: StoredRef[];
   /** From a stored chat: already there when the chat opens, without an entrance animation. */
   restored?: boolean;
 }
@@ -136,7 +136,8 @@ export type Message = VoiceMessage | TextMessage | AiMessage;
 
 /** Upload limit per file, like the backend's audio limit. */
 const MAX_FILE_MB = 15;
-const MAX_FILES = 5;
+/** Files and stored documents per question, like the backend's MAX_DOCUMENTS. */
+const MAX_FILES = 10;
 
 /** Accepted files: PDF documents and photos. `accept=` only filters the picker. */
 const FILE_TYPES: Record<string, { kind: FileKind; mime: string[] }> = {
@@ -316,13 +317,10 @@ export class Assistant implements OnDestroy {
   protected readonly draft = signal('');
   /** Files waiting to be sent with the next question. */
   protected readonly attachments = signal<Attachment[]>([]);
-  /**
-   * A document from "Meine Dokumente" for the next question, instead of the files: the
-   * backend reads one document per question, so picking one replaces the other.
-   */
-  protected readonly linked = signal<StoredRef | null>(null);
+  /** Documents from "Meine Dokumente" for the next question, sent along with the files. */
+  protected readonly linked = signal<StoredRef[]>([]);
   protected readonly canSend = computed(
-    () => !!this.draft().trim() || this.attachments().length > 0 || !!this.linked(),
+    () => !!this.draft().trim() || this.attachments().length > 0 || this.linked().length > 0,
   );
   private readonly objectUrls = new Set<string>();
   /** Camera photos so far, to name them Foto 1.jpg, Foto 2.jpg, … */
@@ -462,7 +460,7 @@ export class Assistant implements OnDestroy {
               id: this.nextId++,
               text: m.text,
               attachments: [],
-              document: m.document ?? undefined,
+              documents: m.documents,
               restored: true,
             }
           : {
@@ -483,7 +481,7 @@ export class Assistant implements OnDestroy {
   private async linkDocument(id: number): Promise<void> {
     try {
       const document = (await listDocuments(this.auth)).find((d) => d.id === id);
-      if (document && !this.destroyed) this.link(document);
+      if (document && !this.destroyed) this.link([document]);
     } catch {
       if (!this.destroyed) showToast(this.snackBar, this.t('documents.failed'));
     }
@@ -701,9 +699,9 @@ export class Assistant implements OnDestroy {
     this.cues.play('send');
     const id = this.nextId++;
     const attachments = this.attachments();
-    const document = this.linked() ?? undefined;
+    const documents = this.linked();
     this.attachments.set([]);
-    this.linked.set(null);
+    this.linked.set([]);
     this.messages.update((list) => [
       ...list,
       {
@@ -717,7 +715,7 @@ export class Assistant implements OnDestroy {
         open: false,
         fresh: true,
         attachments,
-        document,
+        documents,
       },
     ]);
     const files = attachments.map((a) => a.file);
@@ -725,7 +723,7 @@ export class Assistant implements OnDestroy {
       {
         audio: recording.blob,
         ...(files.length ? { files } : {}),
-        ...(document ? { documentId: document.id } : {}),
+        ...(documents.length ? { documentIds: documents.map((d) => d.id) } : {}),
       },
       id,
     );
@@ -739,20 +737,20 @@ export class Assistant implements OnDestroy {
     if (!this.canSend()) return;
     const text = this.draft().trim();
     const attachments = this.attachments();
-    const document = this.linked() ?? undefined;
+    const documents = this.linked();
     this.cues.play('send');
     this.messages.update((list) => [
       ...list,
-      { kind: 'text', id: this.nextId++, text, attachments, document },
+      { kind: 'text', id: this.nextId++, text, attachments, documents },
     ]);
     this.draft.set('');
     this.attachments.set([]);
-    this.linked.set(null);
+    this.linked.set([]);
     this.notice.set(null);
     void this.answer({
       text,
       ...(attachments.length ? { files: attachments.map((a) => a.file) } : {}),
-      ...(document ? { documentId: document.id } : {}),
+      ...(documents.length ? { documentIds: documents.map((d) => d.id) } : {}),
     });
   }
 
@@ -775,7 +773,7 @@ export class Assistant implements OnDestroy {
         rejected.push({ name: picked.name, reason: 'size', mb });
         continue;
       }
-      if (this.attachments().length + added.length >= MAX_FILES) {
+      if (this.attachments().length + this.linked().length + added.length >= MAX_FILES) {
         rejected.push({ name: picked.name || this.t('files.photo'), reason: 'count' });
         continue;
       }
@@ -791,10 +789,7 @@ export class Assistant implements OnDestroy {
       this.objectUrls.add(url);
       added.push({ id: this.nextId++, file, name: file.name, kind: type.kind, url });
     }
-    if (added.length) {
-      this.attachments.update((list) => [...list, ...added]);
-      this.linked.set(null);
-    }
+    if (added.length) this.attachments.update((list) => [...list, ...added]);
     if (rejected.length) showToast(this.snackBar, this.rejectionMessage(rejected), 6000);
     if (!this.voice()) this.draftInput()?.nativeElement.focus();
   }
@@ -816,25 +811,35 @@ export class Assistant implements OnDestroy {
     return this.t('files.rejectedMany', { count: rejected.length, list });
   }
 
-  /** "Aus Meine Dokumente" in the attach menu (logged in): pick a stored document. */
+  /** "Aus Meine Dokumente" in the attach menu (logged in): pick stored documents. */
   pickDocument(): void {
-    openDocumentPicker(this.bottomSheet, this.t)
+    const linked = this.linked();
+    openDocumentPicker(this.bottomSheet, this.t, {
+      selected: linked.map((d) => d.id),
+      max: MAX_FILES - this.attachments().length,
+    })
       .afterDismissed()
-      .subscribe((document) => {
-        if (document && !this.destroyed) this.link(document);
+      .subscribe((documents) => {
+        if (!documents || this.destroyed) return;
+        // The picker shows what is linked already: its choice replaces it.
+        this.linked.set([]);
+        this.link(documents);
       });
   }
 
-  /** The stored document goes with the next question, in place of any files waiting. */
-  private link(document: StoredRef): void {
-    for (const a of this.attachments()) {
-      URL.revokeObjectURL(a.url);
-      this.objectUrls.delete(a.url);
-    }
-    this.attachments.set([]);
-    this.linked.set({ id: document.id, filename: document.filename });
+  /** The stored documents go with the next question, after those linked already. */
+  private link(documents: StoredRef[]): void {
+    const known = new Set(this.linked().map((d) => d.id));
+    const added = documents
+      .filter((d) => !known.has(d.id))
+      .map((d) => ({ id: d.id, filename: d.filename }));
+    this.linked.update((list) => [...list, ...added]);
     this.inputMode.set('text');
     afterNextRender(() => this.draftInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  unlink(id: number): void {
+    this.linked.update((list) => list.filter((d) => d.id !== id));
   }
 
   removeAttachment(id: number): void {
