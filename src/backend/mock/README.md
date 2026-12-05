@@ -20,7 +20,7 @@ Log in at `/login` in the app with the insurance number and the password.
 | Reto Reto | `4444` | `password` | reto@example.ch | 2'500 | 2 |
 | Daniele Daniele | `5555` | `password` | daniele@example.ch | 1'000 | 2 |
 
-All use German. If a login fails, someone registered that insurance number before the mock
+All use German, except Daniele (`5555`), who uses Italian. If a login fails, someone registered that insurance number before the mock
 users were added: delete that user, or the database (in Docker the `api-storage` volume),
 and restart the API.
 

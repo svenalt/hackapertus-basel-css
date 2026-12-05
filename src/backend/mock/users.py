@@ -16,6 +16,7 @@ class MockUser:
     street: str
     town: str
     deductible: Decimal  # the deductible chosen, used for their statements of benefits
+    language: str = "de"  # preferred language of the app and the answers
 
     @property
     def name(self) -> str:
@@ -31,5 +32,5 @@ USERS = [
     MockUser("2222", "Joaquin", "Joaquin", "Lindenstrasse 7", "3012 Bern", Decimal(1500)),
     MockUser("3333", "Alba", "Alba", "Museggstrasse 22", "6004 Luzern", Decimal(500)),
     MockUser("4444", "Reto", "Reto", "Bahnhofstrasse 31", "8400 Winterthur", Decimal(2500)),
-    MockUser("5555", "Daniele", "Daniele", "Rosenbergstrasse 9", "9000 St. Gallen", Decimal(1000)),
+    MockUser("5555", "Daniele", "Daniele", "Rosenbergstrasse 9", "9000 St. Gallen", Decimal(1000), "it"),
 ]

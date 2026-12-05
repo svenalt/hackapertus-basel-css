@@ -55,6 +55,11 @@ def test_every_mock_user_can_log_in_and_sees_past_chats(with_mocks):
             assert messages[1]["answer"]["sources"], "a reopened answer shows its sources"
 
 
+def test_each_mock_user_has_their_preferred_language(with_mocks):
+    languages = {u.insurance_number: client.get("/me", headers=login(u.insurance_number)).json()["preferred_language"] for u in mock.USERS}
+    assert languages == {"1111": "de", "2222": "de", "3333": "de", "4444": "de", "5555": "it"}
+
+
 def test_every_user_has_2_to_5_statements_of_their_own():
     assert set(PER_USER) == {user.insurance_number for user in mock.USERS}
     assert all(2 <= count <= 5 for count in PER_USER.values())
