@@ -22,7 +22,7 @@ RUN uv sync --frozen --no-dev --no-install-project --extra claude
 
 COPY *.py ./
 COPY kb ./kb
-COPY mock_files ./mock_files
+COPY mock ./mock
 
 # A home folder, because Claude Code (behind CSS_APP_BACKEND=claude) keeps its settings there.
 RUN useradd --system --create-home api

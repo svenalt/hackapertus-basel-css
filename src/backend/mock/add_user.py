@@ -1,8 +1,8 @@
-"""Creates a demo user in the database (DATABASE_URL, default storage/css.db).
+"""Adds one user to the database by hand (DATABASE_URL, default storage/css.db).
 
 Run from src/backend:
-    uv run python seed_db.py
-    uv run python seed_db.py --insurance-number 100.000.002 --password anderes-passwort --first-name Max
+    uv run python -m mock.add_user
+    uv run python -m mock.add_user --insurance-number 100.000.002 --password anderes-passwort --first-name Max
 
 An existing user with the same insurance number or email is left as it is.
 """

@@ -57,21 +57,11 @@ Logged-in users' chats and documents are stored in SQLite (`models.py`, `db.py`)
 `storage/` next to the code or, in Docker, in the `api-storage` volume. The tables are
 created when the API first uses the database.
 
-Then five mock users are added, each with two past chats and a chat about the synthetic
-statement of benefits (`mock_files/`), so the account pages have something to show.
-They log in with insurance number `1111`, `2222`, `3333`, `4444` or `5555` and the password
-in `mock_data.py`. A user that is already there is left as it is. Set `NO_MOCK_DB=1` to
-leave them out, and always on an installation that real people use, since the passwords are
-public. Mock users already in a database stay there; delete the database file (or the
-`api-storage` volume) to start empty.
-
-One more user, with options for each field:
-
-```bash
-cd src/backend
-uv run python seed_db.py
-uv run python seed_db.py --insurance-number 100.000.002 --password anderes-passwort --first-name Max
-```
+Then five mock users are added, each with past chats and 2 to 5 synthetic statements of
+benefits, so the account pages have something to show. A user that is already there is
+left as it is. Set `NO_MOCK_DB=1` to leave them out, and always on an installation that
+real people use, since the passwords are public. Their logins, and the scripts that add a
+user or write the statements, are in [mock/README.md](mock/README.md).
 
 ### Choosing what answers: `CSS_APP_BACKEND`
 

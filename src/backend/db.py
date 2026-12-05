@@ -4,7 +4,7 @@ DATABASE_URL (default: SQLite in storage/css.db next to this file) and DOCUMENTS
 (default: storage/documents) are read when first used, so tests can point them at a
 temporary folder and call reset(). The tables are created on first use; there are no
 migrations yet, so a changed table needs a fresh database. Then the mock users of
-mock_data.py are added, unless NO_MOCK_DB is set.
+mock/ are added, unless NO_MOCK_DB is set.
 """
 
 from __future__ import annotations
@@ -38,10 +38,10 @@ def engine() -> Engine:
             # SQLite checks foreign keys only when asked, per connection.
             event.listen(_engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
         SQLModel.metadata.create_all(_engine)
-        import mock_data  # here, not at the top: it imports modules that import db
+        import mock  # here, not at the top: it imports modules that import db
 
-        if mock_data.enabled():
-            mock_data.seed(_engine)
+        if mock.enabled():
+            mock.seed(_engine)
     return _engine
 
 
