@@ -1810,7 +1810,7 @@ def test_standard_text_is_not_taken_for_dialect(text):
 
 
 def test_output_without_json_is_asked_for_once_more(kb, monkeypatch):
-    # H04 on main: no JSON in both modes of _chat_json, and the person got no answer.
+    # Seen on main with a dialect question: no JSON in both modes of _chat_json, and the person got no answer.
     users = []
 
     async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):

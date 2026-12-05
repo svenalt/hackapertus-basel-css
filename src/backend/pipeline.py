@@ -1026,7 +1026,7 @@ async def answer(
     except LLMError as error:
         if not isinstance(error.__cause__, (KeyError, IndexError, TypeError, ValueError)):
             raise  # no answer at all (a timeout, an error of the gateway): asking again would not help
-        # Output that is no usable JSON in both modes of _chat_json (H04: an empty answer).
+        # Output that is no usable JSON in both modes of _chat_json: the person would get an empty answer.
         # Asked once more with a note, the prompt differs, and so does the output.
         log.warning("session %s: no usable answer, asking once more: %r", session_id or "-", error)
         guardrails.append("no_usable_answer")
