@@ -86,7 +86,7 @@ def seed(engine: Engine) -> int:
                 first_name=mock.first_name,
                 last_name=mock.last_name,
                 email=mock.email,
-                preferred_language="de",
+                preferred_language=mock.language,
                 password_hash=password_hash.hash(PASSWORD),
             )
             session.add(user)
