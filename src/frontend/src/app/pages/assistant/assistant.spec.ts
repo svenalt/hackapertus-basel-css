@@ -697,8 +697,11 @@ describe('Assistant', () => {
     await harness.fixture.whenStable();
     el.querySelector<HTMLButtonElement>('button.send')!.click();
   }
+  // The visible, typed text only: the <p> also holds a screen-reader copy of the answer.
   const answers = (el: HTMLElement) =>
-    [...el.querySelectorAll('.ai .bubble.bot:not(.working) p')].map((p) => p.textContent?.trim());
+    [...el.querySelectorAll('.ai .bubble.bot:not(.working) p > span[aria-hidden="true"]')].map(
+      (span) => span.textContent?.trim(),
+    );
 
   it('greets in the language of the app', async () => {
     TestBed.inject(I18n).lang.set('fr');
