@@ -51,17 +51,20 @@ LLM_API_KEY — your API key
 
 The settings live in a git-ignored `.env` at the repo root, read by the backend and by
 `docker compose`. `scripts/setup_env.sh` creates it from `.env.example`, or updates an
-existing one, by asking only for what matters: what answers (`dummy`, `apertus` or
-`claude`) and its key, speech-to-text (`local` or `hf`, with `HF_TOKEN`), the default language of
-the app (`UI_LANGUAGE`: `de`, `fr`, `it`, `en`, or the device's), and whether
-`docker compose` opens the app to other devices on the network (`BIND_ADDRESS`). Each
-choice has to be typed out; for a key, Enter keeps the current one, and keys are not shown
-while you type them. It takes no options
-(`--help` prints what it does):
+existing one, by asking only for what matters:
 
-```bash
-scripts/setup_env.sh
-```
+- what answers (`CSS_APP_BACKEND`: `dummy`, `apertus` or `claude`) and its key;
+- speech-to-text (`STT_BACKEND`: `local` or `hf`);
+- text-to-speech (`TTS_BACKEND`: `hf_endpoint` with its `HF_TTS_ENDPOINT_URL`,
+  `hf_provider` or `hf_space`); `HF_TOKEN` is asked once when any of these needs it;
+- the default language of the app (`UI_LANGUAGE`: `de`, `fr`, `it`, `en`, or the device's);
+- whether `docker compose` opens the app to other devices on the network (`BIND_ADDRESS`);
+- whether the demo users, whose passwords are public, are added (`NO_MOCK_DB`).
+
+It also makes a random `JWT_SECRET` when `.env` has none, so logins survive a restart of
+the API. Each choice has to be typed out; for a key or URL, Enter keeps the current one,
+and keys are not shown while you type them. It takes no options (`--help` prints what it
+does). Every other setting keeps its default from `.env.example`.
 
 ## 📦 Submission Requirements & Deliverables
 
