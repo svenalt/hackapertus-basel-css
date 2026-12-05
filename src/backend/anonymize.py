@@ -2,8 +2,9 @@
 
 Every text of a person that the API keeps goes through anonymize() first, and
 only its output may be written to a file, a database, a log or an analytics
-tool. Today that is the comment of a rating (interactions.py); a transcript or
-a question that is kept later (level 3 in README.md) has to take the same way.
+tool. Today that is the comment of a rating and the question and the answer a
+person shared with it (interactions.py, level 3 in README.md); any other text
+kept later has to take the same way.
 The raw text stays in memory and is dropped after the answer.
 
     "Ich bin Anna Müller, AHV 756.1234.5678.97, wohne in Sion"
