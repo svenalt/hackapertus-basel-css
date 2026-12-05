@@ -440,6 +440,8 @@ export class Assistant implements OnDestroy {
     // /assistent?document=<id>: "Fragen" in Meine Dokumente, a new chat about that document.
     const documentId = Number(query.get('document'));
     if (!chatId && documentId && this.auth.loggedIn()) void this.linkDocument(documentId);
+    // A new chat of a logged-in user starts with all their documents; they remove what is not needed.
+    else if (!chatId && this.auth.loggedIn()) void this.linkAllDocuments();
     void micPermission((state) => this.onPermissionChange(state)).then((state) => {
       if (!this.destroyed) this.access.set(state);
     });
@@ -488,9 +490,24 @@ export class Assistant implements OnDestroy {
   private async linkDocument(id: number): Promise<void> {
     try {
       const document = (await listDocuments(this.auth)).find((d) => d.id === id);
-      if (document && !this.destroyed) this.link([document]);
+      if (document && !this.destroyed) {
+        // "Fragen" in Meine Dokumente: the person asks about it in writing.
+        this.inputMode.set('text');
+        this.link([document]);
+      }
     } catch {
       if (!this.destroyed) showToast(this.snackBar, this.t('documents.failed'));
+    }
+  }
+
+  /** All stored documents, the newest first and at most MAX_FILES, without leaving the start screen. */
+  private async linkAllDocuments(): Promise<void> {
+    try {
+      const documents = (await listDocuments(this.auth)).slice(0, MAX_FILES);
+      if (this.destroyed || this.messages().length || this.linked().length) return;
+      this.linked.set(documents.map((d) => ({ id: d.id, filename: d.filename })));
+    } catch {
+      // Not an error the user asked for: the chat works without them.
     }
   }
 
@@ -841,8 +858,10 @@ export class Assistant implements OnDestroy {
       .filter((d) => !known.has(d.id))
       .map((d) => ({ id: d.id, filename: d.filename }));
     this.linked.update((list) => [...list, ...added]);
-    this.inputMode.set('text');
-    afterNextRender(() => this.draftInput()?.nativeElement.focus(), { injector: this.injector });
+    // The person may still ask by voice: the input stays as it is.
+    if (!this.voice()) {
+      afterNextRender(() => this.draftInput()?.nativeElement.focus(), { injector: this.injector });
+    }
   }
 
   unlink(id: number): void {

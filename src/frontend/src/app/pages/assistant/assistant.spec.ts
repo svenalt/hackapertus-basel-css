@@ -915,6 +915,62 @@ describe('Assistant, stored chat', () => {
     expect(api.openChat).not.toHaveBeenCalled();
   });
 
+  it('starts a new chat with all documents attached, and each can be removed', async () => {
+    const doc = (id: number, filename: string) => ({
+      id,
+      origin: 'insurer',
+      filename,
+      content_type: 'application/pdf',
+      size_bytes: 2048,
+      chat_id: null,
+      chat_title: null,
+      created_at: '2026-11-20T08:00:00Z',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify([doc(9, 'neu.pdf'), doc(8, 'alt.pdf')]))),
+    );
+    api.ask.mockResolvedValue({ transcript: 'Wie viel?', answer: 'Sie zahlen 80 Franken.', sources: [], offerHotline: false, turnId: 't' });
+    const harness = await RouterTestingHarness.create('/assistent');
+    const el = harness.routeNativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(el.querySelectorAll('.pending-files li')).toHaveLength(2);
+    });
+    el.querySelector<HTMLButtonElement>('.pending-files li:last-child button')!.click();
+    harness.detectChanges();
+    expect(el.querySelector('.pending-files')?.textContent).not.toContain('alt.pdf');
+
+    harness.routeDebugElement!.componentInstance.inputMode.set('text');
+    harness.detectChanges();
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Wie viel?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenCalledWith({ text: 'Wie viel?', documentIds: [9] }, expect.anything());
+    vi.unstubAllGlobals();
+  });
+
+  it('stays on the microphone when documents are picked from "Meine Dokumente"', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]')));
+    const harness = await RouterTestingHarness.create('/assistent');
+    const chat = harness.routeDebugElement!.componentInstance;
+    chat.link([{ id: 8, filename: 'alt.pdf' }]);
+    harness.detectChanges();
+    expect(chat.inputMode()).toBe('voice');
+    vi.unstubAllGlobals();
+  });
+
+  it('attaches nothing to a reopened chat', async () => {
+    const fetch = vi.fn(async () => new Response('[]'));
+    vi.stubGlobal('fetch', fetch);
+    await RouterTestingHarness.create('/assistent?chat=chat-1');
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/documents'), expect.anything());
+    vi.unstubAllGlobals();
+  });
+
   it('asks about a document from "Meine Dokumente" by its id', async () => {
     const statement = {
       id: 8,
