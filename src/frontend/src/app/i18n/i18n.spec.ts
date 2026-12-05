@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Auth } from '../shared/auth';
-import { deviceLang, I18n } from './i18n';
+import { CHOICE_KEY, deviceLang, I18n } from './i18n';
 import { de } from './messages/de';
 import { en } from './messages/en';
 import { fr } from './messages/fr';
@@ -50,6 +50,36 @@ describe('I18n', () => {
 
     TestBed.tick();
     expect(document.documentElement.lang).toBe('fr');
+  });
+
+  it('keeps the language chosen on the first screen while logged out, the account\'s when logged in', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+    try {
+      const i18n = TestBed.inject(I18n);
+      i18n.choose('fr');
+      expect(i18n.lang()).toBe('fr');
+      expect(localStorage.getItem(CHOICE_KEY)).toBe('fr');
+
+      i18n.setAccountLanguage('it');
+      expect(i18n.lang()).toBe('it');
+      i18n.setAccountLanguage(null);
+      expect(i18n.lang()).toBe('fr');
+
+      window.dispatchEvent(new Event('languagechange'));
+      expect(i18n.lang()).toBe('fr');
+    } finally {
+      localStorage.removeItem(CHOICE_KEY);
+    }
+  });
+
+  it('starts in the language chosen before a reload', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+    localStorage.setItem(CHOICE_KEY, 'en');
+    try {
+      expect(TestBed.inject(I18n).lang()).toBe('en');
+    } finally {
+      localStorage.removeItem(CHOICE_KEY);
+    }
   });
 
   it('uses the preferred language of the logged-in user, the phone language after logout', () => {
@@ -108,17 +138,27 @@ describe('I18n', () => {
       expect(i18n.lang()).toBe('it');
     });
 
-    it('wins over the preferred language of the logged-in user', async () => {
+    it('gives way to the preferred language of the logged-in user', async () => {
       vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
       vi.stubGlobal('fetch', config({ ui_language: 'fr' }));
       const i18n = TestBed.inject(I18n);
-      i18n.setAccountLanguage('it');
-      expect(i18n.lang()).toBe('it');
-
       await i18n.loadConfigured();
       expect(i18n.lang()).toBe('fr');
+
+      i18n.setAccountLanguage('it');
+      expect(i18n.lang()).toBe('it');
       i18n.setAccountLanguage(null);
       expect(i18n.lang()).toBe('fr');
+    });
+
+    it('gives way to the language chosen on the first screen', async () => {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+      vi.stubGlobal('fetch', config({ ui_language: 'fr' }));
+      const i18n = TestBed.inject(I18n);
+      await i18n.loadConfigured();
+      i18n.choose('en');
+      expect(i18n.lang()).toBe('en');
+      localStorage.removeItem(CHOICE_KEY);
     });
 
     it('keeps the device language without one, or without an answer', async () => {

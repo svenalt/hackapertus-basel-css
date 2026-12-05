@@ -739,11 +739,16 @@ mat-icon {
   background: #fff;
   border-top: 1px solid var(--ka-line);
   box-shadow: 0 -8px 24px rgba(98, 104, 116, 0.05);
-  padding: 6px 16px calc(24px + var(--ka-safe-bottom));
+  padding: 10px 16px calc(14px + var(--ka-safe-bottom));
 
   // The compact row with the keyboard up: only as tall as the row.
   &.is-typing {
     height: auto;
+    padding: 6px 16px calc(24px + var(--ka-safe-bottom));
+
+    .stage {
+      margin-bottom: 0;
+    }
   }
 }
 
@@ -754,7 +759,6 @@ mat-icon {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
 }
 
 // Above the microphone row, filled from the bottom: free space stays on top.
@@ -765,6 +769,9 @@ mat-icon {
   flex-direction: column;
   justify-content: flex-end;
   gap: 6px;
+  // Room between the line about the microphone and the microphone: with the space under
+  // the text's baseline, it looks as far as the note below (see .note).
+  margin-bottom: 14px;
 }
 
 // Files to send and notices with buttons, over the chat just above the dock.
@@ -972,7 +979,7 @@ mat-icon {
 }
 
 .feedback {
-  min-height: 40px;
+  min-height: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -982,8 +989,9 @@ mat-icon {
 
   p {
     margin: 0;
-    max-width: 380px;
-    font-size: 15px;
+    max-width: 340px;
+    text-wrap: balance;
+    font-size: 14px;
     line-height: 1.333;
     font-weight: 300;
     color: var(--ka-mid);
@@ -1024,6 +1032,10 @@ mat-icon {
 
 // Side button, microphone, side button: the microphone never moves.
 .controls {
+  // Kept together around the microphone, not pushed to the edges on wide screens.
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -1132,7 +1144,6 @@ mat-icon {
 
   &.is-rec {
     --mic-line: #fff;
-    --mic-accent: #fff;
     --mic-fill: transparent;
     background: var(--ka-rec);
     border-color: var(--ka-rec);
@@ -1176,7 +1187,9 @@ mat-icon {
 }
 
 .note {
-  margin: 0;
+  // With the space above the note's capitals, as far from the microphone as the line above
+  // it (see .stage), with 1 px more below.
+  margin: 16px 0 0;
 
   &.is-gone {
     visibility: hidden;

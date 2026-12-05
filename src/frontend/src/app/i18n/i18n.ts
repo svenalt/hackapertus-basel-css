@@ -14,14 +14,15 @@ const MESSAGES: Record<Lang, Messages> = { de, en, fr, it };
 /**
  * The interface language: German, French, Italian or English.
  *
- * UI_LANGUAGE in .env sets it for everyone (the backend passes it on in GET /config,
- * read once at the start). Unset, after login the user's preferred language decides
- * (set at registration, changed in the settings); it switches at once when the user
- * changes it, and back to the phone's language on logout. Before login, the phone's
- * language settings decide: the first language in the device's list that the app has
- * (navigator.languages; Swiss German counts as German), else German; a change in the
- * settings while the app is open applies at once. Templates call t('key'); it reads
- * the language signal, so they update on a switch.
+ * Logged in, the user's preferred language decides (stored in the database, set at
+ * registration, changed in the settings); it switches at once when the user changes it.
+ * Logged out, the language chosen in the select on the first screen decides (kept in
+ * the browser, so it stays after a reload and after logout). Without such a choice,
+ * UI_LANGUAGE in .env (the backend passes it on in GET /config, read once at the
+ * start), else the phone's language settings: the first language in the device's list
+ * that the app has (navigator.languages; Swiss German counts as German), else German;
+ * a change in the settings while the app is open applies at once. Templates call
+ * t('key'); it reads the language signal, so they update on a switch.
  */
 @Injectable({ providedIn: 'root' })
 export class I18n {
@@ -31,10 +32,17 @@ export class I18n {
   private readonly device = signal<Lang>(deviceLang());
   /** The logged-in user's preferred language; null when logged out. Auth keeps it. */
   private readonly account = signal<Lang | null>(null);
-  /** The language UI_LANGUAGE sets; null while the account's or the device's language decides. */
+  /** The language chosen on the first screen; null when none was chosen. */
+  private readonly chosen = signal<Lang | null>(storedChoice());
+  /** The language UI_LANGUAGE sets; null when unset. */
   private readonly configured = signal<Lang | null>(null);
-  /** UI_LANGUAGE, else the account's language when logged in, else the phone's. Settable, until one changes. */
-  readonly lang = linkedSignal<Lang>(() => this.configured() ?? this.account() ?? this.device());
+  /**
+   * The account's language when logged in, else the one chosen on the first screen,
+   * else UI_LANGUAGE, else the phone's. Settable, until one of them changes.
+   */
+  readonly lang = linkedSignal<Lang>(
+    () => this.account() ?? this.chosen() ?? this.configured() ?? this.device(),
+  );
 
   constructor() {
     effect(() => {
@@ -47,15 +55,25 @@ export class I18n {
     inject(DestroyRef).onDestroy(() => view?.removeEventListener('languagechange', follow));
   }
 
+  /** The language chosen in the select on the first screen, before login; kept in the browser. */
+  choose(lang: Lang): void {
+    this.chosen.set(lang);
+    try {
+      localStorage.setItem(CHOICE_KEY, lang);
+    } catch {
+      // Storage not available (private mode): the choice holds until the app is reloaded.
+    }
+  }
+
   /** Called by Auth on login, logout and a change in the settings. */
   setAccountLanguage(lang: string | null | undefined): void {
     this.account.set(isLang(lang) ? lang : null);
   }
 
   /**
-   * Takes the language UI_LANGUAGE sets from the backend (GET /config). Without one,
-   * or when the backend does not answer within two seconds, the account's or the
-   * device's language stays.
+   * Takes the language UI_LANGUAGE sets from the backend (GET /config); it applies when
+   * logged out and no language was chosen on the first screen. Without one, or when the
+   * backend does not answer within two seconds, the device's language stays.
    */
   async loadConfigured(): Promise<void> {
     try {
@@ -80,6 +98,18 @@ export class I18n {
   /** The message for key in another language, such as the one an answer is written in; the current one if the app has no such language. */
   readonly tIn = (lang: string | null | undefined, key: MessageKey): string =>
     MESSAGES[isLang(lang) ? lang : this.lang()][key];
+}
+
+/** Where the language chosen on the first screen is kept. */
+export const CHOICE_KEY = 'css.lang';
+
+function storedChoice(): Lang | null {
+  try {
+    const value = localStorage.getItem(CHOICE_KEY);
+    return isLang(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 const isLang = (value: string | null | undefined): value is Lang => LANGS.includes(value as Lang);

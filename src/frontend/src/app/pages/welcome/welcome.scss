@@ -18,10 +18,42 @@
   text-align: center;
 }
 
-.help {
+.top {
   position: absolute;
   top: calc(57px + env(safe-area-inset-top));
   right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+// Quiet, without a form field: the language code in the weight of the footer links,
+// with a thin chevron instead of Material's filled arrow.
+.language {
+  --mat-select-enabled-trigger-text-color: var(--ka-navy);
+  --mat-select-trigger-text-size: 18px;
+  --mat-select-trigger-text-weight: 400;
+  --mat-select-trigger-text-tracking: 0.04em;
+  width: auto;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 4px 0;
+
+  ::ng-deep .mat-mdc-select-arrow-wrapper {
+    display: none;
+  }
+
+  .chevron {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    margin-left: 1px;
+    vertical-align: -4px;
+  }
+}
+
+.help {
   color: var(--ka-navy);
 
   mat-icon {

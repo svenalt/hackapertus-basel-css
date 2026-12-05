@@ -14,6 +14,7 @@ export const de = {
 
   // Login screen
   'welcome.help': 'Hilfe und Kontakt',
+  'welcome.language': 'Sprache',
   'welcome.title': 'Willkommen zurück',
   'welcome.login': 'Login',
   'welcome.register': 'Noch nicht registriert?',

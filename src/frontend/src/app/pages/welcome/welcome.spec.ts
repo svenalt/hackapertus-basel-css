@@ -3,7 +3,7 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
-import { I18n } from '../../i18n/i18n';
+import { CHOICE_KEY, I18n } from '../../i18n/i18n';
 import { HelpSheet } from '../../shared/help-sheet/help-sheet';
 import { PRIVACY_URL } from './welcome';
 
@@ -56,6 +56,26 @@ describe('Welcome', () => {
     const harness = await RouterTestingHarness.create('/');
     const link = (harness.routeNativeElement as HTMLElement).querySelector('a.link');
     expect(link?.getAttribute('href')).toBe('/registrieren');
+  });
+
+  it('switches the interface language from the language select next to the help button', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+    const el = harness.routeNativeElement as HTMLElement;
+    expect(el.querySelector('.top mat-select.language')?.textContent).toContain('DE');
+
+    el.querySelector<HTMLElement>('mat-select.language .mat-mdc-select-trigger')!.click();
+    harness.fixture.detectChanges();
+    const options = [...document.querySelectorAll<HTMLElement>('mat-option')];
+    expect(options.map((o) => o.textContent?.trim())).toEqual(['Deutsch', 'Français', 'Italiano', 'English']);
+    options[1].click();
+    harness.fixture.detectChanges();
+
+    expect(TestBed.inject(I18n).lang()).toBe('fr');
+    expect(localStorage.getItem(CHOICE_KEY)).toBe('fr');
+    expect(el.querySelector('h1')?.textContent).toContain('Bienvenue');
+    localStorage.removeItem(CHOICE_KEY);
   });
 
   it('opens the help sheet from the help button', async () => {

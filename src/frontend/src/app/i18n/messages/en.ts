@@ -13,6 +13,7 @@ export const en: Messages = {
 
   // Login screen
   'welcome.help': 'Help and contact',
+  'welcome.language': 'Language',
   'welcome.title': 'Welcome back',
   'welcome.login': 'Log in',
   'welcome.register': 'Not registered yet?',
