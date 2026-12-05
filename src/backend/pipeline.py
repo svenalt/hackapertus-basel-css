@@ -1044,7 +1044,7 @@ async def answer(
             invented = [] if steps else invented_in(reply)
         # A second draft that turned into a medical concern is not used: the first keeps its
         # invented numbers, and the checks below replace it.
-    if not steps and (reply.sprache or language or "de") == "de" and _in_dialect(f"{reply.text} {reply.rueckfrage or ''}"):
+    if not steps and (asked_in or reply.sprache or language or "de") == "de" and _in_dialect(f"{reply.text} {reply.rueckfrage or ''}"):
         log.warning("session %s: answer written in dialect, writing it again in Standard German", session_id or "-")
         guardrails.append("dialect_rewritten")
         try:

@@ -1979,6 +1979,24 @@ def test_answer_in_dialect_is_written_again_in_standard_german(kb, monkeypatch):
     assert prompts.DIALECT_CORRECTION in users[1]
 
 
+def test_dialect_is_rewritten_when_the_model_reports_the_app_language(kb, monkeypatch):
+    # With the app in English, the model labels a German answer "en": the question decides it is German.
+    drafts = [
+        reply("D Franchise isch dr feschti Betrag, wo du zerscht sälber zahlsch.", sprache="en"),
+        reply("Die Franchise ist der feste Jahresbetrag, den Sie zuerst selbst zahlen.", sprache="en"),
+    ]
+    users = []
+
+    async def chat_json(system, user, schema, name, max_tokens, model, early=None, parse=None):
+        users.append(user)
+        return parse(drafts[len(users) - 1])
+
+    monkeypatch.setattr(pipeline, "_chat_json", chat_json)
+    result = ask("Was isch d Franchise und was zahle ich?", language="en")
+    assert result.guardrails == ["dialect_rewritten"]
+    assert result.text.startswith("Die Franchise ist der feste Jahresbetrag")
+
+
 @pytest.mark.parametrize(
     "text",
     [
