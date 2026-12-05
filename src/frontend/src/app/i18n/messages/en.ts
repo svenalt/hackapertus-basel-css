@@ -25,7 +25,7 @@ export const en: Messages = {
   'help.service': 'Customer service centre',
   'help.serviceHours': '(Mon–Fri 8 am to 6 pm)',
   'help.medical': '24/7 medical advice',
-  'help.assistant': 'AI assistant',
+  'help.medicalAvailability': 'Here for you around the clock',
 
   // Login
   'login.title': 'Log in',
@@ -84,7 +84,7 @@ export const en: Messages = {
   'settings.name': 'Name',
   'settings.fixedHint': 'Name and insurance number are changed by the CSS customer service centre.',
   'settings.language': 'Preferred language',
-  'settings.languageHint': 'For letters and emails from CSS',
+  'settings.languageHint': 'For the app, letters and emails from CSS',
   'settings.save': 'Save',
   'settings.saved': 'Saved',
   'settings.emailTaken': 'There is already an account for this email address.',
@@ -111,16 +111,16 @@ export const en: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'For questions about your health insurance',
+  'assistant.tagline': 'Our AI assistant for questions about your health insurance',
   'assistant.back': 'Back',
   'assistant.emptyText':
     'Hold the microphone below and say what’s on your mind. Or tap it once to speak hands-free.',
   'assistant.preferWriting': 'Type instead',
+  'assistant.call': 'Call',
   'assistant.file': 'File',
   'assistant.disclaimer': 'General information, not personal advice.',
   'assistant.type': 'Type',
-  'assistant.soundOn': 'Turn on recording sounds',
-  'assistant.soundOff': 'Turn off recording sounds',
+  'assistant.input': 'Input',
 
   // Assistant: chat
   'chat.today': 'Today',
@@ -160,7 +160,7 @@ export const en: Messages = {
   'status.idle.text': 'Hold and speak, or tap once for hands-free.',
   'status.press.text': 'I’m listening. Let go when you’re done.',
   'status.locked.text': 'I’m listening. Tap the microphone to finish.',
-  'status.review.text': 'Listen back, delete or send.',
+  'status.review.text': 'Listen back, delete, add a file or send.',
 
   // Assistant: recording
   'rec.hold': 'Hold or tap to speak',
@@ -184,6 +184,7 @@ export const en: Messages = {
   // Assistant: attachments
   'files.attach': 'Add a document or photo',
   'files.upload': 'Upload document',
+  'files.send': 'Send',
   'files.camera': 'Take photo',
   'files.fromDocuments': 'From «My documents»',
   'files.pickTitle': 'Choose documents',
@@ -191,6 +192,8 @@ export const en: Messages = {
   'files.pickAdd': 'Add ({count})',
   'files.pickMax': 'At most {max} files per message.',
   'files.pending': 'Files to send',
+  'files.showAll': 'Show all {count} files',
+  'files.showLess': 'Less',
   'files.sent': 'Attached files',
   'files.remove': 'Remove {name}',
   'files.close': 'Close',

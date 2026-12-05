@@ -25,7 +25,7 @@ export const it: Messages = {
   'help.service': 'Centro servizio clienti',
   'help.serviceHours': '(lu–ve dalle 8 alle 18)',
   'help.medical': 'Consulenza medica 24/7',
-  'help.assistant': 'Assistente IA',
+  'help.medicalAvailability': 'Per voi giorno e notte',
 
   // Login
   'login.title': 'Login',
@@ -86,7 +86,7 @@ export const it: Messages = {
   'settings.name': 'Nome',
   'settings.fixedHint': 'Il nome e il numero d’assicurato sono modificati dal centro servizio clienti della CSS.',
   'settings.language': 'Lingua preferita',
-  'settings.languageHint': 'Per lettere ed e-mail della CSS',
+  'settings.languageHint': 'Per l’app, lettere ed e-mail della CSS',
   'settings.save': 'Salvare',
   'settings.saved': 'Salvato',
   'settings.emailTaken': 'Esiste già un conto per questo indirizzo e-mail.',
@@ -113,16 +113,16 @@ export const it: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Per domande sulla vostra assicurazione malattie',
+  'assistant.tagline': 'Il nostro assistente IA per domande sulla vostra cassa malati',
   'assistant.back': 'Indietro',
   'assistant.emptyText':
     'Tenete premuto il microfono qui sotto e dite cosa vi preoccupa. Oppure toccatelo una volta e parlate a mani libere.',
   'assistant.preferWriting': 'Preferisco scrivere',
+  'assistant.call': 'Chiamata',
   'assistant.file': 'File',
   'assistant.disclaimer': 'Informazioni generali, nessuna diagnosi. In caso d’emergenza: 144.',
   'assistant.type': 'Scrivere',
-  'assistant.soundOn': 'Attivare i suoni durante la registrazione',
-  'assistant.soundOff': 'Disattivare i suoni durante la registrazione',
+  'assistant.input': 'Inserimento',
 
   // Assistant: chat
   'chat.today': 'Oggi',
@@ -162,7 +162,7 @@ export const it: Messages = {
   'status.idle.text': 'Tenete premuto e parlate, oppure toccate una volta per parlare a mani libere.',
   'status.press.text': 'Vi ascolto. Rilasciate quando avete finito.',
   'status.locked.text': 'Vi ascolto. Toccate il microfono per terminare.',
-  'status.review.text': 'Ascoltare, eliminare o inviare.',
+  'status.review.text': 'Ascoltare, eliminare, aggiungere un file o inviare.',
 
   // Assistant: recording
   'rec.hold': 'Tenete premuto o toccate per parlare',
@@ -186,6 +186,7 @@ export const it: Messages = {
   // Assistant: attachments
   'files.attach': 'Aggiungere un documento o una foto',
   'files.upload': 'Caricare un documento',
+  'files.send': 'Invia',
   'files.camera': 'Scattare una foto',
   'files.fromDocuments': 'Da «I miei documenti»',
   'files.pickTitle': 'Scegliere i documenti',
@@ -193,6 +194,8 @@ export const it: Messages = {
   'files.pickAdd': 'Aggiungere ({count})',
   'files.pickMax': 'Al massimo {max} file per messaggio.',
   'files.pending': 'File da inviare',
+  'files.showAll': 'Mostra tutti i {count} file',
+  'files.showLess': 'Meno',
   'files.sent': 'File allegati',
   'files.remove': 'Rimuovere {name}',
   'files.close': 'Chiudere',

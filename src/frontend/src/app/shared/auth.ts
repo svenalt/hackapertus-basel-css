@@ -1,7 +1,7 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { API_URL } from './api-url';
 import { I18n } from '../i18n/i18n';
+import { API_URL } from './api-url';
 
 export type Language = 'de' | 'fr' | 'it' | 'en';
 
@@ -49,15 +49,14 @@ interface Stored {
 @Injectable({ providedIn: 'root' })
 export class Auth {
   private readonly apiUrl = inject(API_URL);
+  private readonly i18n = inject(I18n);
   private readonly stored = signal<Stored | null>(readStored());
 
   readonly user = computed(() => this.stored()?.user ?? null);
   readonly loggedIn = computed(() => this.stored() !== null);
 
   constructor() {
-    // The app speaks the user's language once logged in, the device's before and after.
-    const i18n = inject(I18n);
-    effect(() => i18n.choose(this.user()?.preferred_language));
+    this.i18n.setAccountLanguage(this.user()?.preferred_language);
   }
 
   async login(insuranceNumber: string, password: string): Promise<void> {
@@ -96,7 +95,7 @@ export class Auth {
 
   logout(): void {
     localStorage.removeItem(STORAGE_KEY);
-    this.stored.set(null);
+    this.setStored(null);
   }
 
   /** The Authorization header when logged in, else nothing. */
@@ -125,7 +124,13 @@ export class Auth {
 
   private save(stored: Stored): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+    this.setStored(stored);
+  }
+
+  /** The app speaks the user's preferred language while logged in (i18n.ts). */
+  private setStored(stored: Stored | null): void {
     this.stored.set(stored);
+    this.i18n.setAccountLanguage(stored?.user.preferred_language);
   }
 }
 

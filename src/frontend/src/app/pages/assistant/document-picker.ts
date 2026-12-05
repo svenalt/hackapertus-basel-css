@@ -89,7 +89,7 @@ export function openDocumentPicker(
         @if (full()) {
           <p class="hint">{{ t('files.pickMax', { max: options.max }) }}</p>
         }
-        <button mat-flat-button class="add" (click)="add(list)">
+        <button mat-flat-button class="ka-cta add" (click)="add(list)">
           {{ t('files.pickAdd', { count: chosen().size }) }}
         </button>
       }
@@ -115,7 +115,7 @@ export function openDocumentPicker(
     h2 {
       margin: 0;
       font-size: 18px;
-      line-height: 24px;
+      line-height: 1.333;
       font-weight: 500;
     }
     .close {
@@ -167,7 +167,7 @@ export function openDocumentPicker(
     .hint {
       margin: 10px 0 0;
       font-size: 13px;
-      line-height: 18px;
+      line-height: 1.385;
       color: var(--ka-mid);
     }
     .add {
@@ -182,7 +182,7 @@ export function openDocumentPicker(
     }
     .name {
       font-size: 15px;
-      line-height: 20px;
+      line-height: 1.333;
       font-weight: 500;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -190,14 +190,14 @@ export function openDocumentPicker(
     }
     .sub {
       font-size: 13px;
-      line-height: 18px;
+      line-height: 1.385;
       color: var(--ka-mid);
     }
     .empty {
       margin: 16px 0;
       color: var(--ka-mid);
       font-size: 15px;
-      line-height: 22px;
+      line-height: 1.467;
     }
   `,
 })

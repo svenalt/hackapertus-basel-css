@@ -97,7 +97,7 @@ export function openRatingSheet(
       <p id="ka-rating-share-hint" class="hint share-hint">{{ t('chat.rate.shareHint') }}</p>
     }
 
-    <button mat-flat-button class="send" [disabled]="!canSend()" (click)="send()">
+    <button mat-flat-button class="ka-cta send" [disabled]="!canSend()" (click)="send()">
       {{ t('chat.rate.send') }}
     </button>
   `,
@@ -117,7 +117,7 @@ export function openRatingSheet(
     h2 {
       margin: 0;
       font-size: 18px;
-      line-height: 24px;
+      line-height: 1.333;
       font-weight: 500;
     }
     .close {
@@ -139,7 +139,7 @@ export function openRatingSheet(
       background: #fff;
       font: inherit;
       font-size: 14px;
-      line-height: 20px;
+      line-height: 1.429;
       font-weight: 500;
       color: var(--ka-mid);
       text-align: left;
@@ -162,7 +162,7 @@ export function openRatingSheet(
       display: block;
       margin: 18px 0 6px;
       font-size: 14px;
-      line-height: 20px;
+      line-height: 1.429;
       font-weight: 500;
     }
     textarea {
@@ -175,7 +175,7 @@ export function openRatingSheet(
       background: var(--ka-bg);
       font: inherit;
       font-size: 15px;
-      line-height: 22px;
+      line-height: 1.467;
       color: var(--ka-navy);
       resize: none;
       &:focus-visible {
@@ -186,7 +186,7 @@ export function openRatingSheet(
     .hint {
       margin: 6px 0 16px;
       font-size: 13px;
-      line-height: 18px;
+      line-height: 1.385;
       font-weight: 300;
       color: var(--ka-mid);
     }
@@ -201,7 +201,7 @@ export function openRatingSheet(
       background: none;
       font: inherit;
       font-size: 14px;
-      line-height: 20px;
+      line-height: 1.429;
       font-weight: 500;
       color: inherit;
       text-align: left;
@@ -223,15 +223,8 @@ export function openRatingSheet(
     .share-hint {
       margin-left: 34px;
     }
-    .send.mat-mdc-unelevated-button {
-      --mat-button-filled-container-shape: 22px;
-      --mat-button-filled-container-height: 44px;
-      --mat-button-filled-label-text-weight: 500;
-      --mat-button-filled-label-text-color: #fff;
+    .send {
       width: 100%;
-      &:not(:disabled) {
-        background: var(--ka-login-gradient);
-      }
     }
   `,
 })

@@ -26,7 +26,7 @@ export const de = {
   'help.service': 'Kundenservice-Center',
   'help.serviceHours': '(Mo–Fr 8 bis 18 Uhr)',
   'help.medical': '24/7 medizinischer Rat',
-  'help.assistant': 'KI-Assistent',
+  'help.medicalAvailability': 'Rund um die Uhr für Sie da',
 
   // Login
   'login.title': 'Login',
@@ -85,7 +85,7 @@ export const de = {
   'settings.name': 'Name',
   'settings.fixedHint': 'Name und Versicherten-Nummer ändert das Kundenservice-Center der CSS.',
   'settings.language': 'Bevorzugte Sprache',
-  'settings.languageHint': 'Für Briefe und E-Mails der CSS',
+  'settings.languageHint': 'Für die App, Briefe und E-Mails der CSS',
   'settings.save': 'Speichern',
   'settings.saved': 'Gespeichert',
   'settings.emailTaken': 'Für diese E-Mail-Adresse gibt es schon ein Konto.',
@@ -112,16 +112,16 @@ export const de = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Für Fragen rund um Ihre Krankenversicherung',
+  'assistant.tagline': 'Unser KI-Assistent für Fragen rund um Ihre Krankenkasse',
   'assistant.back': 'Zurück',
   'assistant.emptyText':
     'Halten Sie das Mikrofon unten gedrückt und sagen Sie, was Sie beschäftigt. Oder tippen Sie es einmal an und sprechen Sie freihändig.',
   'assistant.preferWriting': 'Lieber schreiben',
+  'assistant.call': 'Gespräch',
   'assistant.file': 'Datei',
   'assistant.disclaimer': 'Allgemeine Informationen, keine persönliche Beratung.',
-  'assistant.type': 'Tippen',
-  'assistant.soundOn': 'Töne beim Aufnehmen einschalten',
-  'assistant.soundOff': 'Töne beim Aufnehmen ausschalten',
+  'assistant.type': 'Schreiben',
+  'assistant.input': 'Eingabe',
 
   // Assistant: chat
   'chat.today': 'Heute',
@@ -147,7 +147,7 @@ export const de = {
   'chat.rate.reason.other': 'Etwas anderes',
   'chat.rate.comment': 'Möchten Sie etwas ergänzen? (freiwillig)',
   'chat.rate.hint':
-    'Bitte keine persönlichen Angaben wie Name, Versichertennummer oder Gesundheitsdaten.',
+    'Bitte keine persönlichen Angaben wie Name, Versicherten-Nummer oder Gesundheitsdaten.',
   'chat.rate.share': 'Diese Frage und die Antwort zur Verbesserung des Assistenten teilen',
   'chat.rate.shareHint':
     'Namen, Nummern und Adressen werden vor dem Speichern automatisch entfernt. Ihre Dokumente werden nicht mitgeschickt.',
@@ -161,7 +161,7 @@ export const de = {
   'status.idle.text': 'Gedrückt halten und sprechen, oder einmal tippen für freihändig.',
   'status.press.text': 'Ich höre zu. Loslassen, wenn Sie fertig sind.',
   'status.locked.text': 'Ich höre zu. Zum Beenden das Mikrofon antippen.',
-  'status.review.text': 'Anhören, löschen oder senden.',
+  'status.review.text': 'Anhören, löschen, Datei hinzufügen oder senden.',
 
   // Assistant: recording
   'rec.hold': 'Zum Sprechen gedrückt halten oder tippen',
@@ -185,6 +185,7 @@ export const de = {
   // Assistant: attachments
   'files.attach': 'Dokument oder Foto hinzufügen',
   'files.upload': 'Dokument hochladen',
+  'files.send': 'Senden',
   'files.camera': 'Foto aufnehmen',
   'files.fromDocuments': 'Aus «Meine Dokumente»',
   'files.pickTitle': 'Dokumente wählen',
@@ -192,6 +193,8 @@ export const de = {
   'files.pickAdd': 'Hinzufügen ({count})',
   'files.pickMax': 'Höchstens {max} Dateien pro Nachricht.',
   'files.pending': 'Dateien zum Senden',
+  'files.showAll': 'Alle {count} Dateien zeigen',
+  'files.showLess': 'Weniger',
   'files.sent': 'Angehängte Dateien',
   'files.remove': '{name} entfernen',
   'files.close': 'Schliessen',

@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
@@ -15,7 +16,7 @@ import { showToast } from '../../shared/toast';
  */
 @Component({
   selector: 'app-documents',
-  imports: [DatePipe, DecimalPipe, MatButtonModule, MatIconModule, NgTemplateOutlet, RouterLink],
+  imports: [DatePipe, DecimalPipe, MatButtonModule, MatIconModule, MatRippleModule, NgTemplateOutlet, RouterLink],
   templateUrl: './documents.html',
   styleUrls: ['../../shared/page.scss', './documents.scss'],
 })

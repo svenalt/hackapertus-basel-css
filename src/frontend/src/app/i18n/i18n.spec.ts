@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { deviceLang, I18n } from './i18n';
 import { Auth } from '../shared/auth';
+import { deviceLang, I18n } from './i18n';
 import { de } from './messages/de';
 import { en } from './messages/en';
 import { fr } from './messages/fr';
@@ -56,9 +56,9 @@ describe('I18n', () => {
     // The phone's settings change: the pick stays.
     window.dispatchEvent(new Event('languagechange'));
     expect(i18n.lang()).toBe('it');
-    i18n.choose('de');
+    i18n.setAccountLanguage('de');
     expect(i18n.lang()).toBe('de');
-    i18n.choose(null);
+    i18n.setAccountLanguage(null);
     expect(i18n.lang()).toBe('it');
     localStorage.clear();
     vi.restoreAllMocks();
@@ -93,6 +93,38 @@ describe('I18n', () => {
     expect(document.documentElement.lang).toBe('fr');
   });
 
+  it('uses the preferred language of the logged-in user, the phone language after logout', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+    localStorage.setItem(
+      'css.auth',
+      JSON.stringify({
+        token: 't',
+        user: {
+          id: 5,
+          first_name: 'Daniele',
+          last_name: 'Daniele',
+          email: 'daniele@example.ch',
+          insurance_number: '5555',
+          preferred_language: 'it',
+        },
+      }),
+    );
+    try {
+      const auth = TestBed.inject(Auth);
+      const i18n = TestBed.inject(I18n);
+      expect(i18n.lang()).toBe('it');
+      expect(i18n.t('welcome.title')).toBe(italian['welcome.title']);
+
+      window.dispatchEvent(new Event('languagechange'));
+      expect(i18n.lang()).toBe('it');
+
+      auth.logout();
+      expect(i18n.lang()).toBe('de');
+    } finally {
+      localStorage.removeItem('css.auth');
+    }
+  });
+
   describe('with UI_LANGUAGE from the backend', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
@@ -122,11 +154,11 @@ describe('I18n', () => {
       vi.stubGlobal('fetch', config({ ui_language: 'de' }));
       const i18n = TestBed.inject(I18n);
       await i18n.loadConfigured();
-      i18n.choose('it');
+      i18n.setAccountLanguage('it');
       expect(i18n.lang()).toBe('it');
       await i18n.loadConfigured();
       expect(i18n.lang()).toBe('it');
-      i18n.choose(null);
+      i18n.setAccountLanguage(null);
       expect(i18n.lang()).toBe('de');
     });
 

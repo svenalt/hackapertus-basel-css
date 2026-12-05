@@ -1,27 +1,12 @@
-.spacer {
-  width: 40px;
-}
-
-.page-header h1 {
-  text-align: center;
-}
-
 .hello {
   margin: 0;
   font-size: 28px;
-  line-height: 36px;
+  line-height: 1.286;
   font-weight: 300;
 }
 
 .lead {
   margin-top: -12px;
-}
-
-.section-title {
-  margin: 12px 0 -4px;
-  font-size: 16px;
-  line-height: 22px;
-  font-weight: 700;
 }
 
 .nav {
@@ -31,8 +16,4 @@
 
 .primary mat-icon {
   margin-right: 6px;
-}
-
-.delete {
-  color: var(--ka-mid);
 }

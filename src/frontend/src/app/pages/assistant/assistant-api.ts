@@ -42,6 +42,10 @@ export interface Reply {
   uncertainty?: string;
   /** The backend's id of this answer, to rate it. Missing when the answer did not come from the backend. */
   turnId?: string;
+  /** The answer asks for the document the question was about: offer to send it below the answer. */
+  askDocument?: boolean;
+  /** The question answered: the text or transcript, for documents sent alone the one they answer. */
+  question?: string;
 }
 
 /** What the backend tells before the answer is finished (POST /ask/stream). */
@@ -115,6 +119,8 @@ interface Turn {
 interface AskResponse {
   turn_id: string;
   transcript: { text: string } | null;
+  /** The question answered; for documents sent alone, the one they answer. */
+  question?: string | null;
   answer: {
     text: string;
     type: 'answer' | 'clarify' | 'refuse' | 'refer';
@@ -246,7 +252,12 @@ export class AssistantApi {
     if (!result) throw new Error('POST /ask/stream ended without an answer');
     const { turn_id, transcript, answer } = result;
     const asked = transcript?.text ?? ('text' in question ? question.text : '');
-    this.history.push({ role: 'user', text: asked }, { role: 'assistant', text: answer.text });
+    // Documents sent alone have no text of their own: the backend names their question.
+    const answered = result.question || asked;
+    this.history.push(
+      { role: 'user', text: answered },
+      { role: 'assistant', text: answer.text },
+    );
     return {
       transcript: asked,
       answer: answer.text,
@@ -258,6 +269,8 @@ export class AssistantApi {
       nextStep: answer.next_step?.trim() || undefined,
       uncertainty: answer.uncertainty?.trim() || undefined,
       turnId: turn_id,
+      askDocument: answer.guardrails?.includes('missing_document') ?? false,
+      question: answered,
     };
   }
 

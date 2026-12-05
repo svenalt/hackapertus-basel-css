@@ -5,7 +5,10 @@ import { MatRippleModule } from '@angular/material/core';
 import { I18n } from '../../i18n/i18n';
 import { CallState } from './conversation';
 
-/** In place of the composer during a call: who is speaking, "Fertig", mute and "Auflegen". */
+/**
+ * In place of the composer during a call: who is speaking, "Fertig", mute and "Auflegen".
+ * "Fertig" and mute are hidden for now (showDone, showMute); they still work when shown.
+ */
 @Component({
   selector: 'app-call-bar',
   imports: [MatButtonModule, MatIconModule, MatRippleModule],
@@ -20,21 +23,23 @@ import { CallState } from './conversation';
         <strong>{{ status()[0] }}</strong>
         <span>{{ status()[1] }}</span>
       </div>
-      @if (state() === 'userSpeaking') {
+      @if (showDone && state() === 'userSpeaking') {
         <button mat-stroked-button class="ka-pill done pop" (click)="done.emit()">
           {{ t('call.done') }}
         </button>
       }
-      <button
-        class="ka-round mute"
-        matRipple
-        [class.is-on]="muted()"
-        [attr.aria-label]="t(muted() ? 'call.unmute' : 'call.mute')"
-        [attr.aria-pressed]="muted()"
-        (click)="mute.emit()"
-      >
-        <mat-icon>{{ muted() ? 'mic_off' : 'mic' }}</mat-icon>
-      </button>
+      @if (showMute) {
+        <button
+          class="ka-round mute"
+          matRipple
+          [class.is-on]="muted()"
+          [attr.aria-label]="t(muted() ? 'call.unmute' : 'call.mute')"
+          [attr.aria-pressed]="muted()"
+          (click)="mute.emit()"
+        >
+          <mat-icon>{{ muted() ? 'mic_off' : 'mic' }}</mat-icon>
+        </button>
+      }
       <button
         class="ka-round hang-up"
         matRipple
@@ -56,6 +61,11 @@ export class CallBar {
   /** Tapped the mute button: mute, or unmute. */
   readonly mute = output<void>();
   readonly done = output<void>();
+
+  /** Hidden: the call ends a turn on a pause, or after 30 seconds of speech. */
+  protected readonly showDone = false;
+  /** Hidden: Conversation.setMuted still works. */
+  protected readonly showMute = false;
 
   protected readonly t = inject(I18n).t;
   protected readonly status = computed(() => {
