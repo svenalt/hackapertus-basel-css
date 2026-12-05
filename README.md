@@ -54,8 +54,9 @@ The settings live in a git-ignored `.env` at the repo root, read by the backend 
 existing one, by asking only for what matters: what answers (`dummy`, `apertus` or
 `claude`) and its key, speech-to-text (`local` or `hf`, with `HF_TOKEN`), the language of
 the app (`UI_LANGUAGE`: `de`, `fr`, `it`, `en`, or the device's), and whether
-`docker compose` opens the app to other devices on the network (`BIND_ADDRESS`). Enter
-keeps the current value; keys are not shown while you type them. It takes no options
+`docker compose` opens the app to other devices on the network (`BIND_ADDRESS`). Each
+choice has to be typed out; for a key, Enter keeps the current one, and keys are not shown
+while you type them. It takes no options
 (`--help` prints what it does):
 
 ```bash
