@@ -705,26 +705,19 @@ describe('Assistant', () => {
     expect(el.querySelector('.ka-rating')).toBeNull();
   });
 
-  it('goes back from text input to voice only, without leaving', async () => {
+  it('leaves from text input with one tap on the back arrow', async () => {
     const { harness, el } = await open();
     await switchToText(harness, el);
     el.querySelector<HTMLButtonElement>('button.back')!.click();
-    await vi.waitFor(async () => {
-      await harness.fixture.whenStable();
-      expect(el.querySelector('#ka-draft')).toBeNull();
-    });
-    expect(TestBed.inject(Router).url).toBe('/assistent');
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 
-  it('turns a browser back press in text input into a step back', async () => {
+  it('lets a browser back press in text input leave the page', async () => {
     const { harness, el } = await open();
     await switchToText(harness, el);
     const left = await TestBed.inject(Router).navigateByUrl('/');
-    expect(left).toBe(false);
-    await vi.waitFor(async () => {
-      await harness.fixture.whenStable();
-      expect(el.querySelector('#ka-draft')).toBeNull();
-    });
+    expect(left).toBe(true);
   });
 
   it('leaves to the login screen when there is nothing to step back from', async () => {

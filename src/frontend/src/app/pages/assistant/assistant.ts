@@ -267,7 +267,7 @@ function platform(): 'ios' | 'android' | 'desktop' | 'iosApp' | 'androidApp' {
 
 /**
  * Back (browser, Android or the header arrow) first steps back inside the assistant:
- * a recording is deleted, text input returns to voice. Only then does it leave the page.
+ * an open sheet closes, a recording is deleted. Only then does it leave the page.
  */
 export const stepBackBeforeLeaving: CanDeactivateFn<Assistant> = (assistant) =>
   !assistant.stepBack();
@@ -1343,10 +1343,7 @@ export class Assistant implements OnDestroy {
       this.trash();
       return true;
     }
-    if (!this.voice()) {
-      this.toVoice();
-      return true;
-    }
+    // Text input is not a step: it stays when the keyboard closes, so back leaves at once.
     return false;
   }
 
