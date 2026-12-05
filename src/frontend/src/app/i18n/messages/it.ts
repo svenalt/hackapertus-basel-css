@@ -67,7 +67,7 @@ export const it: Messages = {
   'account.hello': 'Buongiorno {name}',
   'account.insuranceNumber': 'Numero d’assicurato {number}',
   'account.newChat': 'Nuova chat con Salus',
-  'account.documentsSub': 'Documenti che avete inviato nella chat',
+  'account.documentsSub': 'I vostri conteggi e altri documenti',
   'account.chats': 'Le mie chat',
   'account.noChats': 'Ancora nessuna chat. Le vostre domande a Salus appaiono qui.',
   'account.chatsFailed': 'Non è stato possibile caricare le chat.',
@@ -81,7 +81,7 @@ export const it: Messages = {
   // My documents
   'documents.title': 'I miei documenti',
   'documents.empty':
-    'Ancora nessun documento. Le fatture e gli altri documenti che inviate nella chat appaiono qui.',
+    'Ancora nessun documento. I vostri conteggi e altri documenti appaiono qui.',
   'documents.failed': 'Non è stato possibile caricare i documenti.',
   'documents.toChat': 'Alla chat',
   'documents.toChatLabel': 'Alla chat «{title}»',

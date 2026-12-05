@@ -67,7 +67,7 @@ export const de = {
   'account.hello': 'Hallo {name}',
   'account.insuranceNumber': 'Versicherten-Nummer {number}',
   'account.newChat': 'Neuer Chat mit Salus',
-  'account.documentsSub': 'Dokumente, die Sie im Chat gesendet haben',
+  'account.documentsSub': 'Ihre Abrechnungen und weiteren Dokumente',
   'account.chats': 'Meine Chats',
   'account.noChats': 'Noch keine Chats. Ihre Fragen an Salus erscheinen hier.',
   'account.chatsFailed': 'Die Chats konnten nicht geladen werden.',
@@ -79,7 +79,8 @@ export const de = {
 
   // My documents
   'documents.title': 'Meine Dokumente',
-  'documents.empty': 'Noch keine Dokumente. Rechnungen und andere Dokumente, die Sie im Chat senden, erscheinen hier.',
+  'documents.empty':
+    'Noch keine Dokumente. Ihre Abrechnungen und weiteren Dokumente erscheinen hier.',
   'documents.failed': 'Die Dokumente konnten nicht geladen werden.',
   'documents.toChat': 'Zum Chat',
   'documents.toChatLabel': 'Zum Chat «{title}»',
