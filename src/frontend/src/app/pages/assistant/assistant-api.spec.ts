@@ -27,6 +27,7 @@ function fakeBackend(
     transcript?: string;
     language?: string;
     sources?: object[];
+    guardrails?: string[];
     next_step?: string | null;
     uncertainty?: string | null;
     preview?: string[];
@@ -53,6 +54,7 @@ function fakeBackend(
             type: next.type ?? 'answer',
             language: next.language ?? 'de',
             sources: next.sources ?? [],
+            guardrails: next.guardrails ?? [],
             next_step: next.next_step ?? null,
             uncertainty: next.uncertainty ?? null,
           },
@@ -233,9 +235,21 @@ describe('AssistantApi', () => {
     expect(thanks.uncertainty).toBeUndefined();
   });
 
-  it('offers the hotline for a handover', async () => {
-    fakeBackend([{ text: 'Lassen Sie sich beraten.', type: 'refer' }]);
+  it('offers the medical advice line for the medical handover only', async () => {
+    fakeBackend([
+      { text: 'Lassen Sie sich beraten.', type: 'refer', guardrails: ['medical_referral'] },
+      {
+        text: 'Wenden Sie sich an das Kundenservice-Center.',
+        type: 'refer',
+        guardrails: ['out_of_scope'],
+      },
+      { text: 'Wenden Sie sich an das Kundenservice-Center.', type: 'refer' },
+    ]);
     expect((await api.ask({ text: 'Halsschmerzen' })).offerHotline).toBe(true);
+    expect(
+      (await api.ask({ text: 'Zahlt die Grundversicherung eine Zahnspange?' })).offerHotline,
+    ).toBe(false);
+    expect((await api.ask({ text: 'Was steht in meiner Police?' })).offerHotline).toBe(false);
   });
 
   it('starts a new session without history after newConversation', async () => {

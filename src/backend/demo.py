@@ -72,12 +72,14 @@ def spoken_question(history: Sequence[Turn]) -> str:
 def answer(question: str, with_document: bool = False) -> Answer:
     """The scripted answer to an exact script question, else the fallback answer.
 
-    The hotline item is a handover (type "refer"): the frontend offers the
-    24/7 medical advice line for it. With a document, the answer first says it arrived.
+    The hotline item is the medical handover (type "refer", guardrail
+    "medical_referral", as in the pipeline): the frontend offers the 24/7 medical
+    advice line for it. With a document, the answer first says it arrived.
     """
     wanted = question.strip().casefold()
     item = next((item for item in DEMO_SCRIPT if item.question.casefold() == wanted), None)
     text, kind = (FALLBACK_ANSWER, "answer") if item is None else (item.answer, "refer" if item.hotline else "answer")
     if with_document:
         text = f"{DOCUMENT_RECEIVED} {text}"
-    return Answer(text=text, type=kind, language="de")
+    medical = item is not None and item.hotline
+    return Answer(text=text, type=kind, language="de", guardrails=["medical_referral"] if medical else [])
