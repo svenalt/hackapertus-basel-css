@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { I18n } from '../../i18n/i18n';
 import { Auth } from '../../shared/auth';
 import { assistantEntry, openHelpSheet } from '../../shared/help-sheet/help-sheet';
+import { LanguageSwitch } from '../../shared/language-switch/language-switch';
 
 /** The CSS privacy statement (it covers cookies too): German, else English. */
 export const PRIVACY_URL = {
@@ -16,7 +17,7 @@ export const PRIVACY_URL = {
 /** Login screen of the myCSS app: login, registration, and help with the assistant Salus. */
 @Component({
   selector: 'app-welcome',
-  imports: [MatButtonModule, MatIconModule, RouterLink],
+  imports: [LanguageSwitch, MatButtonModule, MatIconModule, RouterLink],
   templateUrl: './welcome.html',
   styleUrl: './welcome.scss',
 })

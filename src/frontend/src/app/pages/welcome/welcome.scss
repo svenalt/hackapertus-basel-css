@@ -18,6 +18,12 @@
   text-align: center;
 }
 
+.languages {
+  position: absolute;
+  top: calc(57px + env(safe-area-inset-top));
+  left: 12px;
+}
+
 .help {
   position: absolute;
   top: calc(57px + env(safe-area-inset-top));

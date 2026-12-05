@@ -52,7 +52,7 @@ LLM_API_KEY — your API key
 The settings live in a git-ignored `.env` at the repo root, read by the backend and by
 `docker compose`. `scripts/setup_env.sh` creates it from `.env.example`, or updates an
 existing one, by asking only for what matters: what answers (`dummy`, `apertus` or
-`claude`) and its key, speech-to-text (`local` or `hf`, with `HF_TOKEN`), the language of
+`claude`) and its key, speech-to-text (`local` or `hf`, with `HF_TOKEN`), the default language of
 the app (`UI_LANGUAGE`: `de`, `fr`, `it`, `en`, or the device's), and whether
 `docker compose` opens the app to other devices on the network (`BIND_ADDRESS`). Each
 choice has to be typed out; for a key, Enter keeps the current one, and keys are not shown
