@@ -149,7 +149,7 @@ describe('Assistant', () => {
     expect(el.querySelector('.user-text')?.textContent).toContain('Was ist eine Franchise?');
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Salut! Eine Antwort.');
+      expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Grüezi! Eine Antwort.');
     });
     expect(el.querySelector('.ai .avatar app-salus-glyph')).not.toBeNull();
 
@@ -227,7 +227,7 @@ describe('Assistant', () => {
 
   it('types the first sentences while the backend still writes the answer', async () => {
     const { el, answer, finish } = await askWithPreview(['Zuerst die Franchise.', ' Dann 10 %.']);
-    await vi.waitFor(() => expect(answer()).toBe('Salut! Zuerst die Franchise. Dann 10 %.'));
+    await vi.waitFor(() => expect(answer()).toBe('Grüezi! Zuerst die Franchise. Dann 10 %.'));
     // More is to come: no working line any more, the caret stays, nothing below the text yet.
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(el.querySelector('.bubble.working')).toBeNull();
@@ -247,19 +247,19 @@ describe('Assistant', () => {
       turnId: 'turn-1',
     });
     await vi.waitFor(() => {
-      expect(answer()).toBe('Salut! Zuerst die Franchise. Dann 10 %. Quelle: CSS.');
+      expect(answer()).toBe('Grüezi! Zuerst die Franchise. Dann 10 %. Quelle: CSS.');
       expect(el.querySelector('.ka-rating')).not.toBeNull();
     });
     expect(el.querySelector('.sources a.source')).not.toBeNull();
     expect(el.querySelector('.ai .bubble.bot .caret')).toBeNull();
     expect(el.querySelector('.ai .bubble.bot .ka-sr-only')?.textContent).toBe(
-      'Salut! Zuerst die Franchise. Dann 10 %. Quelle: CSS.',
+      'Grüezi! Zuerst die Franchise. Dann 10 %. Quelle: CSS.',
     );
   });
 
   it('shows the next step and the limits below an answer once its text is written out', async () => {
     const { el, answer, finish } = await askWithPreview(['Sie zahlen 370 Franken.']);
-    await vi.waitFor(() => expect(answer()).toBe('Salut! Sie zahlen 370 Franken.'));
+    await vi.waitFor(() => expect(answer()).toBe('Grüezi! Sie zahlen 370 Franken.'));
     expect(el.querySelector('.ka-notes')).toBeNull();
     finish({
       transcript: 'Was zahle ich?',
@@ -282,7 +282,7 @@ describe('Assistant', () => {
       'Vereinfachtes Beispiel. Der Höchstbetrag gilt für Erwachsene.',
     );
     // The answer itself is still the first paragraph of the bubble.
-    expect(answer()).toBe('Salut! Sie zahlen 370 Franken.');
+    expect(answer()).toBe('Grüezi! Sie zahlen 370 Franken.');
   });
 
   it('shows no notes below an answer that has none', async () => {
@@ -300,7 +300,7 @@ describe('Assistant', () => {
 
   it('replaces what it typed when a check changed the answer', async () => {
     const { answer, finish } = await askWithPreview(['Zuerst die Franchise von 300 Franken.']);
-    await vi.waitFor(() => expect(answer()).toBe('Salut! Zuerst die Franchise von 300 Franken.'));
+    await vi.waitFor(() => expect(answer()).toBe('Grüezi! Zuerst die Franchise von 300 Franken.'));
     finish({
       transcript: 'Was zahle ich?',
       answer: 'Zuerst zahlen Sie die Franchise. Fragen Sie den Kundenservice.',
@@ -310,11 +310,11 @@ describe('Assistant', () => {
     });
     // Typed again from where the two differ, not from the greeting.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(answer()).toMatch(/^Salut! Zuerst(?! die)/);
+    expect(answer()).toMatch(/^Grüezi! Zuerst(?! die)/);
     expect(answer()).not.toContain('300');
     await vi.waitFor(() =>
       expect(answer()).toBe(
-        'Salut! Zuerst zahlen Sie die Franchise. Fragen Sie den Kundenservice.',
+        'Grüezi! Zuerst zahlen Sie die Franchise. Fragen Sie den Kundenservice.',
       ),
     );
   });
@@ -445,7 +445,7 @@ describe('Assistant', () => {
       harness.fixture.detectChanges();
       expect(el.querySelector('.ka-read-aloud')?.textContent).toContain('Vorlesen stoppen');
     });
-    expect(speech.speak).toHaveBeenCalledWith('Salut! Eine Antwort.');
+    expect(speech.speak).toHaveBeenCalledWith('Grüezi! Eine Antwort.');
     harness.fixture.destroy();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:antwort');
     vi.restoreAllMocks();
@@ -689,6 +689,44 @@ describe('Assistant', () => {
     expect(lastToast()).toContain('Die Bewertung konnte nicht gesendet werden');
   });
 
+  async function ask(harness: RouterTestingHarness, el: HTMLElement, text: string) {
+    if (!el.querySelector('#ka-draft')) await switchToText(harness, el);
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+  }
+  const answers = (el: HTMLElement) =>
+    [...el.querySelectorAll('.ai .bubble.bot:not(.working) p')].map((p) => p.textContent?.trim());
+
+  it('greets in the language of the app', async () => {
+    TestBed.inject(I18n).lang.set('fr');
+    const { harness, el } = await open();
+    await ask(harness, el, 'Qu’est-ce qu’une franchise ?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)).toEqual(['Bonjour! Eine Antwort.']);
+    });
+  });
+
+  it('does not greet in front of an error, and greets the next answer instead', async () => {
+    api.ask.mockRejectedValueOnce(new Error('POST /ask failed with 502'));
+    const { harness, el } = await open();
+    await ask(harness, el, 'Was ist eine Franchise?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)).toEqual([
+        'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
+      ]);
+    });
+    await ask(harness, el, 'Was ist eine Franchise?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)[1]).toBe('Grüezi! Eine Antwort.');
+    });
+  });
+
   it('offers no rating for a reply that did not come from the backend', async () => {
     api.ask.mockRejectedValueOnce(new Error('POST /ask failed with 502'));
     const { harness, el } = await open();
@@ -819,6 +857,25 @@ describe('Assistant, stored chat', () => {
     // Already there when the chat opens: no entrance animation.
     expect(el.querySelector('.user-text')?.classList).not.toContain('bubble-now');
     expect(el.querySelector('.ai')?.classList).not.toContain('ai-in');
+  });
+
+  it('does not greet again when a reopened chat goes on', async () => {
+    api.ask.mockResolvedValueOnce({ transcript: 'Und danach?', answer: 'Danach 10 %.', sources: [], offerHotline: false });
+    const harness = await RouterTestingHarness.create('/assistent?chat=chat-1');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const el = harness.routeNativeElement as HTMLElement;
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Und danach?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      const texts = [...el.querySelectorAll('.bubble.bot:not(.working) p')].map((p) => p.textContent?.trim());
+      // The text is in the bubble twice: once typed out, once whole for screen readers.
+      expect(texts.at(-1)).toMatch(/^Danach 10 %\./);
+    });
   });
 
   it('opens no stored chat when logged out', async () => {

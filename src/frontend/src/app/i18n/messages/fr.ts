@@ -131,6 +131,7 @@ export const fr: Messages = {
   'chat.sources': 'Sources',
   'chat.nextStep': 'Prochaine étape',
   'chat.note': 'Remarque',
+  'chat.greeting': 'Bonjour!',
   'chat.error': 'Désolé, cela n’a pas fonctionné. Veuillez réessayer.',
   'chat.loadFailed': 'La conversation n’a pas pu être chargée.',
   'chat.rate.label': 'Évaluer la réponse',

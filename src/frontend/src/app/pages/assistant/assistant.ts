@@ -480,6 +480,8 @@ export class Assistant implements OnDestroy {
       ),
     );
     if (stored.length) this.inputMode.set('text');
+    // A reopened chat has been greeted already: Salus does not greet again mid-conversation.
+    if (stored.some((m) => m.role !== 'user')) this.greeted = true;
   }
 
   private async linkDocument(id: number): Promise<void> {
@@ -876,6 +878,11 @@ export class Assistant implements OnDestroy {
   /** The first reply has been given, with its greeting. */
   private greeted = false;
 
+  /** What Salus says first, in the language of the app: "Grüezi! ". */
+  private greeting(): string {
+    return `${this.t('chat.greeting')} `;
+  }
+
   /**
    * The answer is written out: what belongs below it (next step, limits, sources, hotline,
    * thumbs) may show.
@@ -913,10 +920,11 @@ export class Assistant implements OnDestroy {
     // Salus greets once, at the start of its first reply: the one whose text comes first.
     let greeting: string | undefined;
     const greet = () => {
-      greeting ??= this.greeted ? '' : 'Salut! ';
+      greeting ??= this.greeted ? '' : this.greeting();
       this.greeted = true;
       return greeting;
     };
+    let failed = false;
     let preview = '';
     let reply: Reply;
     try {
@@ -933,11 +941,14 @@ export class Assistant implements OnDestroy {
         },
       });
     } catch {
+      failed = true;
       reply = { transcript: '', answer: this.t('chat.error'), sources: [], offerHotline: false };
     }
     if (this.destroyed) return;
     this.showTranscript(voiceId, reply.transcript);
-    const text = greet() + reply.answer;
+    // An error is not greeted: the greeting waits for the next answer that works.
+    if (failed && greeting) this.greeted = false;
+    const text = failed ? reply.answer : greet() + reply.answer;
     this.updateMessage(aiId, (m) => ({
       kind: 'ai',
       id: aiId,
@@ -1034,7 +1045,7 @@ export class Assistant implements OnDestroy {
     this.startWorking();
     // Salus greets once, at the start of its first reply, in the chat and aloud; a turn
     // taken back before anything was said leaves the greeting for the next one.
-    const greeting = this.greeted ? '' : 'Salut! ';
+    const greeting = this.greeted ? '' : this.greeting();
     let said = '';
     const say = (text: string) => {
       for (const part of sentencesOf(text)) {
@@ -1049,6 +1060,7 @@ export class Assistant implements OnDestroy {
     };
 
     let preview = '';
+    let failed = false;
     let reply: Reply;
     try {
       reply = await this.api.ask(
@@ -1071,13 +1083,20 @@ export class Assistant implements OnDestroy {
         this.takeBack(aiId, voiceId);
         return null;
       }
+      failed = !preview;
       reply = {
         transcript: '',
         answer: preview || this.t('chat.error'),
         sources: [],
         offerHotline: false,
       };
-      if (!said) say(reply.answer);
+      // An error is not greeted: the greeting waits for the next answer that works.
+      if (!said) {
+        if (failed) {
+          sentence(reply.answer);
+          said = reply.answer;
+        } else say(reply.answer);
+      }
     }
     if (this.destroyed) return null;
     if (signal.aborted && !said) {
@@ -1085,8 +1104,8 @@ export class Assistant implements OnDestroy {
       return null;
     }
     this.showTranscript(voiceId, reply.transcript);
-    const text = greeting + reply.answer;
-    this.greeted = true;
+    const text = failed ? reply.answer : greeting + reply.answer;
+    if (!failed) this.greeted = true;
     const rest = restAfter(text, said);
     if (rest !== null) say(rest);
     else {

@@ -101,7 +101,7 @@ describe('Assistant in a call', () => {
     // The first sentence with the greeting while the answer is written, then what the answer adds.
     await vi.waitFor(() =>
       expect(spoken()).toEqual(
-        expect.arrayContaining(['Salut! Zwischen 300 und 2500 Franken.', 'Quelle: BAG.']),
+        expect.arrayContaining(['Grüezi! Zwischen 300 und 2500 Franken.', 'Quelle: BAG.']),
       ),
     );
     await vi.waitFor(() => {
@@ -113,6 +113,26 @@ describe('Assistant in a call', () => {
       'https://www.bag.admin.ch/franchise',
     );
     expect(el.querySelector('.ai .ka-rating')).not.toBeNull();
+  });
+
+  it('reads an error out without a greeting, and greets the next answer', async () => {
+    ask.mockRejectedValueOnce(new Error('POST /ask/stream failed with 502'));
+    const { harness, el } = await inCall();
+    vad.say();
+    await vi.waitFor(() =>
+      expect(spoken()).toContain(
+        'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
+      ),
+    );
+    expect(spoken().some((text) => text.startsWith('Grüezi!'))).toBe(false);
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('.ai .bubble.bot:not(.working)')).not.toBeNull();
+    });
+    vad.say();
+    await vi.waitFor(() =>
+      expect(spoken()).toContain('Grüezi! Zwischen 300 und 2500 Franken.'),
+    );
   });
 
   it('corrects itself when a check changed what was already said', async () => {
@@ -130,7 +150,7 @@ describe('Assistant in a call', () => {
     await vi.waitFor(() =>
       expect(spoken()).toEqual(
         expect.arrayContaining([
-          'Salut! Die Franchise beträgt 4321 Franken.',
+          'Grüezi! Die Franchise beträgt 4321 Franken.',
           'Ich korrigiere mich.',
           'Die Franchise ist ein fester Jahresbetrag.',
         ]),
@@ -167,7 +187,7 @@ describe('Assistant in a call', () => {
     vad.callbacks.onSpeechEnd(new Float32Array(8000).fill(0.1));
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(el.querySelector('.ai .bubble.bot p')?.textContent?.trim()).toMatch(/^Salut! /);
+      expect(el.querySelector('.ai .bubble.bot p')?.textContent?.trim()).toMatch(/^Grüezi! /);
     });
   });
 

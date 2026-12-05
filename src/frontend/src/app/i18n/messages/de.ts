@@ -132,6 +132,7 @@ export const de = {
   'chat.sources': 'Quellen',
   'chat.nextStep': 'Nächster Schritt',
   'chat.note': 'Hinweis',
+  'chat.greeting': 'Grüezi!',
   'chat.error': 'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
   'chat.loadFailed': 'Der Chat konnte nicht geladen werden.',
   'chat.rate.label': 'Antwort bewerten',

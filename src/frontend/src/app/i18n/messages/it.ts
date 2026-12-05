@@ -132,6 +132,7 @@ export const it: Messages = {
   'chat.hideText': 'Nascondere il testo',
   'chat.nextStep': 'Prossimo passo',
   'chat.note': 'Nota',
+  'chat.greeting': 'Buongiorno!',
   'chat.error': 'Ci scusiamo, qualcosa non ha funzionato. Riprovate.',
   'chat.loadFailed': 'Non è stato possibile caricare la chat.',
   'chat.sources': 'Fonti',
