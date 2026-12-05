@@ -40,8 +40,11 @@ Claude.
 The chat asks with `POST /ask/stream`: the transcript of a voice message shows as soon
 as the speech is recognised, and the answer types itself sentence by sentence while the
 API still writes it. The finished answer is the valid one. Where it differs from what
-was typed (a check in the API changed the text), it is typed again from there. Sources,
-the hotline button and the thumbs show once the answer is finished.
+was typed (a check in the API changed the text), it is typed again from there. Once the
+answer is finished, the next step (`answer.next_step`) and a note on the limits of the
+answer (`answer.uncertainty`: general information, not advice; for a calculation its
+assumptions) show below it, then the sources, the hotline button and the thumbs. In a
+call they are shown, not read aloud.
 
 Below each answer from the API are two thumbs. A thumb is sent at once (`POST /feedback`
 with the answer's `turn_id`). A thumb down also opens a sheet

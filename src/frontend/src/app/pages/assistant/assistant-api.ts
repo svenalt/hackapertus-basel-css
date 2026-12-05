@@ -25,6 +25,13 @@ export interface Reply {
   sources: SourceLink[];
   /** Offer the 24/7 medical advice line below the answer. */
   offerHotline: boolean;
+  /** What the person can do next, e.g. whom to call; shown below the answer. */
+  nextStep?: string;
+  /**
+   * The limits of the answer: general information, not advice; for a calculation its
+   * assumptions and the year of the amounts. Shown below the answer.
+   */
+  uncertainty?: string;
   /** The backend's id of this answer, to rate it. Missing when the answer did not come from the backend. */
   turnId?: string;
 }
@@ -88,6 +95,8 @@ interface AskResponse {
     type: 'answer' | 'clarify' | 'refuse' | 'refer';
     language: string;
     sources?: { topic?: string | null; publisher?: string | null; url?: string | null }[];
+    next_step?: string | null;
+    uncertainty?: string | null;
   };
 }
 
@@ -204,6 +213,8 @@ export class AssistantApi {
       sources: sourceLinks(answer),
       // A handover (type "refer"), such as the demo's medical question, offers the hotline.
       offerHotline: answer.type === 'refer',
+      nextStep: answer.next_step?.trim() || undefined,
+      uncertainty: answer.uncertainty?.trim() || undefined,
       turnId: turn_id,
     };
   }
