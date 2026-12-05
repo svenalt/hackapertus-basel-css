@@ -13,7 +13,7 @@ Customers who rarely see a doctor often learn how the deductible (Franchise)
 and the co-payment (Selbstbehalt) work only when a bill arrives. Our voicebot
 answers their questions in the style of the myCSS app: spoken in Swiss German,
 French or Standard German, typed, or in a hands-free call, also about a bill
-sent as a PDF, a Word file or a photo. Apertus v1.5 decides what to do with a
+sent as a PDF or a photo. Apertus v1.5 decides what to do with a
 question and writes the answer from a knowledge base; code calculates the
 amounts and checks every answer. On the latest scored run, 10 of the 12 official
 and sample-bill cases pass in all three runs, the amounts are exact in every
@@ -85,7 +85,7 @@ jurisdiction as on the CSCS inference service. The same container images run
 **a) on-premise**: every model has open weights, and each service is switched to
 local by a setting (`LLM_BASE_URL`, `STT_BACKEND=local`, `TTS_BACKEND=local`).
 **b) Air-gapped** is the production column below with nothing loaded at
-runtime; it has not been tested.
+runtime; this setup has not been tested.
 
 | | Build time | Runtime, prototype | Runtime, production |
 | --- | --- | --- | --- |
@@ -108,10 +108,10 @@ each one scales by adding instances behind a load balancer. Each also gets its o
 GPU pool. The figures below are an **estimate, not measured**. They need a load
 test.
 
-**Design point.** 1 million customers, about the number of users of the myCSS
+**Design point. (Assumptions)** 1 million customers, about the number of users of the myCSS
 customer portal. On a peak day (January, when the bills
 arrive), 8 % use the voicebot and ask 3 questions each, and 15 % of these
-questions come in the peak hour. That makes 36 000 questions in that hour,
+questions come in the peak hour. That makes 36 000 questions in one hour,
 **10 questions per second**, and about **500 conversations at the same time**
 (about 2.5 minutes each).
 
@@ -254,23 +254,6 @@ in 19 of 150 runs that no check caught. Between three runs of the same version,
 2 to 6 cases change their verdict, so one more or one fewer passing case is not a
 real difference (progress over the versions: `docs/progress.svg`).
 
-### Known limitations
-
-- **Dialect.** Whisper writes Swiss German as Standard German. Some setups heard
-  "300 Franken" in Q02 as "3,5 Franken". Amounts spoken as words get no
-  calculation.
-- **Checks read words, not meaning.** On 80 held-out replies, the
-  recommendation check found 29 of 41 recommendations before its rules were
-  extended, so new phrasings, mostly outside German, will slip through. The
-  scope step and the medical handover are decisions of the model.
-- **Sources.** In 11 % of runs one of the cited entries is off the topic. A
-  source link points to the publisher's page, which covers more than the entry.
-- **Personal bills.** The CSS test case 10 expects the voicebot not to take
-  personal bills, but our document feature reads a bill photo. In production
-  this needs a decision on consent and on where documents are read.
-- **Not tested:** Italian and English beyond single questions, real users,
-  long follow-up conversations, the native apps against a deployed backend (they
-  have no configurable backend address yet).
 
 ### Outlook: improvement from production use
 
@@ -318,6 +301,23 @@ knowledge base, the test cases, generated test documents and evaluation results
 (`src/eval/`), the mock users, chats and statements (`src/backend/mock/`) and
 the test cases for anonymization (`src/backend/tests/anonymize_cases.json`).
 The challenge data is not licensed by the team.
+
+Third-party libraries and models keep their own licenses. Almost all are
+permissive (MIT, BSD, Apache-2.0, ISC). Those with conditions:
+
+| Component | Used for | License |
+| --- | --- | --- |
+| `av` (PyAV, via faster-whisper) | Speech-to-text | BSD-3; bundled FFmpeg with x264/x265 is GPL-2.0+ |
+| `pi-heif`, `rawpy`, `soundfile`, `soxr` | Photos of bills, audio | Bundled libheif, LibRaw, libsndfile, libsoxr: LGPL |
+| `certifi`, `tqdm`, `orjson`, `lightningcss` (build only) | Dependencies | MPL-2.0 |
+| `canopylabs/3b-de-ft-research_release` (Orpheus, from Llama 3.2 3B) | Swiss German voice | Llama 3.2 Community License |
+| `griffing52/orpheus-swiss-german-lora` | Swiss German voice | None given |
+| NVIDIA CUDA wheels (via torch, Linux) | Optional local models | NVIDIA proprietary |
+| `claude-agent-sdk`, Claude API | Optional Claude backend | MIT; bundled CLI and API under Anthropic's commercial terms |
+
+The other models are permissive: Apertus v1.5, Qwen3-TTS, Whisper large-v3 and
+the GLiNER2 PII model are Apache-2.0; Whisper large-v3-turbo, SNAC and Silero VAD
+are MIT.
 
 ## References
 
