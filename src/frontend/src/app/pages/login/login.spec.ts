@@ -32,18 +32,6 @@ describe('Login', () => {
     return el;
   }
 
-  it('changes the language of the page with the switch before login', async () => {
-    const harness = await RouterTestingHarness.create('/login');
-    const el = harness.routeNativeElement as HTMLElement;
-    expect(el.querySelector('h1')?.textContent).toContain('Login');
-    el.querySelector<HTMLButtonElement>('app-language-switch .trigger')!.click();
-    harness.detectChanges();
-    await harness.fixture.whenStable();
-    document.querySelector<HTMLButtonElement>('[role=menuitemradio][lang=fr]')!.click();
-    harness.detectChanges();
-    expect(el.querySelector('.lead')?.textContent).toContain('numéro');
-  });
-
   it('logs in and opens the account', async () => {
     login.mockResolvedValue(undefined);
     const harness = await RouterTestingHarness.create('/login');

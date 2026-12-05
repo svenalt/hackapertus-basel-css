@@ -1,4 +1,3 @@
-import { LanguageSwitch } from '../../shared/language-switch/language-switch';
 import { Component, inject, signal } from '@angular/core';
 import {
   AbstractControl,
@@ -29,7 +28,7 @@ function samePasswords(group: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'app-register',
-  imports: [LanguageSwitch, 
+  imports: [
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,

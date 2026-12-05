@@ -14,7 +14,7 @@ const MESSAGES: Record<Lang, Messages> = { de, en, fr, it };
 /**
  * The interface language: German, French, Italian or English.
  *
- * Before login, the language picked with the switch on the welcome and login pages
+ * Before login, the language picked with the language drop-down on the welcome page
  * (pick, kept on the device) decides. Without one, UI_LANGUAGE in .env sets it (the
  * backend passes it on in GET /config, read once at the start). Unset too, the phone's
  * language settings decide: the first language in the device's list that the app has

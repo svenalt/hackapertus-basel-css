@@ -7,8 +7,8 @@ import { I18n, Lang, LANGS } from '../../i18n/i18n';
 const NAMES: Record<Lang, string> = { de: 'Deutsch', fr: 'Français', it: 'Italiano', en: 'English' };
 
 /**
- * A drop-down to choose the language before login (welcome, login and registration
- * pages). The choice is kept on the device (I18n.pick); once logged in, the language
+ * A drop-down to choose the language before login, at the top left of the welcome
+ * page. The choice is kept on the device (I18n.pick); once logged in, the language
  * of the account applies.
  */
 @Component({

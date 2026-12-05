@@ -116,9 +116,8 @@ network settings) and accept the certificate warning: the certificate is self-si
 
 ## Languages
 
-The interface is in German, French, Italian and English. Before login, the switch
-DE · FR · IT · EN on the welcome, login and registration pages
-(`shared/language-switch/`) sets it; the choice is kept on the device and becomes the
+The interface is in German, French, Italian and English. Before login, the language
+drop-down at the top left of the welcome page (`shared/language-switch/`) sets it; the choice is kept on the device and becomes the
 language of a new account. Without one, `UI_LANGUAGE` in `.env` at the repo root (`de`,
 `fr`, `it` or `en`) sets it: the backend passes it on in `GET /config`, which the app reads once at its start
 (`I18n.loadConfigured`). Unset, or when the backend does not answer, the language set in

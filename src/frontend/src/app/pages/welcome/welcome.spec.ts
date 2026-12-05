@@ -20,6 +20,18 @@ describe('Welcome', () => {
     expect(el.querySelector('button.login')?.textContent).toContain('Login');
   });
 
+  it('changes the language with the drop-down', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    const el = harness.routeNativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('app-language-switch .trigger')!.click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    document.querySelector<HTMLButtonElement>('[role=menuitemradio][lang=fr]')!.click();
+    harness.detectChanges();
+    expect(el.querySelector('h1')?.textContent).toContain('Bienvenue');
+    localStorage.clear();
+  });
+
   it('opens the login page from the login button', async () => {
     const harness = await RouterTestingHarness.create('/');
     (harness.routeNativeElement as HTMLElement)
