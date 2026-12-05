@@ -655,6 +655,24 @@ describe('Assistant', () => {
     expect(lastToast()).toContain('Danke für Ihre Rückmeldung');
   });
 
+  it('hands the rated turn to the sheet and sends it only when the person shares it', async () => {
+    const { harness, el } = await open();
+    const sheet = fakeRatingSheet();
+    const { down } = await answered(harness, el);
+    // The answer as the person read it: the first one of a chat starts with the greeting.
+    const turn = { question: 'Was ist eine Franchise?', answer: 'Grüezi! Eine Antwort.' };
+
+    down.click();
+    await harness.fixture.whenStable();
+    // The thumb goes out at once, without the text of the turn.
+    expect(api.rate).toHaveBeenCalledExactlyOnceWith('turn-1', 'down', undefined);
+    expect(sheet.open.mock.calls[0][1]).toEqual(expect.objectContaining({ data: turn }));
+
+    sheet.close({ reason: 'wrong', shared: turn });
+    await harness.fixture.whenStable();
+    expect(api.rate).toHaveBeenLastCalledWith('turn-1', 'down', { reason: 'wrong', shared: turn });
+  });
+
   it('keeps the rating down when the sheet is closed without a reason', async () => {
     const { harness, el } = await open();
     const sheet = fakeRatingSheet();
@@ -754,7 +772,9 @@ describe('Assistant', () => {
     await ask(harness, el, 'Was ist eine Franchise?');
     await vi.waitFor(() => {
       harness.fixture.detectChanges();
-      expect(answers(el)[1]).toBe('Grüezi! Eine Antwort.');
+      // The start, as in the tests above: the text is there twice once it is typed out
+      // (for screen readers and as typed), so the whole of it matched only before the first tick.
+      expect(answers(el)[1]).toMatch(/^Grüezi! Eine Antwort\./);
     });
   });
 
