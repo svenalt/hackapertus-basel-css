@@ -116,13 +116,16 @@ network settings) and accept the certificate warning: the certificate is self-si
 
 ## Languages
 
-The interface is in German, French and English. The language set in the phone's
-settings decides: the first language in the device's list that the app has (Swiss
-German counts as German), else German. A change in the settings applies at once.
-There is no language picker in the app.
+The interface is in German, French, Italian and English. `UI_LANGUAGE` in `.env` at the
+repo root (`de`, `fr`, `it` or `en`) sets it for everyone: the backend passes it on in
+`GET /config`, which the app reads once at its start (`I18n.loadConfigured`). Unset, or
+when the backend does not answer, the language set in the phone's settings decides: the
+first language in the device's list that the app has (Swiss German counts as German),
+else German; a change in the settings applies at once. There is no language picker in
+the app.
 
-All texts are in `src/app/i18n/messages/`: `de.ts` is the source, `fr.ts` and `en.ts`
-must have the same keys (the build fails otherwise). In a template, inject the
+All texts are in `src/app/i18n/messages/`: `de.ts` is the source, `fr.ts`, `it.ts` and
+`en.ts` must have the same keys (the build fails otherwise). In a template, inject the
 service and call it:
 
 ```ts
@@ -134,7 +137,7 @@ protected readonly t = inject(I18n).t;
 <button [attr.aria-label]="t('files.remove', { name: file.name })">…</button>
 ```
 
-To add a text, add its key to all three files. Route titles in `app.routes.ts` are
+To add a text, add its key to all four files. Route titles in `app.routes.ts` are
 keys too. The demo answers of the assistant are in `assistant-api.ts`, per language.
 
 ## Code scaffolding

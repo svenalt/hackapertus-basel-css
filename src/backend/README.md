@@ -291,6 +291,18 @@ does not look the turn up, as it keeps none; it takes the texts as sent, takes
 personal data out and keeps them with the rating. Documents are never part of
 it.
 
+## `GET /config`
+
+Settings the app reads once at its start, without a login or API key:
+
+```json
+{"ui_language": "fr"}
+```
+
+`ui_language` is `UI_LANGUAGE` from `.env` (`de`, `fr`, `it` or `en`), or `null` when it
+is unset: then the language of the phone or browser decides. The app sends its language
+with every question, so the answers and the voice follow it.
+
 ### Conversations
 
 The API keeps no conversation. For a follow-up, such as the reply to a
@@ -831,6 +843,7 @@ Known limits:
 | `STT_URL` | unset: placeholder transcript | Base URL of the STT service in [src/stt](../stt) |
 | `API_KEY` | unset: no check | Required `X-API-Key` header on `/ask` and `/feedback` |
 | `CORS_ORIGINS` | `*` | Comma-separated frontend origins |
+| `UI_LANGUAGE` | unset: the device's language | Interface language of the app, `de`, `fr`, `it` or `en`, passed on in `GET /config`; the app then asks and answers in it. Another value stops the API at startup |
 | `MAX_AUDIO_MB` | `15` | Upload limit for audio |
 | `MAX_DOCUMENT_MB` | `30` | Upload limit per document |
 | `MAX_DOCUMENTS` | `10` | Documents per question, `document` and `document_id` together; each photo is one reading call to a model |
