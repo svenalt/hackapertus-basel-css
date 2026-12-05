@@ -43,6 +43,7 @@
         <mat-icon>{{ icon(document) }}</mat-icon>
         <button
           class="text"
+          matRipple
           [attr.aria-label]="t('files.download', { name: document.filename })"
           (click)="download(document)"
         >

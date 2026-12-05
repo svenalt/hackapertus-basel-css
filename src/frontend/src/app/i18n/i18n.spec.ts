@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Auth } from '../shared/auth';
 import { deviceLang, I18n } from './i18n';
 import { de } from './messages/de';
 import { en } from './messages/en';
@@ -51,6 +52,38 @@ describe('I18n', () => {
     expect(document.documentElement.lang).toBe('fr');
   });
 
+  it('uses the preferred language of the logged-in user, the phone language after logout', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+    localStorage.setItem(
+      'css.auth',
+      JSON.stringify({
+        token: 't',
+        user: {
+          id: 5,
+          first_name: 'Daniele',
+          last_name: 'Daniele',
+          email: 'daniele@example.ch',
+          insurance_number: '5555',
+          preferred_language: 'it',
+        },
+      }),
+    );
+    try {
+      const auth = TestBed.inject(Auth);
+      const i18n = TestBed.inject(I18n);
+      expect(i18n.lang()).toBe('it');
+      expect(i18n.t('welcome.title')).toBe(italian['welcome.title']);
+
+      window.dispatchEvent(new Event('languagechange'));
+      expect(i18n.lang()).toBe('it');
+
+      auth.logout();
+      expect(i18n.lang()).toBe('de');
+    } finally {
+      localStorage.removeItem('css.auth');
+    }
+  });
+
   describe('with UI_LANGUAGE from the backend', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
@@ -73,6 +106,19 @@ describe('I18n', () => {
       languages.mockReturnValue(['fr-CH']);
       window.dispatchEvent(new Event('languagechange'));
       expect(i18n.lang()).toBe('it');
+    });
+
+    it('wins over the preferred language of the logged-in user', async () => {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
+      vi.stubGlobal('fetch', config({ ui_language: 'fr' }));
+      const i18n = TestBed.inject(I18n);
+      i18n.setAccountLanguage('it');
+      expect(i18n.lang()).toBe('it');
+
+      await i18n.loadConfigured();
+      expect(i18n.lang()).toBe('fr');
+      i18n.setAccountLanguage(null);
+      expect(i18n.lang()).toBe('fr');
     });
 
     it('keeps the device language without one, or without an answer', async () => {

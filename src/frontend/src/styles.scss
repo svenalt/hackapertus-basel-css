@@ -29,7 +29,8 @@ html {
   --ka-bg: #f7f7f4;
   --ka-soft: #f2f2ed;
   --ka-line: #ececea;
-  --ka-line-2: #ecece6;
+  /* Border of the white cards and floating sheets. */
+  --ka-card-line: #e6e6e3;
   --ka-chip-line: #e1e6ef;
   --ka-gradient: linear-gradient(to bottom right, #00327d 20%, #0078bb 70%, #00a4e0 100%);
   --ka-login-gradient: linear-gradient(90deg, #2e3a94 0%, #1a4fa0 50%, #0567ab 100%);
@@ -57,8 +58,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-// Material Symbols drawn thin, like the stroke icons of the design.
+// Material Symbols drawn thin, like the stroke icons of the design. They keep their
+// size when the iPhone's text size scales the text (native.ts): their boxes are fixed.
 .material-symbols-outlined {
+  -webkit-text-size-adjust: 100%;
   font-variation-settings:
     'FILL' 0,
     'wght' 300,
@@ -133,6 +136,22 @@ body {
   background: #fff;
 }
 
+// Pill-shaped filled button in the brand gradient, for the one action of a card or
+// sheet ("Mikrofon erlauben", "Senden", "Hinzufügen"). Disabled it is grey, like every
+// disabled filled button of the app (.primary in shared/page.scss).
+.ka-cta.mat-mdc-unelevated-button {
+  --mat-button-filled-container-shape: 22px;
+  --mat-button-filled-container-height: 44px;
+  --mat-button-filled-label-text-size: 15px;
+  --mat-button-filled-label-text-weight: 500;
+  --mat-button-filled-label-text-color: #fff;
+  --mat-button-filled-icon-spacing: 8px;
+
+  &:not(:disabled) {
+    background: var(--ka-login-gradient);
+  }
+}
+
 // "Wir sind für Sie da": a floating card instead of a full-width bottom sheet.
 .ka-sheet-panel {
   width: calc(100% - 34px);
@@ -144,7 +163,7 @@ body {
     max-width: none;
     margin-bottom: calc(59px + env(safe-area-inset-bottom));
     padding: 0;
-    border: 1px solid #e6e6e3;
+    border: 1px solid var(--ka-card-line);
     border-radius: 10px;
     box-shadow: var(--ka-shadow-card);
   }
@@ -214,7 +233,7 @@ html:has(app-assistant) .ka-sheet-backdrop {
   gap: 8px;
   padding: 0 10px;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 1.385;
   font-weight: 300;
   color: var(--ka-mid);
 
@@ -267,7 +286,7 @@ html:has(app-assistant) .ka-sheet-backdrop {
     max-height: calc(100dvh - 48px);
     margin-bottom: calc(17px + env(safe-area-inset-bottom));
     padding: 0;
-    border: 1px solid #e6e6e3;
+    border: 1px solid var(--ka-card-line);
     border-radius: 10px;
     box-shadow: var(--ka-shadow-card);
   }

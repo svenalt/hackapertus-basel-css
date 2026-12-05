@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { I18n } from '../../i18n/i18n';
 import { HelpSheet } from '../../shared/help-sheet/help-sheet';
+import { PRIVACY_URL } from './welcome';
 
 describe('Welcome', () => {
   beforeEach(() => {
@@ -38,6 +39,17 @@ describe('Welcome', () => {
       .click();
     expect(navigate).toHaveBeenCalledWith('/konto');
     localStorage.clear();
+  });
+
+  it('links the privacy statement in German, in English for the other languages', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    const el = harness.routeNativeElement as HTMLElement;
+    const hrefs = () => [...el.querySelectorAll('.legal a')].map((a) => a.getAttribute('href'));
+    expect(hrefs()).toEqual([PRIVACY_URL.de, PRIVACY_URL.de]);
+
+    TestBed.inject(I18n).lang.set('fr');
+    harness.fixture.detectChanges();
+    expect(hrefs()).toEqual([PRIVACY_URL.other, PRIVACY_URL.other]);
   });
 
   it('links to the registration', async () => {

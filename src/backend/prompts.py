@@ -71,15 +71,42 @@ DOCUMENT_SCHEMA = {
 # The whole reply when the person expects the voicebot to have a document and none came
 # with the question. The formats are those documents.py reads.
 SEND_DOCUMENT = {
-    "de": "Ich habe kein Dokument erhalten. Können Sie es hier im Chat zusammen mit Ihrer Frage noch einmal "
+    "de": "Ich habe kein Dokument erhalten. Können Sie es hier im Chat noch einmal "
     "schicken, als PDF, Word-Datei oder Foto? Oder nennen Sie mir einfach den Rechnungsbetrag und Ihre Franchise.",
-    "fr": "Je n'ai pas reçu de document. Pouvez-vous l'envoyer à nouveau ici dans le chat avec votre question, "
+    "fr": "Je n'ai pas reçu de document. Pouvez-vous l'envoyer à nouveau ici dans le chat, "
     "en PDF, en fichier Word ou en photo ? Ou indiquez-moi simplement le montant de la facture et votre franchise.",
-    "it": "Non ho ricevuto alcun documento. Può inviarlo di nuovo qui nella chat insieme alla sua domanda, come "
+    "it": "Non ho ricevuto alcun documento. Può inviarlo di nuovo qui nella chat, come "
     "PDF, file Word o foto? Oppure mi indichi semplicemente l'importo della fattura e la sua franchigia.",
-    "en": "I have not received a document. Can you send it again here in the chat together with your question, "
+    "en": "I have not received a document. Can you send it again here in the chat, "
     "as a PDF, a Word file or a photo? Or simply tell me the amount of the bill and your deductible.",
 }
+
+# The question of documents sent without one, when no question asked for them. Several
+# documents: the plural.
+EXPLAIN_DOCUMENT = {
+    "de": ("Bitte erklären Sie mir dieses Dokument.", "Bitte erklären Sie mir diese Dokumente."),
+    "fr": ("Pouvez-vous m'expliquer ce document ?", "Pouvez-vous m'expliquer ces documents ?"),
+    "it": ("Può spiegarmi questo documento?", "Può spiegarmi questi documenti?"),
+    "en": ("Please explain this document to me.", "Please explain these documents to me."),
+}
+
+
+def question_for_documents(history: Sequence[Turn], language: str, count: int = 1) -> str:
+    """The question that documents sent alone answer.
+
+    After SEND_DOCUMENT ("Ich habe kein Dokument erhalten ..."), the person's question
+    before it, which the documents were missing from; else a request to explain them.
+    """
+    if (
+        len(history) >= 2
+        and history[-1].role == "assistant"
+        and history[-2].role == "user"
+        and any(history[-1].text.rstrip().endswith(reply) for reply in SEND_DOCUMENT.values())
+    ):
+        return history[-2].text
+    one, several = EXPLAIN_DOCUMENT.get(language, EXPLAIN_DOCUMENT["de"])
+    return several if count > 1 else one
+
 
 SCOPE_SYSTEM = """\
 Du ordnest eine Frage an den Voicebot einer Schweizer Krankenversicherung einem Thema zu. \

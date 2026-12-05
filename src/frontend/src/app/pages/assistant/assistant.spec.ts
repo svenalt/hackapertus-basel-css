@@ -151,7 +151,7 @@ describe('Assistant', () => {
       harness.fixture.detectChanges();
       expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Grüezi! Eine Antwort.');
     });
-    expect(el.querySelector('.ai .avatar app-salus-glyph')).not.toBeNull();
+    expect(el.querySelector('.ai .avatar img')?.getAttribute('src')).toBe('salus.svg');
 
     // Salus greets only in its first reply.
     leftButton(el).click();
@@ -465,12 +465,15 @@ describe('Assistant', () => {
     expect(el.querySelector('.ai .bubble.bot p')?.textContent).toContain('Eine Antwort.');
   });
 
-  it('offers a hands-free conversation in the header and on the empty screen', async () => {
+  it('offers a hands-free conversation in the dock only', async () => {
     const { el } = await open();
-    expect(el.querySelector('.header .call-start')?.getAttribute('aria-label')).toBe(
+    expect(el.querySelector('.header .call-start')).toBeNull();
+    expect(el.querySelector('.header .sound')).toBeNull();
+    expect(el.querySelector('.call-dock')?.getAttribute('aria-label')).toBe(
       'Gespräch starten',
     );
-    expect(el.querySelector('.empty .call-pill')?.textContent).toContain('Gespräch starten');
+    expect(el.querySelector('.empty .call-pill')).toBeNull();
+    expect(el.querySelector('.empty img.hero')?.getAttribute('src')).toBe('salus.svg');
   });
 
   async function switchToText(harness: RouterTestingHarness, el: HTMLElement) {
@@ -507,15 +510,107 @@ describe('Assistant', () => {
     input.dispatchEvent(new Event('change'));
   }
 
-  it('offers attaching next to the microphone', async () => {
-    const { harness, el } = await open();
-    expect(rightButton(el).getAttribute('aria-label')).toBe('Dokument oder Foto hinzufügen');
+  it('offers a conversation next to the microphone, with a phone', async () => {
+    const { el } = await open();
+    expect(rightButton(el).getAttribute('aria-label')).toBe('Gespräch starten');
+    expect(rightButton(el).textContent).toContain('call');
+    expect(el.querySelector('.controls')?.textContent).toContain('Gespräch');
+    expect(el.querySelector('.controls')?.textContent).not.toContain('Datei');
+  });
 
-    pick(el, 'input[type=file][multiple]', [
-      new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }),
-    ]);
+  it('offers adding a file to a recording under review', async () => {
+    const { harness, el } = await open();
+    const chat = harness.routeDebugElement!.componentInstance as {
+      rec: { set(state: string): void };
+      review: { set(clip: object): void };
+    };
+    chat.review.set({ blob: new Blob(['x']), url: 'blob:x', durationMs: 4000, levels: [] });
+    chat.rec.set('review');
+    await harness.fixture.whenStable();
+    expect(rightButton(el).getAttribute('aria-label')).toBe('Dokument oder Foto hinzufügen');
+    expect(el.querySelector('.controls')?.textContent).toContain('Datei');
+    expect(el.querySelector('.controls')?.textContent).not.toContain('Gespräch');
+  });
+
+  it('sends files waiting while speaking without a question', async () => {
+    const { harness, el } = await open();
+    const file = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' });
+    pick(el, 'input[type=file][multiple]', [file]);
     await harness.fixture.whenStable();
     expect(el.querySelector('.dock .pending-files')?.textContent).toContain('a.pdf');
+
+    el.querySelector<HTMLButtonElement>('.dock .send-files')!.click();
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenCalledWith({ text: '', files: [file] }, expect.anything());
+    expect(el.querySelector('.dock .pending-files')).toBeNull();
+    expect(el.querySelector('.sent-files')?.textContent).toContain('a.pdf');
+  });
+
+  it('offers sending the missing document below the answer that asks for it, and sends it at once', async () => {
+    api.ask.mockResolvedValueOnce({
+      transcript: 'Was zahle ich bei der Rechnung, die ich geschickt habe?',
+      answer: 'Ich habe kein Dokument erhalten.',
+      sources: [],
+      offerHotline: false,
+      turnId: 'turn-1',
+      askDocument: true,
+    });
+    const { harness, el } = await open();
+    await switchToText(harness, el);
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Was zahle ich bei der Rechnung, die ich geschickt habe?';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('.offer-document')).not.toBeNull();
+    });
+    const offer = el.querySelector('.offer-document')!;
+    expect(offer.textContent).toContain('Dokument hochladen');
+    expect(offer.textContent).toContain('Foto aufnehmen');
+    expect(offer.textContent).not.toContain('Meine Dokumente'); // logged out
+
+    const picker = el.querySelector<HTMLInputElement>('input[type=file][multiple]')!;
+    const click = vi.spyOn(picker, 'click').mockImplementation(() => {});
+    offer.querySelector<HTMLButtonElement>('button')!.click();
+    expect(click).toHaveBeenCalled();
+    const file = new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' });
+    pick(el, 'input[type=file][multiple]', [file]);
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenLastCalledWith({ text: '', files: [file] }, expect.anything());
+    expect(el.querySelector('.offer-document')).toBeNull();
+    expect(el.querySelector('.pending-files')).toBeNull();
+  });
+
+  it('keeps files picked by hand waiting after an offer was left unused', async () => {
+    api.ask.mockResolvedValueOnce({
+      transcript: 'Frage',
+      answer: 'Ich habe kein Dokument erhalten.',
+      sources: [],
+      offerHotline: false,
+      askDocument: true,
+    });
+    const { harness, el } = await open();
+    await switchToText(harness, el);
+    const input = el.querySelector<HTMLInputElement>('#ka-draft')!;
+    input.value = 'Frage';
+    input.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.send')!.click();
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(el.querySelector('.offer-document')).not.toBeNull();
+    });
+    const camera = el.querySelector<HTMLInputElement>('input[capture]')!;
+    vi.spyOn(camera, 'click').mockImplementation(() => {});
+    // The camera from the offer, cancelled; then the camera in the text field.
+    el.querySelectorAll<HTMLButtonElement>('.offer-document button')[1].click();
+    el.querySelector<HTMLButtonElement>('.field .field-btn')!.click();
+    pick(el, 'input[capture]', [new File(['x'], 'image.jpg', { type: 'image/jpeg' })]);
+    await harness.fixture.whenStable();
+    expect(api.ask).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('.pending-files')?.textContent).toContain('Foto 1');
   });
 
   it('refuses other file types and too large files, naming the file and the reason', async () => {
@@ -856,19 +951,30 @@ describe('Assistant', () => {
     expect(el.querySelector('.ka-rating')).toBeNull();
   });
 
-  it('leaves from text input with one tap on the back arrow', async () => {
+  it('goes back from text input to voice first, then leaves', async () => {
     const { harness, el } = await open();
+    const router = TestBed.inject(Router);
+    const start = router.url;
     await switchToText(harness, el);
     el.querySelector<HTMLButtonElement>('button.back')!.click();
     await harness.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/');
+    expect(router.url).toBe(start);
+    expect(el.querySelector('#ka-draft')).toBeNull();
+    expect(el.querySelector('.dock .big-mic')).not.toBeNull();
+
+    el.querySelector<HTMLButtonElement>('button.back')!.click();
+    await harness.fixture.whenStable();
+    expect(router.url).toBe('/');
   });
 
-  it('lets a browser back press in text input leave the page', async () => {
+  it('lets a browser back press in text input return to voice first', async () => {
     const { harness, el } = await open();
+    const router = TestBed.inject(Router);
     await switchToText(harness, el);
-    const left = await TestBed.inject(Router).navigateByUrl('/');
-    expect(left).toBe(true);
+    expect(await router.navigateByUrl('/')).toBe(false);
+    await harness.fixture.whenStable();
+    expect(el.querySelector('#ka-draft')).toBeNull();
+    expect(await router.navigateByUrl('/')).toBe(true);
   });
 
   it('leaves to the login screen when there is nothing to step back from', async () => {

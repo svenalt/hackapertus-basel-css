@@ -12,7 +12,7 @@
   </section>
 
   <footer class="legal">
-    <a href="#" (click)="$event.preventDefault()">{{ t('welcome.privacy') }}</a>
-    <a href="#" (click)="$event.preventDefault()">{{ t('welcome.cookies') }}</a>
+    <a [href]="privacyUrl()" target="_blank" rel="noopener noreferrer">{{ t('welcome.privacy') }}</a>
+    <a [href]="privacyUrl()" target="_blank" rel="noopener noreferrer">{{ t('welcome.cookies') }}</a>
   </footer>
 </main>

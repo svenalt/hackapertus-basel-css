@@ -92,7 +92,7 @@ CSS_APP_BACKEND=claude uv run --extra claude uvicorn app:app --reload --port 800
 
 ## `POST /ask`
 
-Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
+Form fields (`multipart/form-data`; send exactly one of `text` or `audio`, or only documents):
 
 | Field | Required | Meaning |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ Form fields (`multipart/form-data`; send exactly one of `text` or `audio`):
 | `language` | yes | `de`, `fr`, `it` or `en`: the user's app language. Speech recognition expects this language and gets its vocabulary prompt. The answer comes in the language of the question; the app language decides when the question does not show it ("300") |
 | `session_id` | no | Random id per conversation, e.g. `crypto.randomUUID()`, max. 100 characters. Only ties the log lines of a conversation together; it identifies no person and nothing is stored under it |
 | `history` | no | The earlier turns of the conversation as a JSON array, oldest first: `[{"role": "user", "text": "..."}, {"role": "assistant", "text": "..."}]`. Each text max. 2000 characters; the latest 10 turns are used |
-| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Can come several times, together with `document_id` at most 10 per question (`MAX_DOCUMENTS`); the answer is about all of them (see [Several documents](#several-documents)). Only together with `text` or `audio` |
+| `document` | no | A PDF, a Word document (.docx) or a photo (JPEG, PNG, HEIC/HEIF, DNG, WebP) the question is about, such as a bill, max. 30 MB. Can come several times, together with `document_id` at most 10 per question (`MAX_DOCUMENTS`); the answer is about all of them (see [Several documents](#several-documents)). Without `text` and `audio`, the documents answer the question before, when the voicebot replied that a document was missing (`guardrails` `missing_document`); otherwise they are explained (`prompts.question_for_documents`) |
 | `chat_id` | no | Logged in: the stored chat to continue, max. 100 characters; a new id starts a chat. The earlier turns then come from the chat, not from `history` |
 | `document_id` | no | Logged in: one of the user's documents (`GET /documents`) the question is about; can come several times, and along with `document` (the stored ones count first). The text read when it arrived is used again and the document is not stored twice; another user's id answers 404, without a login 401 |
 
@@ -118,6 +118,7 @@ curl -F language=de -F text="Was muss ich davon selber zahlen?" -F document=@rec
   "turn_id": "3f600253-04d2-45d6-ae88-c4553a3c879c",
   "input_type": "audio",
   "transcript": {"text": "Guten Tag, ich rufe an, weil ...", "language": "de"},
+  "question": "Guten Tag, ich rufe an, weil ...",
   "answer": {
     "text": "...",
     "type": "answer",
@@ -166,7 +167,9 @@ The frontend can ignore it. The evaluation
 against its judge.
 
 `turn_id` is a random id of this answer. The frontend sends it back with a
-rating ([`POST /feedback`](#post-feedback)). `answer.topic` is what the scope
+rating ([`POST /feedback`](#post-feedback)). `question` is the question that
+was answered: the text, the transcript, or for documents sent alone the
+question they answer; the frontend keeps it in its history. `answer.topic` is what the scope
 step took the question to be about (see
 [Questions outside the knowledge base](#questions-outside-the-knowledge-base)):
 `kostenbeteiligung`, `praemien`, `medizinisch`, `persoenlich`, `kein_anliegen`,
@@ -187,7 +190,7 @@ first); `document` is its first entry. `timings` then also has `document_seconds
 Errors, each with a `detail` field: `401` wrong or missing API key, `413` audio
 or document too large, or too many documents, `415` document in a format that is not read (also the
 old Word format .doc and a Word document with a password), `422`
-invalid input (no `language`, both or neither of `text` and `audio`, invalid
+invalid input (no `language`, both of `text` and `audio`, or neither of them and no document, invalid
 `history`, undecodable audio, no speech recognised, damaged document,
 password-protected PDF, no text found in the document), `502` speech-to-text
 service or language model unreachable or without usable output, or reading a

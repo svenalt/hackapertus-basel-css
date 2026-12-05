@@ -31,6 +31,8 @@ function fakeBackend(
     next_step?: string | null;
     uncertainty?: string | null;
     preview?: string[];
+    /** The question the backend answered, when it differs from what was sent. */
+    question?: string;
   }[],
 ) {
   const sent: Record<string, FormDataEntryValue>[] & { forms?: FormData[] } = [];
@@ -51,6 +53,7 @@ function fakeBackend(
           turn_id: `turn-${sent.length}`,
           input_type: transcript ? 'audio' : 'text',
           transcript,
+          question: next.question ?? null,
           answer: {
             text: next.text,
             type: next.type ?? 'answer',
@@ -90,6 +93,8 @@ describe('AssistantApi', () => {
       offerHotline: false,
       language: 'de',
       turnId: 'turn-1',
+      askDocument: false,
+      question: 'Was ist eine Franchise?',
     });
     expect(sent[0]['text']).toBe('Was ist eine Franchise?');
     expect(sent[0]['language']).toBe('de');
@@ -109,6 +114,26 @@ describe('AssistantApi', () => {
       { role: 'assistant', text: 'Wie hoch ist Ihre Franchise?' },
     ]);
     expect(sent[1]['session_id']).toBe(sent[0]['session_id']);
+  });
+
+  it('keeps the question the backend answered for documents sent alone', async () => {
+    const asked = 'Wie viel zahle ich bei der Rechnung, die ich geschickt habe?';
+    const sent = fakeBackend([
+      { text: 'Ich habe kein Dokument erhalten.', type: 'clarify', guardrails: ['missing_document'] },
+      { text: 'Sie zahlen 30 Franken.', question: asked },
+      { text: 'Gern.' },
+    ]);
+    const first = await api.ask({ text: asked });
+    expect(first.askDocument).toBe(true);
+    const file = new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' });
+    await api.ask({ text: '', files: [file] });
+    await api.ask({ text: 'Danke' });
+    expect(JSON.parse(sent[2]['history'] as string)).toEqual([
+      { role: 'user', text: asked },
+      { role: 'assistant', text: 'Ich habe kein Dokument erhalten.' },
+      { role: 'user', text: asked },
+      { role: 'assistant', text: 'Sie zahlen 30 Franken.' },
+    ]);
   });
 
   it('sends a recording as audio and shows what the backend understood', async () => {
