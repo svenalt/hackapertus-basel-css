@@ -23,7 +23,7 @@ export interface Reply {
   answer: string;
   /** The pages the answer rests on, each once; empty for an answer without sources. */
   sources: SourceLink[];
-  /** Offer the 24/7 medical advice line below the answer. */
+  /** Offer the 24/7 medical advice line below the answer: only for the medical handover. */
   offerHotline: boolean;
   /** What the person can do next, e.g. whom to call; shown below the answer. */
   nextStep?: string;
@@ -93,6 +93,8 @@ interface AskResponse {
   answer: {
     text: string;
     type: 'answer' | 'clarify' | 'refuse' | 'refer';
+    /** The checks in the backend that changed the answer; "medical_referral" for a medical question. */
+    guardrails?: string[];
     language: string;
     sources?: { topic?: string | null; publisher?: string | null; url?: string | null }[];
     next_step?: string | null;
@@ -211,8 +213,9 @@ export class AssistantApi {
       transcript: asked,
       answer: answer.text,
       sources: sourceLinks(answer),
-      // A handover (type "refer"), such as the demo's medical question, offers the hotline.
-      offerHotline: answer.type === 'refer',
+      // Only the medical handover offers the medical advice line, not every handover
+      // (type "refer"): a question outside the knowledge base goes to the customer service.
+      offerHotline: answer.guardrails?.includes('medical_referral') ?? false,
       nextStep: answer.next_step?.trim() || undefined,
       uncertainty: answer.uncertainty?.trim() || undefined,
       turnId: turn_id,
