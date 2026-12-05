@@ -14,18 +14,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import { I18n, MessageKey } from '../../i18n/i18n';
+import { I18n, LANGUAGE_NAMES, MessageKey } from '../../i18n/i18n';
 import { ApiError, Auth, Language } from '../../shared/auth';
 import { showToast } from '../../shared/toast';
 import { MIN_PASSWORD } from '../register/register';
-
-/** Each language in its own name, as language pickers show them. */
-export const LANGUAGE_NAMES: Record<Language, string> = {
-  de: 'Deutsch',
-  fr: 'Français',
-  it: 'Italiano',
-  en: 'English',
-};
 
 function samePasswords(group: AbstractControl): ValidationErrors | null {
   const { newPassword, repeat } = group.value as { newPassword: string; repeat: string };
