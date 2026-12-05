@@ -88,6 +88,7 @@ describe('AssistantApi', () => {
       answer: 'Die Franchise ist ...',
       sources: [],
       offerHotline: false,
+      language: 'de',
       turnId: 'turn-1',
     });
     expect(sent[0]['text']).toBe('Was ist eine Franchise?');

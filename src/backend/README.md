@@ -204,7 +204,7 @@ per line, each an event ([schemas.py](schemas.py), `AskEvent`).
 | `event` | Other fields | When |
 | --- | --- | --- |
 | `transcript` | `transcript`, as in the response of `POST /ask` | Once the speech is recognised; only for `audio` |
-| `text` | `text`: the next sentences of the answer, to append to those before | While the model writes the answer; not at all, once or several times |
+| `text` | `text`: the next sentences of the answer, to append to those before; `language`: the language the answer is written in (`de`, `fr`, `it`, `en`), which the app greets in | While the model writes the answer; not at all, once or several times |
 | `answer` | `response`: the whole response of `POST /ask` | Last event |
 | `error` | `status`, `detail`: what `POST /ask` would have answered with | Last event, in place of `answer`, when a step failed |
 
@@ -213,8 +213,8 @@ curl -N -F language=de -F text="Was ist der Unterschied zwischen Franchise und S
 ```
 
 ```json
-{"event":"text","text":"Die Franchise ist ein fester Jahresbetrag, den Sie selbst tragen."}
-{"event":"text","text":" Der Selbstbehalt ist ein Prozentsatz von 10 % auf den Kosten darüber."}
+{"event":"text","text":"Die Franchise ist ein fester Jahresbetrag, den Sie selbst tragen.","language":"de"}
+{"event":"text","text":" Der Selbstbehalt ist ein Prozentsatz von 10 % auf den Kosten darüber.","language":"de"}
 {"event":"answer","response":{"turn_id":"...","input_type":"text","transcript":null,"document":null,"answer":{"text":"Die Franchise ist ein fester Jahresbetrag, den Sie selbst tragen. Der Selbstbehalt ist ein Prozentsatz von 10 % auf den Kosten darüber. Quelle: Bundesamt für Gesundheit.","type":"answer","...":"..."},"timings":{"first_text_seconds":5.9,"answer_seconds":11.7,"total_seconds":11.7}}}
 ```
 

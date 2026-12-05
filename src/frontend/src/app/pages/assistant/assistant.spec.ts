@@ -710,6 +710,37 @@ describe('Assistant', () => {
     });
   });
 
+  it('greets in the language of the answer, which follows the question, not the app', async () => {
+    TestBed.inject(I18n).lang.set('en');
+    api.ask.mockImplementationOnce(async (_question, progress) => {
+      progress?.text?.('Eine Antwort.', 'de');
+      return { transcript: 'Was ist eine Franchise?', answer: 'Eine Antwort.', sources: [], offerHotline: false, language: 'de' };
+    });
+    const { harness, el } = await open();
+    await ask(harness, el, 'Was ist eine Franchise?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)[0]).toMatch(/^Grüezi! Eine Antwort\./);
+    });
+  });
+
+  it('greets in the language of a finished answer that came without a preview', async () => {
+    TestBed.inject(I18n).lang.set('en');
+    api.ask.mockResolvedValueOnce({
+      transcript: 'Che cos’è la franchigia?',
+      answer: 'Una risposta.',
+      sources: [],
+      offerHotline: false,
+      language: 'it',
+    });
+    const { harness, el } = await open();
+    await ask(harness, el, 'Che cos’è la franchigia?');
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(answers(el)[0]).toMatch(/^Buongiorno! Una risposta\./);
+    });
+  });
+
   it('does not greet in front of an error, and greets the next answer instead', async () => {
     api.ask.mockRejectedValueOnce(new Error('POST /ask failed with 502'));
     const { harness, el } = await open();

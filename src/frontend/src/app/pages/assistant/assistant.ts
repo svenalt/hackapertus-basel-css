@@ -303,7 +303,8 @@ export class Assistant implements OnDestroy {
   private readonly api = inject(AssistantApi);
   protected readonly auth = inject(Auth);
   private readonly speech = inject(SpeechApi);
-  protected readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   protected readonly recorder = inject(Recorder);
   protected readonly conversation = inject(Conversation);
   protected readonly cues = inject(Cues);
@@ -878,9 +879,9 @@ export class Assistant implements OnDestroy {
   /** The first reply has been given, with its greeting. */
   private greeted = false;
 
-  /** What Salus says first, in the language of the app: "Grüezi! ". */
-  private greeting(): string {
-    return `${this.t('chat.greeting')} `;
+  /** What Salus says first, in the language of its answer (else the app's): "Grüezi! ". */
+  private greeting(language?: string): string {
+    return `${this.i18n.tIn(language, 'chat.greeting')} `;
   }
 
   /**
@@ -919,8 +920,8 @@ export class Assistant implements OnDestroy {
 
     // Salus greets once, at the start of its first reply: the one whose text comes first.
     let greeting: string | undefined;
-    const greet = () => {
-      greeting ??= this.greeted ? '' : this.greeting();
+    const greet = (language?: string) => {
+      greeting ??= this.greeted ? '' : this.greeting(language);
       this.greeted = true;
       return greeting;
     };
@@ -930,10 +931,10 @@ export class Assistant implements OnDestroy {
     try {
       reply = await this.api.ask(question, {
         transcript: (text) => this.showTranscript(voiceId, text),
-        text: (piece) => {
+        text: (piece, language) => {
           if (this.destroyed) return;
           preview += piece;
-          const text = greet() + preview;
+          const text = greet(language) + preview;
           this.updateMessage(aiId, (m) =>
             m.kind === 'ai' ? { ...m, working: false, streaming: true, text } : m,
           );
@@ -948,7 +949,7 @@ export class Assistant implements OnDestroy {
     this.showTranscript(voiceId, reply.transcript);
     // An error is not greeted: the greeting waits for the next answer that works.
     if (failed && greeting) this.greeted = false;
-    const text = failed ? reply.answer : greet() + reply.answer;
+    const text = failed ? reply.answer : greet(reply.language) + reply.answer;
     this.updateMessage(aiId, (m) => ({
       kind: 'ai',
       id: aiId,
@@ -1043,15 +1044,18 @@ export class Assistant implements OnDestroy {
       { kind: 'ai', id: aiId, working: true, text: '', shown: 0, hotline: false, sources: [] },
     ]);
     this.startWorking();
-    // Salus greets once, at the start of its first reply, in the chat and aloud; a turn
-    // taken back before anything was said leaves the greeting for the next one.
-    const greeting = this.greeted ? '' : this.greeting();
+    // Salus greets once, at the start of its first reply, in the chat and aloud, in the
+    // language of the answer; a turn taken back before anything was said leaves the
+    // greeting for the next one.
+    let greeting: string | undefined;
+    const greetIn = (language?: string) => (greeting ??= this.greeted ? '' : this.greeting(language));
     let said = '';
     const say = (text: string) => {
       for (const part of sentencesOf(text)) {
+        const first = said ? '' : greetIn();
         this.greeted = true;
-        sentence(said ? part : greeting + part);
-        said = said ? `${said} ${part}` : greeting + part;
+        sentence(first + part);
+        said = said ? `${said} ${part}` : first + part;
       }
     };
     const show = (patch: Partial<AiMessage>) => {
@@ -1069,10 +1073,10 @@ export class Assistant implements OnDestroy {
           transcript: (text) => {
             if (!signal.aborted) this.showTranscript(voiceId, text);
           },
-          text: (piece) => {
+          text: (piece, language) => {
             if (this.destroyed) return;
             preview += piece;
-            show({ working: false, streaming: true, text: greeting + preview.trimStart() });
+            show({ working: false, streaming: true, text: greetIn(language) + preview.trimStart() });
             say(piece);
           },
         },
@@ -1104,7 +1108,7 @@ export class Assistant implements OnDestroy {
       return null;
     }
     this.showTranscript(voiceId, reply.transcript);
-    const text = failed ? reply.answer : greeting + reply.answer;
+    const text = failed ? reply.answer : greetIn(reply.language) + reply.answer;
     if (!failed) this.greeted = true;
     const rest = restAfter(text, said);
     if (rest !== null) say(rest);

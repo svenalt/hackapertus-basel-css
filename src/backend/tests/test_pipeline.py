@@ -365,9 +365,12 @@ def test_answer_language_is_that_of_the_question_and_the_app_language_is_a_hint(
     assert "APP-SPRACHE: de" in calls[0]["user"]
 
 
+FRENCH_QUESTION = "Qu'est-ce que la franchise et est-ce que je dois la payer ?"
+
+
 def test_sources_come_from_the_knowledge_base_in_the_question_language(kb, monkeypatch):
     fake_llm(monkeypatch, reply("La quote-part…", ["selbstbehalt", "selbstbehalt", "unfall"], sprache="fr"))
-    result = ask()
+    result = ask(FRENCH_QUESTION)
     assert [source.url for source in result.sources] == ["https://example.org/fr/selbstbehalt"]
     assert result.sources[0].title == "Selbstbehalt (KVV Art. 103)"
     assert result.sources[0].id == "selbstbehalt"  # what the evaluation compares with the entries a case requires
@@ -391,7 +394,7 @@ def test_answer_without_a_source_is_named_as_such(kb, monkeypatch):
 
 def test_answer_names_its_sources_and_each_source_its_publisher(kb, monkeypatch):
     fake_llm(monkeypatch, reply("La franchise est un montant annuel fixe.", ["franchise", "selbstbehalt"], sprache="fr"))
-    result = ask()
+    result = ask(FRENCH_QUESTION)
     # Both test entries link to example.org, which is named once; a host nobody is listed for names itself.
     assert result.text == "La franchise est un montant annuel fixe. Source : example.org."
     assert [source.publisher for source in result.sources] == ["example.org", "example.org"]
@@ -501,7 +504,21 @@ def test_text_null_of_a_clarifying_question_is_not_read_out(kb, monkeypatch):
 
 def test_clarifying_question_is_added_when_the_model_gives_none(kb, monkeypatch):
     fake_llm(monkeypatch, reply("Cela dépend de votre franchise.", antwortart="rueckfrage", sprache="fr"))
-    assert ask().text.endswith("combien avez-vous déjà payé vous-même cette année ?")
+    assert ask(FRENCH_QUESTION).text.endswith("combien avez-vous déjà payé vous-même cette année ?")
+
+
+def test_the_question_settles_the_language_the_model_reports(kb, monkeypatch):
+    # With APP-SPRACHE "en", the model answered a German question in German and reported "en":
+    # the sentence naming the sources came in English after a German text.
+    fake_llm(monkeypatch, reply("Die Franchise ist ein fester Jahresbetrag.", sprache="en"))
+    result = ask("Was ist der Unterschied zwischen Franchise und Selbstbehalt?", language="en")
+    assert result.language == "de"
+    assert result.text == "Die Franchise ist ein fester Jahresbetrag. Quelle: example.org."
+
+
+def test_a_reply_without_words_keeps_the_language_the_model_reports(kb, monkeypatch):
+    fake_llm(monkeypatch, reply("La franchise est un montant annuel fixe.", sprache="fr"), numbers())
+    assert ask("300", language="fr").language == "fr"
 
 
 def test_invented_number_twice_in_an_answer_becomes_a_handover(kb, monkeypatch):
@@ -1500,13 +1517,26 @@ def streamed(text: str, antwortart="erklaeren", quellen='["franchise"]') -> list
 TWO_SENTENCES = "Die Franchise ist ein fester Jahresbetrag. Danach folgt der Selbstbehalt."
 
 
+def pieces(shown: list):
+    """A preview callback that keeps the pieces of text; the language comes with each one."""
+    return lambda piece, language: shown.append(piece)
+
+
 def test_preview_hands_on_each_sentence_once_it_is_complete(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
     shown = []
-    result = ask(preview=shown.append)
+    result = ask(preview=pieces(shown))
     assert shown == ["Die Franchise ist ein fester Jahresbetrag.", " Danach folgt der Selbstbehalt."]
     assert result.text == TWO_SENTENCES + SOURCE  # what was handed on is the start of the answer
     assert result.guardrails == []
+
+
+def test_preview_says_which_language_the_answer_is_in(kb, monkeypatch):
+    # The app greets in that language before the answer has ended (assistant.ts).
+    streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
+    languages = []
+    ask(preview=lambda piece, language: languages.append(language))
+    assert languages == ["de", "de"]
 
 
 # The phone call asks for the short spoken format (spoken=True): the answer type and the
@@ -1540,7 +1570,7 @@ def test_spoken_answer_asks_for_the_short_format(kb, monkeypatch):
 def test_spoken_answer_is_previewed_and_checked_like_any_other(kb, monkeypatch):
     streaming_gateway(monkeypatch, spoken_streamed(TWO_SENTENCES))
     shown = []
-    result = ask_spoken(shown.append)
+    result = ask_spoken(pieces(shown))
     assert shown == ["Die Franchise ist ein fester Jahresbetrag.", " Danach folgt der Selbstbehalt."]
     assert result.text == TWO_SENTENCES + SOURCE
     assert [source.id for source in result.sources] == ["franchise"]
@@ -1556,14 +1586,14 @@ def test_spoken_answer_without_a_source_is_handed_over(kb, monkeypatch):
 
 def test_answer_is_the_same_with_and_without_a_preview(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(TWO_SENTENCES))
-    assert ask(preview=lambda piece: None) == ask()
+    assert ask(preview=lambda piece, language: None) == ask()
 
 
 def test_preview_comes_before_the_answer_call_has_ended(kb, monkeypatch):
     pieces = streamed(TWO_SENTENCES)
     _, read = streaming_gateway(monkeypatch, pieces)
     read_at = []
-    ask(preview=lambda piece: read_at.append(len(read)))
+    ask(preview=lambda piece, language: read_at.append(len(read)))
     assert read_at[0] < read_at[1] < len(pieces)
 
 
@@ -1572,7 +1602,7 @@ def test_preview_decodes_what_the_model_escaped(kb, monkeypatch, dash, size):
     text = 'Die Franchise heisst auch "Jahresfranchise".\nSie gilt pro Kalenderjahr – für alle.'
     streaming_gateway(monkeypatch, in_pieces("".join(streamed(text)).replace("–", dash), size))
     shown = []
-    result = ask(preview=shown.append)
+    result = ask(preview=pieces(shown))
     assert "".join(shown) == text
     assert result.text.startswith(text)
 
@@ -1589,7 +1619,7 @@ def test_preview_ends_at_the_first_sentence_that_fails_a_check(kb, monkeypatch, 
     first = "Die Franchise ist ein fester Jahresbetrag."
     streaming_gateway(monkeypatch, streamed(f"{first} {second} Der Selbstbehalt folgt danach."))
     shown = []
-    result = ask("Was ist die Franchise? Es gibt eine von 2500 Franken.", preview=shown.append)
+    result = ask("Was ist die Franchise? Es gibt eine von 2500 Franken.", preview=pieces(shown))
     assert shown == [first]
     assert result.guardrails  # the check stepped in on the finished answer as before
     assert second not in result.text
@@ -1598,7 +1628,7 @@ def test_preview_ends_at_the_first_sentence_that_fails_a_check(kb, monkeypatch, 
 def test_no_preview_of_a_reply_to_a_request_for_a_recommendation(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed("Das hängt von Ihren Gesundheitskosten ab. Mehr dazu weiss der Kundenservice.", "keine_empfehlung"))
     shown = []
-    assert ask(QUESTION_7, preview=shown.append).type == "refuse"
+    assert ask(QUESTION_7, preview=pieces(shown)).type == "refuse"
     assert shown == []
 
 
@@ -1606,14 +1636,14 @@ def test_no_preview_with_a_bill(kb, monkeypatch):
     text = "Wie viel Franchise ist dieses Jahr schon angerechnet?"
     numbers_then_stream(monkeypatch, numbers(1000, 300), answer_pieces(f"Dazu fehlt mir eine Angabe. {text}", "rueckfrage"))
     shown = []
-    assert ask(QUESTION_2, preview=shown.append).type == "clarify"
+    assert ask(QUESTION_2, preview=pieces(shown)).type == "clarify"
     assert shown == []
 
 
 def test_no_preview_of_the_word_that_stands_for_the_calculation_steps(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(explanation.MARKER))
     shown = []
-    ask(preview=shown.append)
+    ask(preview=pieces(shown))
     assert shown == []
 
 
@@ -1629,7 +1659,7 @@ def test_preview_does_not_go_on_with_a_second_draft(kb, monkeypatch):
 
     monkeypatch.setattr(llm, "_stream", stream)  # the gateway call lives in llm.py
     shown = []
-    result = ask(preview=shown.append)
+    result = ask(preview=pieces(shown))
     assert result.guardrails == ["invented_numbers_rewritten"]
     assert "".join(shown) == TWO_SENTENCES  # of the first draft; the answer is the second and replaces it
     assert result.text == "Die Franchise zahlen Sie selbst. Danach folgt der Selbstbehalt." + SOURCE
@@ -1638,7 +1668,7 @@ def test_preview_does_not_go_on_with_a_second_draft(kb, monkeypatch):
 def test_answer_without_a_source_replaces_what_was_handed_on(kb, monkeypatch):
     streaming_gateway(monkeypatch, streamed(TWO_SENTENCES, quellen="[]"))
     shown = []
-    result = ask(preview=shown.append)
+    result = ask(preview=pieces(shown))
     assert result.guardrails == ["no_source"]
     assert shown and not result.text.startswith("".join(shown))
 

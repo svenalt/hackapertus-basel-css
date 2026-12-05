@@ -31,6 +31,8 @@ export interface Reply {
   sources: SourceLink[];
   /** Offer the 24/7 medical advice line below the answer: only for the medical handover. */
   offerHotline: boolean;
+  /** The language the answer is written in (de, fr, it, en); it follows the question, not the app. */
+  language?: string;
   /** What the person can do next, e.g. whom to call; shown below the answer. */
   nextStep?: string;
   /**
@@ -49,9 +51,10 @@ export interface Progress {
   /**
    * The next sentences of the answer while it is written, to append to those before.
    * A preview: when the answer that comes back does not start with them, a check in
-   * the backend changed the text, and the answer takes their place.
+   * the backend changed the text, and the answer takes their place. language is the
+   * language the answer is written in (de, fr, it, en), when the backend sends it.
    */
-  text?(piece: string): void;
+  text?(piece: string, language?: string): void;
 }
 
 /** How a question is asked: in the hands-free conversation, or typed and recorded in the chat. */
@@ -113,7 +116,7 @@ interface AskResponse {
 /** One line of the POST /ask/stream response (src/backend/schemas.py AskEvent). */
 type AskEvent =
   | { event: 'transcript'; transcript: { text: string } }
-  | { event: 'text'; text: string }
+  | { event: 'text'; text: string; language?: string | null }
   | { event: 'answer'; response: AskResponse }
   | { event: 'error'; status: number; detail: string };
 
@@ -219,7 +222,7 @@ export class AssistantApi {
     let result: AskResponse | undefined;
     for await (const event of eventsOf(response)) {
       if (event.event === 'transcript') progress.transcript?.(event.transcript.text);
-      else if (event.event === 'text') progress.text?.(event.text);
+      else if (event.event === 'text') progress.text?.(event.text, event.language ?? undefined);
       else if (event.event === 'answer') result = event.response;
       else if (event.event === 'error') {
         // A step failed after the response had begun (speech to text, document, model).
@@ -237,6 +240,7 @@ export class AssistantApi {
       // Only the medical handover offers the medical advice line, not every handover
       // (type "refer"): a question outside the knowledge base goes to the customer service.
       offerHotline: answer.guardrails?.includes('medical_referral') ?? false,
+      language: answer.language,
       nextStep: answer.next_step?.trim() || undefined,
       uncertainty: answer.uncertainty?.trim() || undefined,
       turnId: turn_id,

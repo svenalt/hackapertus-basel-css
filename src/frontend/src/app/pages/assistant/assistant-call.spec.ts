@@ -115,6 +115,22 @@ describe('Assistant in a call', () => {
     expect(el.querySelector('.ai .ka-rating')).not.toBeNull();
   });
 
+  it('greets aloud in the language of the answer', async () => {
+    ask.mockImplementationOnce(async (_question: Question, progress: Progress) => {
+      progress.text?.('Entre 300 et 2500 francs.', 'fr');
+      return {
+        transcript: 'Combien coûte la franchise ?',
+        answer: 'Entre 300 et 2500 francs.',
+        sources: [],
+        offerHotline: false,
+        language: 'fr',
+      };
+    });
+    await inCall();
+    vad.say();
+    await vi.waitFor(() => expect(spoken()).toContain('Bonjour! Entre 300 et 2500 francs.'));
+  });
+
   it('reads an error out without a greeting, and greets the next answer', async () => {
     ask.mockRejectedValueOnce(new Error('POST /ask/stream failed with 502'));
     const { harness, el } = await inCall();

@@ -42,6 +42,10 @@ export class I18n {
       ? text.replace(/\{(\w+)\}/g, (match, name: string) => `${params[name] ?? match}`)
       : text;
   };
+
+  /** The message for key in another language, such as the one an answer is written in; the current one if the app has no such language. */
+  readonly tIn = (lang: string | null | undefined, key: MessageKey): string =>
+    MESSAGES[isLang(lang) ? lang : this.lang()][key];
 }
 
 const isLang = (value: string | null | undefined): value is Lang => LANGS.includes(value as Lang);

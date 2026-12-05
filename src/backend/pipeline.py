@@ -433,9 +433,10 @@ class _Preview:
     finished answer as before, which then also takes the place of the preview.
     """
 
-    def __init__(self, send: Callable[[str], None], known: str) -> None:
+    def __init__(self, send: Callable[[str, str | None], None], known: str, language: str | None = None) -> None:
         self.send = send
         self.known = known  # where a number may come from, next to the knowledge base
+        self.language = language  # of the question, if its words settle it; else the model's field
         self.sent = ""
         self.ended = False
 
@@ -477,7 +478,7 @@ class _Preview:
                 self.ended = True
                 return
         self.sent = text[:end]
-        self.send(new)
+        self.send(new, self.language or fields.get("sprache"))
 
 
 def _question_asked(history: Sequence[Turn]) -> str | None:
@@ -693,7 +694,7 @@ async def answer(
     session_id: str | None,
     history: Sequence[Turn] = (),
     document: DocumentText | str | None = None,
-    preview: Callable[[str], None] | None = None,
+    preview: Callable[[str, str | None], None] | None = None,
     spoken: bool = False,
     documents: Sequence[DocumentText | str] = (),
 ) -> Answer:
@@ -717,7 +718,7 @@ async def answer(
     in the current question is calculated instead.
 
     preview gets the text of the answer in pieces while the model writes it
-    (_Preview). The pieces, put together, are the start of the text that comes
+    (_Preview), each with the language of the answer (the model writes it first). The pieces, put together, are the start of the text that comes
     back, unless a check changed the text after they were handed on: what comes
     back is the answer. No pieces come for a fixed reply, for calculation steps
     (both are there at once) and with CSS_APP_BACKEND=claude.
@@ -772,6 +773,10 @@ async def answer(
     scope = None if document or several else asyncio.create_task(_out_of_scope(question, history, language, model, session_id))
     stated = [turn.text for turn in history if turn.role == "user"] + [question]
     own = "\n".join(stated)  # the person's own words
+    # The language of the answer: the question's, where its words settle it. With APP-SPRACHE "en"
+    # the model wrote a German question's answer in German and reported "en" for it, so the
+    # sentence that names the sources came in English.
+    asked_in = _language_of(question)
     combined = None
     if several:
         found = await _several_documents(documents, stated, own, history, question, language, session_id)
@@ -848,7 +853,7 @@ async def answer(
             return handover
     sources = knowledge.entries()  # by id, which is what the model cites
     # Not with a bill: code writes that text, or the model's text is checked against the steps first.
-    showing = _Preview(preview, said) if preview and not bill and not combined else None
+    showing = _Preview(preview, said, asked_in) if preview and not bill and not combined else None
 
     def written(lang: str) -> str:
         """The text code writes: the steps of the one bill, or the documents and their total."""
@@ -870,7 +875,7 @@ async def answer(
         fields = _fields_before_text(so_far)
         if not fields or prompts.ANSWER_TYPES[fields["antwortart"]] != "answer":
             return None
-        if _heard(written(fields.get("sprache") or language or "de"), history):
+        if _heard(written(asked_in or fields.get("sprache") or language or "de"), history):
             return None  # a follow-up turn: the model's text may answer another question
         try:
             return prompts.AnswerReply.model_validate(
@@ -942,7 +947,7 @@ async def answer(
             return reply.model_copy(update={"antwortart": "rueckfrage", "text": "", "rueckfrage": None}), None
         if not (bill or combined) or not (asked_for or reply.kind == "answer"):
             return reply, None
-        steps = written(reply.sprache or language or "de")
+        steps = written(asked_in or reply.sprache or language or "de")
         paid = (bill[0].insured_pays, bill[0].insurer_pays) if bill else combine.amounts(combined)
         # In a follow-up turn, a text that names what the person or the insurer pays explains the bill again.
         # With several documents, also one that names an amount of one of them: the model's own account of
@@ -979,7 +984,7 @@ async def answer(
     )
 
     kind = reply.kind
-    lang = reply.sprache or language or "de"
+    lang = asked_in or reply.sprache or language or "de"
     # The model sometimes writes the word "null" as the text of a clarifying question (main, v2.4).
     text = _optional(reply.text) or ""
     cited = [sources[label] for label in dict.fromkeys(reply.verwendete_quellen) if label in sources][:3]

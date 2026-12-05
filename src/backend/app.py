@@ -288,10 +288,10 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
         chat = chat_history.start_chat(session, user, chat_id, question, language)
         session_id = chat.id
 
-    def preview(piece: str) -> None:
+    def preview(piece: str, language: str | None = None) -> None:
         # How long the person waited for the first words of the answer.
         timings.setdefault("first_text_seconds", round(time.perf_counter() - asked.started, 3))
-        emit(TextEvent(text=piece))
+        emit(TextEvent(text=piece, language=language if language in ("de", "fr", "it", "en") else None))
 
     step = time.perf_counter()
     try:

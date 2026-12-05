@@ -168,6 +168,9 @@ class TextEvent(BaseModel):
 
     event: Literal["text"] = "text"
     text: str
+    language: Literal["de", "fr", "it", "en"] | None = Field(
+        None, description="The language the answer is written in, known before its text: the app greets in it"
+    )
 
 
 class AnswerEvent(BaseModel):
