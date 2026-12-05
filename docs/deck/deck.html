@@ -1,0 +1,1344 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Salus – Pitch</title>
+    <!--
+      The pitch deck as a page, 16:9, every slide 1920 × 1080. The words are in content.js,
+      this file holds the look and one layout per slide. render.mjs writes the PDF.
+
+        deck.html          present: one slide, fitted to the window. The parts of a slide come
+                           in one after the other, the bars grow, and the phones play
+                           recordings of the real app (clips/, made by clips.mjs)
+                             → Space PageDown   next slide (a click too)
+                             ← PageUp           previous slide
+                             F                  full screen
+                             N                  the slides with their speaker notes
+                             a click on a phone plays its recording again; on slide 4 a
+                             click on a question plays the answer to it
+        deck.html?notes    every slide with its notes and the sources of its numbers
+        deck.html?print    all slides below each other (what render.mjs prints)
+
+      The look follows the CSS web identity: headlines light in #00327D, text in #4D70A4,
+      warm grey ground, white cards with 8 px corners and a soft layered shadow, pills, the
+      brand gradient. A white card holds no box of its own: bars and rules in it are pale blue. Museo Sans, the CSS typeface, needs a licence, so the page uses Nunito
+      Sans like the app does (fonts/, SIL Open Font License) and names Museo Sans first.
+    -->
+    <style>
+      @font-face {
+        font-family: 'Nunito Sans';
+        font-style: normal;
+        font-weight: 300 700;
+        src: url(fonts/nunito-sans-latin-ext.woff2) format('woff2');
+        unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: 'Nunito Sans';
+        font-style: normal;
+        font-weight: 300 700;
+        src: url(fonts/nunito-sans-latin.woff2) format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+          U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+
+      :root {
+        --navy: #00327d;
+        --text: #4d70a4;
+        --blue: #0078bb;
+        --cyan: #00a4e0;
+        --pale: #9db0cc;
+        --grey: #f2f2ed;
+        --tint: #e8eef6;
+        --tint-strong: #d5dfee;
+        --ground: #f7f7f4;
+        --white: #fff;
+        --gradient: linear-gradient(to bottom right, #00327d 20%, #0078bb 70%, #00a4e0 100%);
+        --font: 'MuseoSans', 'Nunito Sans', helvetica, arial, sans-serif;
+        --radius: 8px;
+        --shadow: 0 16px 64px rgba(98, 104, 116, 0.08), 0 8px 16px rgba(98, 104, 116, 0.04),
+          0 4px 8px rgba(98, 104, 116, 0.02), 0 2px 2px rgba(98, 104, 116, 0.01);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        font-family: var(--font);
+        font-weight: 300;
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+      }
+      p,
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-weight: 300;
+      }
+      b {
+        font-weight: 500;
+      }
+
+      /* A slide */
+      .slide {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        padding: 96px 120px 110px;
+        overflow: hidden;
+        background: var(--ground);
+        font-size: 30px;
+        line-height: 1.4;
+        display: flex;
+        flex-direction: column;
+      }
+      .slide.gradient {
+        background: var(--gradient);
+        color: var(--white);
+      }
+      .headline {
+        font-size: 72px;
+        line-height: 1.15;
+        color: var(--navy);
+        max-width: 1560px;
+      }
+      .gradient .headline {
+        color: var(--white);
+      }
+      .body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .footer {
+        position: absolute;
+        left: 120px;
+        right: 120px;
+        bottom: 44px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 20px;
+        color: var(--text);
+      }
+      .gradient .footer {
+        color: rgba(255, 255, 255, 0.8);
+      }
+      .card {
+        background: var(--white);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        height: 64px;
+        padding: 0 32px;
+        border-radius: 32px;
+        border: 1px solid var(--text);
+        color: var(--navy);
+        font-size: 26px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .icon {
+        width: 1em;
+        height: 1em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .foot {
+        font-size: 22px;
+        color: var(--text);
+      }
+
+      /* The phone: a real recording of the app in a plain frame */
+      .phone {
+        flex: none;
+        width: 400px;
+        padding: 12px;
+        border-radius: 52px;
+        background: var(--white);
+        box-shadow: var(--shadow);
+      }
+      .phone .screen {
+        position: relative;
+        overflow: hidden;
+        border-radius: 40px;
+      }
+      .phone img,
+      .phone video {
+        display: block;
+        width: 100%;
+      }
+      /* Presented, the recording lies on its still. */
+      .phone video {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0;
+      }
+      .phone video.on {
+        opacity: 1;
+      }
+      .with-phone {
+        flex-direction: row;
+        align-items: center;
+        gap: 110px;
+      }
+      .with-phone .col {
+        flex: 1;
+        min-width: 0;
+      }
+
+      /* 1 Title */
+      .title .kicker {
+        font-size: 26px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.85);
+      }
+      .title h1 {
+        font-size: 190px;
+        line-height: 1.1;
+        margin: 26px 0 10px -8px;
+      }
+      .title .lead {
+        font-size: 48px;
+        line-height: 1.25;
+        max-width: 900px;
+      }
+      .title .team {
+        margin-top: 90px;
+        font-size: 26px;
+        color: rgba(255, 255, 255, 0.85);
+      }
+      .title .team b {
+        display: block;
+        font-size: 30px;
+        color: var(--white);
+        margin-bottom: 6px;
+      }
+      .title .phone {
+        margin-right: 70px;
+      }
+
+      /* 2 Problem */
+      .problem .cols {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 110px;
+      }
+      .problem .headline {
+        font-size: 96px;
+        max-width: 1000px;
+      }
+      .problem .lead {
+        margin: 48px 0 44px;
+        font-size: 42px;
+        color: var(--navy);
+      }
+      .bill {
+        flex: none;
+        width: 520px;
+        padding: 52px 52px 44px;
+      }
+      .bill h3 {
+        font-size: 36px;
+        font-weight: 500;
+        color: var(--navy);
+        margin-bottom: 40px;
+      }
+      .bill i {
+        display: block;
+        height: 16px;
+        border-radius: 8px;
+        background: var(--tint);
+        margin-bottom: 22px;
+      }
+      .bill .total {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-top: 40px;
+        padding-top: 30px;
+        border-top: 2px solid var(--tint);
+        font-size: 30px;
+      }
+      .bill .total b {
+        font-size: 46px;
+        font-weight: 300;
+        color: var(--navy);
+      }
+
+      /* 3 Answer */
+      .answer .headline {
+        font-size: 56px;
+      }
+      .split {
+        margin-top: 64px;
+      }
+      .split .above {
+        position: relative;
+        height: 50px;
+        font-size: 26px;
+        color: var(--navy);
+      }
+      .split .above span {
+        position: absolute;
+        bottom: 12px;
+        white-space: nowrap;
+      }
+      .split .bar {
+        display: flex;
+        height: 124px;
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      .split .seg {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0 28px;
+        color: var(--white);
+        min-width: 0;
+      }
+      .split .seg small {
+        font-size: 24px;
+      }
+      .split .seg b {
+        font-size: 50px;
+        font-weight: 300;
+        line-height: 1.1;
+      }
+      .split .navy {
+        background: var(--navy);
+      }
+      .split .blue {
+        background: var(--blue);
+        padding: 0;
+        align-items: center;
+      }
+      .split .blue b {
+        font-size: 34px;
+        font-weight: 500;
+      }
+      .split .grey {
+        background: var(--tint-strong);
+        color: var(--navy);
+      }
+      .split .brace {
+        height: 22px;
+        margin-top: 14px;
+        border: 2px solid var(--navy);
+        border-top: 0;
+        border-radius: 0 0 8px 8px;
+      }
+      .result {
+        display: flex;
+        align-items: baseline;
+        gap: 26px;
+        margin-top: 10px;
+        color: var(--navy);
+        font-size: 38px;
+      }
+      .result b {
+        font-size: 116px;
+        font-weight: 300;
+        line-height: 1.15;
+      }
+      .answer .pill {
+        margin-top: 26px;
+      }
+
+      /* 4 Limits */
+      .limits .rows {
+        margin-top: 70px;
+        display: grid;
+        gap: 40px;
+      }
+      .limits .row {
+        display: grid;
+        grid-template-columns: 500px 44px 1fr;
+        align-items: center;
+        gap: 30px;
+      }
+      .limits .ask {
+        padding: 24px 32px;
+        border-radius: 30px 30px 6px 30px;
+        background: var(--navy);
+        color: var(--white);
+        font-size: 30px;
+        line-height: 1.3;
+      }
+      .limits .arrow {
+        display: flex;
+        font-size: 44px;
+        color: var(--text);
+      }
+      .limits .does {
+        font-size: 34px;
+        font-weight: 500;
+        color: var(--navy);
+        line-height: 1.25;
+      }
+      .limits .not {
+        font-size: 28px;
+      }
+
+      /* 5 Idea */
+      .idea .headline {
+        font-size: 80px;
+      }
+      .pipeline {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 20px;
+      }
+      .pipeline .step {
+        flex: 1;
+        height: 136px;
+        border-radius: 68px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: var(--white);
+      }
+      .pipeline .step b {
+        font-size: 38px;
+        line-height: 1.2;
+      }
+      .pipeline .step small {
+        font-size: 23px;
+      }
+      .pipeline .arrow {
+        display: flex;
+        font-size: 34px;
+        color: var(--text);
+      }
+      .tone-model {
+        background: var(--navy);
+      }
+      .tone-code {
+        background: var(--blue);
+      }
+      .pipeline .tone-other {
+        background: var(--white);
+        border: 1px solid var(--text);
+        color: var(--navy);
+      }
+      .legend {
+        display: flex;
+        gap: 44px;
+        margin-top: 30px;
+        font-size: 24px;
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .legend i {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+      }
+      .proof {
+        display: flex;
+        align-items: center;
+        gap: 80px;
+        margin-top: 64px;
+        padding: 34px 52px;
+        align-self: flex-start;
+      }
+      .proof .label {
+        font-size: 30px;
+        color: var(--navy);
+        font-weight: 500;
+      }
+      .proof .item b {
+        display: block;
+        font-size: 76px;
+        font-weight: 300;
+        line-height: 1.1;
+      }
+      .proof .item span {
+        font-size: 26px;
+      }
+      .proof .strong b {
+        color: var(--navy);
+      }
+
+      /* 6 Whisper */
+      .whisper .cols {
+        display: flex;
+        gap: 36px;
+      }
+      .whisper .card {
+        padding: 44px 48px;
+      }
+      .whisper .bars {
+        flex: 0 0 860px;
+      }
+      .whisper .group {
+        margin-top: 34px;
+      }
+      .whisper .group p {
+        font-size: 28px;
+        color: var(--navy);
+        margin-bottom: 14px;
+      }
+      .whisper .line {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        margin-bottom: 14px;
+      }
+      .whisper .track {
+        flex: 1;
+        height: 32px;
+        border-radius: 16px;
+        background: var(--tint);
+        overflow: hidden;
+      }
+      .whisper .fill {
+        height: 100%;
+        border-radius: 16px;
+      }
+      .whisper .line b {
+        width: 96px;
+        font-size: 30px;
+        color: var(--navy);
+      }
+      .tone-ours {
+        background: var(--navy);
+      }
+      .whisper .tone-other,
+      .legend .tone-other {
+        background: var(--pale);
+      }
+      .whisper .legend {
+        margin-top: 0;
+      }
+      .whisper .example {
+        flex: 1;
+      }
+      .whisper .example h3 {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 26px;
+      }
+      .quote {
+        padding-left: 24px;
+        border-left: 5px solid var(--tint-strong);
+        margin-bottom: 26px;
+      }
+      .quote:last-child {
+        margin-bottom: 0;
+      }
+      .quote.ours {
+        border-color: var(--navy);
+      }
+      .quote.other {
+        border-color: var(--pale);
+      }
+      .quote strong {
+        display: block;
+        font-size: 25px;
+        font-weight: 500;
+        color: var(--navy);
+      }
+      .quote span {
+        font-size: 26px;
+        line-height: 1.35;
+      }
+      .quote span b {
+        color: var(--navy);
+      }
+      .whisper .foot {
+        margin-top: 30px;
+      }
+
+      /* 7 Evaluate */
+      .evaluate .cards {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 28px;
+      }
+      .evaluate .card {
+        padding: 36px 36px 40px;
+      }
+      .num {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        background: var(--gradient);
+        color: var(--white);
+        font-size: 26px;
+        font-weight: 500;
+      }
+      .evaluate h3 {
+        font-size: 40px;
+        color: var(--navy);
+        margin: 22px 0 24px;
+      }
+      .chip {
+        padding: 4px 0 4px 20px;
+        border-left: 4px solid var(--navy);
+        color: var(--navy);
+        font-size: 30px;
+        margin-bottom: 22px;
+      }
+      .chip:nth-of-type(2) {
+        border-color: var(--text);
+      }
+      .evaluate .big {
+        font-size: 120px;
+        line-height: 1;
+        color: var(--navy);
+        margin-bottom: 14px;
+      }
+      .evaluate .text {
+        font-size: 28px;
+        line-height: 1.35;
+      }
+      .ticks {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 6px 0 22px;
+        font-size: 34px;
+        color: var(--navy);
+      }
+      .ticks i {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        background: var(--blue);
+        color: var(--white);
+        font-style: normal;
+        font-size: 30px;
+      }
+      .ticks i .icon {
+        stroke-width: 2.6;
+      }
+      .band {
+        display: flex;
+        align-items: baseline;
+        gap: 40px;
+        margin-top: 32px;
+        padding: 30px 40px;
+        border-radius: var(--radius);
+        background: var(--gradient);
+        color: var(--white);
+        font-size: 27px;
+      }
+      .band b {
+        font-size: 32px;
+        white-space: nowrap;
+      }
+
+      /* 8 Results */
+      .results {
+        padding-top: 78px;
+      }
+      .results .headline {
+        font-size: 58px;
+      }
+      .results .card {
+        margin-top: 40px;
+        padding: 30px 44px 26px;
+      }
+      .results .grid {
+        display: grid;
+        grid-template-columns: 110px 370px 350px 190px 350px 1fr;
+        align-items: center;
+        row-gap: 0;
+      }
+      .results .grid > * {
+        height: 55px;
+        display: flex;
+        align-items: center;
+      }
+      .results .head {
+        grid-column: span 2;
+        font-size: 26px;
+        color: var(--navy);
+        gap: 12px;
+        height: 58px;
+        border-bottom: 2px solid var(--tint);
+        margin-bottom: 6px;
+      }
+      .results .head.blank {
+        grid-column: 1 / span 2;
+      }
+      .results .head i {
+        width: 22px;
+        height: 22px;
+        border-radius: 4px;
+      }
+      .results .head small {
+        font-size: 24px;
+        color: var(--text);
+      }
+      .results .id {
+        font-size: 22px;
+        font-weight: 700;
+      }
+      .results .label {
+        font-size: 29px;
+        color: var(--navy);
+      }
+      .results .track {
+        height: 22px;
+        width: 320px;
+        border-radius: 11px;
+        background: var(--tint);
+        overflow: hidden;
+      }
+      .results .fill {
+        height: 100%;
+        border-radius: 11px;
+      }
+      .results .val {
+        gap: 12px;
+        font-size: 25px;
+      }
+      .results .val b {
+        font-size: 29px;
+        color: var(--navy);
+        min-width: 78px;
+      }
+      .results .note {
+        grid-column: span 2;
+        font-size: 24px;
+      }
+      .results .rule {
+        grid-column: 1 / -1;
+        height: 0;
+        border-top: 2px solid var(--tint);
+        margin: 8px 0;
+      }
+      .tone-css {
+        background: var(--navy);
+      }
+      .results .tone-ours {
+        background: var(--text);
+      }
+      .results .foot {
+        margin-top: 22px;
+      }
+
+      /* 9 Sovereign */
+      .sovereign .pillars {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 32px;
+      }
+      .sovereign .card {
+        padding: 48px 48px 56px;
+      }
+      .sovereign .badge {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        background: var(--tint);
+        color: var(--navy);
+        font-size: 44px;
+      }
+      .sovereign h3 {
+        font-size: 50px;
+        line-height: 1.15;
+        color: var(--navy);
+        margin: 34px 0 18px;
+      }
+      .sovereign .card p {
+        font-size: 30px;
+      }
+
+      /* 10 Next */
+      .next .headline {
+        font-size: 96px;
+      }
+      .next .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 48px;
+        margin-top: 84px;
+      }
+      .next .step {
+        font-size: 36px;
+        line-height: 1.3;
+      }
+      .next .step i {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 60px;
+        height: 60px;
+        margin-bottom: 24px;
+        border-radius: 50%;
+        border: 1.5px solid var(--white);
+        font-style: normal;
+        font-size: 28px;
+        font-weight: 500;
+      }
+      .next .closing {
+        margin-top: auto;
+        padding-top: 48px;
+        border-top: 1px solid rgba(255, 255, 255, 0.45);
+        font-size: 60px;
+        line-height: 1.2;
+      }
+      .next .thanks {
+        margin: 22px 0 36px;
+        font-size: 26px;
+        color: rgba(255, 255, 255, 0.85);
+      }
+
+      /* Present: one slide, fitted to the window */
+      [data-mode='show'] body {
+        background: var(--navy);
+        overflow: hidden;
+      }
+      [data-mode='show'] .slide {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%) scale(var(--fit, 1));
+        display: none;
+      }
+      [data-mode='show'] .slide.current {
+        display: flex;
+      }
+      .sheet .notes {
+        display: none;
+      }
+
+      /* Presented, a slide builds up: its parts rise one after the other, the bars grow. */
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(28px);
+        }
+      }
+      @keyframes grow {
+        from {
+          width: 0;
+        }
+      }
+      @keyframes wipe {
+        from {
+          clip-path: inset(0 100% 0 0);
+        }
+        to {
+          clip-path: inset(0);
+        }
+      }
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: scale(0.3);
+        }
+      }
+      [data-mode='show'] .piece {
+        animation: rise 650ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+        animation-delay: calc(120ms + var(--i) * 130ms);
+      }
+      [data-mode='show'] .fill {
+        animation: grow 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+        animation-delay: calc(700ms + var(--j) * 60ms);
+      }
+      [data-mode='show'] .split .bar {
+        animation: wipe 1200ms cubic-bezier(0.3, 0.6, 0.2, 1) backwards;
+        animation-delay: 900ms;
+      }
+      [data-mode='show'] .split .above,
+      [data-mode='show'] .split .brace {
+        animation: rise 500ms ease-out backwards;
+        animation-delay: 2000ms;
+      }
+      [data-mode='show'] .answer .result {
+        animation-delay: 2400ms;
+      }
+      [data-mode='show'] .answer .col > .pill {
+        animation-delay: 2700ms;
+      }
+      [data-mode='show'] .ticks i {
+        animation: pop 400ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+        animation-delay: calc(1100ms + var(--k) * 260ms);
+      }
+      [data-mode='show'] .phone,
+      [data-mode='show'] .limits .row {
+        cursor: pointer;
+      }
+      /* Slide 4: the question whose answer the phone plays stands out. */
+      [data-mode='show'] .limits .row {
+        transition: opacity 400ms;
+      }
+      [data-mode='show'] .limits.playing .row:not(.on) {
+        opacity: 0.35;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [data-mode='show'] .slide * {
+          animation: none !important;
+        }
+      }
+
+      /* The slides with their speaker notes */
+      [data-mode='notes'] body {
+        background: var(--white);
+        padding: 30px 40px;
+      }
+      [data-mode='notes'] .sheet {
+        display: grid;
+        grid-template-columns: 768px 1fr;
+        gap: 36px;
+        margin-bottom: 36px;
+        break-inside: avoid;
+      }
+      [data-mode='notes'] .frame {
+        width: 768px;
+        height: 432px;
+        overflow: hidden;
+        border-radius: var(--radius);
+        border: 1px solid var(--grey);
+      }
+      [data-mode='notes'] .slide {
+        transform: scale(0.4);
+        transform-origin: 0 0;
+      }
+      /* Printed, a soft shadow becomes a grey box in the PDF view of macOS. */
+      [data-mode='notes'] .card,
+      [data-mode='notes'] .phone {
+        box-shadow: none;
+        outline: 2px solid var(--tint);
+      }
+      [data-mode='notes'] .sheet .notes {
+        display: block;
+        font-size: 19px;
+        line-height: 1.5;
+        color: var(--navy);
+      }
+      .notes h3 {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 8px;
+      }
+      .notes ul {
+        margin: 14px 0 0;
+        padding-left: 18px;
+        font-size: 13px;
+        line-height: 1.4;
+        color: var(--text);
+      }
+
+      /* Print: a slide per page */
+      @page {
+        size: 1920px 1080px;
+        margin: 0;
+      }
+      [data-mode='print'] .slide {
+        break-after: page;
+      }
+      @media print {
+        [data-mode='notes'] {
+          zoom: 0.8;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="deck"></main>
+
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></symbol>
+      <symbol id="i-source" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M10 6H5v13h13v-5" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h18M15 6l6 6-6 6" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+      <symbol id="i-chip" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2" />
+        <path d="M9.5 2.5v3.5M14.5 2.5v3.5M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5" />
+      </symbol>
+      <symbol id="i-boxes" viewBox="0 0 24 24">
+        <rect x="3" y="13" width="8" height="8" rx="1.5" /><rect x="13" y="13" width="8" height="8" rx="1.5" />
+        <rect x="8" y="3" width="8" height="8" rx="1.5" />
+      </symbol>
+      <symbol id="i-people" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" />
+        <circle cx="17.5" cy="9" r="2.5" /><path d="M17 14.6c2.4.2 4 1.7 4.5 4.4" />
+      </symbol>
+    </svg>
+
+    <script src="content.js"></script>
+    <script>
+      const esc = (s) =>
+        String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      /** A text of content.js; a line break in it is a line break on the slide. */
+      const text = (s) => esc(s).replace(/\n/g, '<br />');
+      const icon = (name) => `<svg class="icon"><use href="#i-${name}" /></svg>`;
+      /** The headline is not counted as text of the slide, and neither is what labels a chart. */
+      const headline = (s, tag = 'h2') => `<${tag} class="headline" data-nocount>${text(s.headline)}</${tag}>`;
+      // A file of the deck. In the single file that render.mjs writes, ASSETS holds each of them.
+      const asset = (path) => window.ASSETS?.[path] ?? path;
+      /** A recording, as an address a video can play in every browser. */
+      const media = (path) => {
+        const data = window.ASSETS?.[path];
+        if (!data) return path;
+        const bytes = Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+        return URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+      };
+      /** The phone shows a still of the app; presented, it plays the recordings of `clips` over it. */
+      const phone = (s) => `<div class="phone"><div class="screen">
+          <img src="${esc(asset(s.image.src))}" alt="${esc(s.image.alt)}" />
+          ${mode === 'show' ? (s.clips ?? []).map((clip) => `<video muted playsinline preload="auto" data-clip="${esc(clip)}"></video>`).join('') : ''}
+        </div></div>`;
+      const percent = (bar) => Math.round((bar.value / bar.of) * 100);
+
+      const LAYOUT = {
+        title: (s) => `
+          <div class="col">
+            <p class="kicker">${text(s.kicker)}</p>
+            <h1 data-nocount>${text(s.headline)}</h1>
+            <p class="lead">${text(s.lead)}</p>
+            <p class="team"><b>${text(s.team)}</b>${text(s.people)}</p>
+          </div>
+          ${phone(s)}`,
+
+        problem: (s) => `
+          <div class="cols">
+            <div class="col">
+              ${headline(s)}
+              <p class="lead">${text(s.lead)}</p>
+              <span class="pill">${icon('clock')}${text(s.pill)}</span>
+            </div>
+            <div class="bill card">
+              <h3>${text(s.bill.title)}</h3>
+              <i style="width: 82%"></i><i style="width: 64%"></i><i style="width: 74%"></i><i style="width: 48%"></i>
+              <div class="total"><span>${text(s.bill.total)}</span><b>${text(s.bill.amount)}</b></div>
+            </div>
+          </div>`,
+
+        answer: (s) => {
+          const [own, share] = [s.bar[0], s.bar[1]];
+          return `
+          ${phone(s)}
+          <div class="col">
+            ${headline(s)}
+            <div class="split" data-nocount>
+              <div class="above"><span style="left: ${own.share}%">${text(share.label)}</span></div>
+              <div class="bar">
+                ${s.bar
+                  .map(
+                    (b) => `<div class="seg ${b.tone}" style="flex: ${b.share}">
+                      ${b.tone === 'blue' ? '' : `<small>${text(b.label)}</small>`}<b>${text(b.value)}</b></div>`,
+                  )
+                  .join('')}
+              </div>
+              <div class="brace" style="width: ${own.share + share.share}%"></div>
+            </div>
+            <p class="result">${text(s.result.label)} <b>${text(s.result.amount)}</b></p>
+            <span class="pill">${icon('source')}${text(s.source)}</span>
+          </div>`;
+        },
+
+        limits: (s) => `
+          <div class="col">
+            ${headline(s)}
+            <div class="rows">
+              ${s.rows
+                .map(
+                  (r) => `<div class="row">
+                    <p class="ask">${text(r.ask)}</p>
+                    <span class="arrow">${icon('arrow')}</span>
+                    <div><p class="does">${text(r.does)}</p><p class="not">${text(r.not)}</p></div>
+                  </div>`,
+                )
+                .join('')}
+            </div>
+          </div>
+          ${phone(s)}`,
+
+        idea: (s) => `
+          ${headline(s)}
+          <div class="body">
+            <div class="pipeline">
+              ${s.steps
+                .map((p) => `<div class="step tone-${p.tone}"><b>${text(p.name)}</b><small>${text(p.who)}</small></div>`)
+                .join(`<span class="arrow">${icon('arrow')}</span>`)}
+            </div>
+            <p class="legend">${s.legend.map((l) => `<span><i class="tone-${l.tone}"></i>${text(l.text)}</span>`).join('')}</p>
+            <div class="proof card">
+              <p class="label">${text(s.proof.label)}</p>
+              ${s.proof.items.map((i) => `<p class="item ${i.tone}"><b>${text(i.amount)}</b><span>${text(i.text)}</span></p>`).join('')}
+            </div>
+          </div>`,
+
+        whisper: (s) => `
+          ${headline(s)}
+          <div class="body">
+          <div class="cols">
+            <div class="bars card" data-nocount>
+              <p class="legend">${s.legend.map((l) => `<span><i class="tone-${l.tone}"></i>${text(l.text)}</span>`).join('')}</p>
+              ${s.groups
+                .map(
+                  (g) => `<div class="group"><p>${text(g.label)}</p>
+                    ${g.bars
+                      .map(
+                        (b) => `<div class="line">
+                          <div class="track"><div class="fill tone-${b.tone}" style="width: ${percent(b)}%"></div></div>
+                          <b>${b.value}/${b.of}</b>
+                        </div>`,
+                      )
+                      .join('')}
+                  </div>`,
+                )
+                .join('')}
+            </div>
+            <div class="example card" data-nocount>
+              <h3>${text(s.example.title)}</h3>
+              ${s.example.quotes
+                .map((q) => `<p class="quote ${q.tone}"><strong>${text(q.who)}</strong><span>${q.text}</span></p>`)
+                .join('')}
+            </div>
+          </div>
+          <p class="foot">${text(s.foot)}</p>
+          </div>`,
+
+        evaluate: (s) => `
+          ${headline(s)}
+          <div class="body">
+          <div class="cards">
+            ${s.cards
+              .map(
+                (c, i) => `<div class="card">
+                  <span class="num" data-nocount>${i + 1}</span>
+                  <h3>${text(c.title)}</h3>
+                  ${(c.chips ?? []).map((chip) => `<p class="chip">${text(chip)}</p>`).join('')}
+                  ${c.big ? `<p class="big">${text(c.big)}</p>` : ''}
+                  ${c.ticks ? `<p class="ticks">${Array.from({ length: c.ticks }, (_, k) => `<i style="--k: ${k}">${icon('check')}</i>`).join('')}${icon('arrow')}${text(c.pass)}</p>` : ''}
+                  ${c.text ? `<p class="text">${text(c.text)}</p>` : ''}
+                </div>`,
+              )
+              .join('')}
+          </div>
+          <p class="band"><b>${text(s.band.label)}</b><span>${text(s.band.text)}</span></p>
+          </div>`,
+
+        results: (s) => {
+          const cell = (v, tone) =>
+            v.note
+              ? `<span class="note">${text(v.note)}</span>`
+              : `<span><span class="track"><span class="fill tone-${tone}" style="display: block; width: ${v.pct}%"></span></span></span>
+                 <span class="val"><b>${v.pct}%</b>${v.n ? text(v.n) : ''}</span>`;
+          return `
+          ${headline(s)}
+          <div class="card" data-nocount>
+            <div class="grid">
+              <span class="head blank"></span>
+              ${s.columns
+                .map((c) => `<span class="head"><i class="tone-${c.tone}"></i>${text(c.text)} <small>· ${text(c.count)}</small></span>`)
+                .join('')}
+              ${s.rows
+                .map(
+                  (r) => `${r.rule ? '<span class="rule"></span>' : ''}
+                    <span class="id">${text(r.id)}</span><span class="label">${text(r.label)}</span>
+                    ${cell(r.css, 'css')}${cell(r.ours, 'ours')}`,
+                )
+                .join('')}
+            </div>
+          </div>
+          <p class="foot">${text(s.foot)}</p>`;
+        },
+
+        sovereign: (s) => `
+          ${headline(s)}
+          <div class="body">
+          <div class="pillars">
+            ${s.pillars
+              .map(
+                (p) => `<div class="card">
+                  <span class="badge">${icon(p.icon)}</span>
+                  <h3>${text(p.title)}</h3>
+                  <p>${text(p.text)}</p>
+                </div>`,
+              )
+              .join('')}
+          </div>
+          </div>`,
+
+        next: (s) => `
+          ${headline(s)}
+          <div class="steps">
+            ${s.steps.map((step, i) => `<p class="step"><i data-nocount>${i + 1}</i>${text(step)}</p>`).join('')}
+          </div>
+          <p class="closing">${text(s.closing)}</p>
+          <p class="thanks">${text(s.thanks)}</p>`,
+      };
+
+      const WITH_PHONE = ['title', 'answer', 'limits'];
+      const GRADIENT = ['title', 'next'];
+      const deck = window.DECK;
+      const mode = ['print', 'notes'].find((m) => new URLSearchParams(location.search).has(m)) ?? 'show';
+      document.documentElement.dataset.mode = mode;
+      document.title = deck.title;
+
+      document.getElementById('deck').innerHTML = deck.slides
+        .map((s, i) => {
+          const classes = ['slide', s.layout, WITH_PHONE.includes(s.layout) && 'with-phone', GRADIENT.includes(s.layout) && 'gradient'];
+          const footer =
+            s.layout === 'title'
+              ? ''
+              : `<p class="footer" data-nocount><span>${text(deck.footer)}</span><span>${i + 1} / ${deck.slides.length}</span></p>`;
+          return `<div class="sheet">
+            <div class="frame"><section class="${classes.filter(Boolean).join(' ')}" id="slide-${i + 1}">${LAYOUT[s.layout](s)}${footer}</section></div>
+            <div class="notes">
+              <h3>${i + 1} · ${esc(s.headline.replace(/\n/g, ' '))}</h3>
+              <p>${text(s.notes)}</p>
+              <ul>${s.sources.map((source) => `<li>${text(source)}</li>`).join('')}</ul>
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      if (mode === 'show') {
+        const slides = [...document.querySelectorAll('.slide')];
+
+        // The parts of a slide that come in one after the other, in the order of the page.
+        const PIECES =
+          '.kicker, h1, .headline, .lead, .team, .pill, .bill, .phone, .split, .result, .row, .pipeline > *, .legend, .proof, ' +
+          '.cols > .card, .foot, .cards > .card, .band, .results > .card, .pillars > .card, .steps > .step, .closing, .thanks';
+        for (const slide of slides) {
+          [...slide.querySelectorAll(PIECES)]
+            .filter((piece) => !piece.parentElement.closest(PIECES))
+            .forEach((piece, i) => {
+              piece.classList.add('piece');
+              piece.style.setProperty('--i', i);
+            });
+          slide.querySelectorAll('.fill').forEach((fill, j) => fill.style.setProperty('--j', j));
+        }
+
+        /** The recordings of a slide's phone: played in their order, started when the slide comes. */
+        const player = (slide) => {
+          const videos = [...slide.querySelectorAll('video')];
+          if (!videos.length) return null;
+          for (const video of videos) video.src = media(video.dataset.clip);
+          // Slide 4: a recording for each question.
+          const rows = [...slide.querySelectorAll('.row')];
+          const asked = rows.length === videos.length ? rows : [];
+          let timer;
+          let at = 0;
+          const rewind = (video, then) => {
+            if (video.currentTime === 0) return then();
+            video.addEventListener('seeked', then, { once: true });
+            video.currentTime = 0;
+          };
+          const face = (k) => {
+            at = k;
+            videos.forEach((video, i) => video.classList.toggle('on', i === k));
+            asked.forEach((row, i) => row.classList.toggle('on', i === k));
+          };
+          const play = (k) => {
+            clearTimeout(timer);
+            videos.forEach((video) => video.pause());
+            rewind(videos[k], () => {
+              face(k);
+              slide.classList.toggle('playing', asked.length > 0);
+              videos[k].play().catch(() => {});
+            });
+          };
+          videos.forEach((video, k) =>
+            video.addEventListener('ended', () => {
+              if (k + 1 < videos.length) timer = setTimeout(() => play(k + 1), 1500);
+              else slide.classList.remove('playing');
+            }),
+          );
+          const click = (element, k) =>
+            element.addEventListener('click', (event) => {
+              event.stopPropagation();
+              play(k());
+            });
+          click(slide.querySelector('.phone'), () => at);
+          asked.forEach((row, k) => click(row, () => k));
+          return {
+            start() {
+              this.stop();
+              rewind(videos[0], () => face(0));
+              timer = setTimeout(() => play(0), 1000);
+            },
+            stop() {
+              clearTimeout(timer);
+              videos.forEach((video) => video.pause());
+              slide.classList.remove('playing');
+            },
+          };
+        };
+        const players = slides.map(player);
+
+        let at = Math.min(Math.max(Number(location.hash.slice(1)) || 1, 1), slides.length) - 1;
+        const show = (n) => {
+          at = Math.min(Math.max(n, 0), slides.length - 1);
+          slides.forEach((slide, i) => slide.classList.toggle('current', i === at));
+          players.forEach((it, i) => (i === at ? it?.start() : it?.stop()));
+          history.replaceState(null, '', `#${at + 1}`);
+        };
+        const fit = () =>
+          document.documentElement.style.setProperty('--fit', Math.min(innerWidth / 1920, innerHeight / 1080));
+        addEventListener('resize', fit);
+        addEventListener('keydown', (event) => {
+          if (event.metaKey || event.ctrlKey || event.altKey) return;
+          if (['ArrowRight', ' ', 'PageDown'].includes(event.key)) show(at + 1);
+          else if (['ArrowLeft', 'PageUp'].includes(event.key)) show(at - 1);
+          else if (event.key.toLowerCase() === 'f') {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else document.documentElement.requestFullscreen?.();
+          } else if (event.key.toLowerCase() === 'n') location.search = '?notes';
+        });
+        addEventListener('click', () => show(at + 1));
+        fit();
+        show(at);
+      }
+
+      // render.mjs waits for this: the fonts, the pictures and the recordings are there.
+      const loaded = (video) =>
+        new Promise((done) => {
+          if (video.readyState >= 2 || video.error) return done();
+          video.addEventListener('loadeddata', done, { once: true });
+          video.addEventListener('error', done, { once: true });
+        });
+      Promise.all([
+        document.fonts.ready,
+        ...[...document.images].map((image) => image.decode().catch(() => {})),
+        ...[...document.querySelectorAll('video')].map(loaded),
+      ]).then(() => {
+        window.__ready = true;
+      });
+    </script>
+  </body>
+</html>

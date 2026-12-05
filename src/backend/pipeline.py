@@ -121,12 +121,18 @@ async def transcribe(
 
 
 def _normalise_digits(text: str) -> str:
-    """1'370, 1’370 and 1 370 become 1370, so amounts compare as plain digits.
+    """1'370, 1’370, 1 370 and 1,370 become 1370, so amounts compare as plain digits.
 
     Not after decimals: in the row "180.00 180.00" of a statement the space
     separates two columns. Read as one number, neither amount was known to the
     check against invented numbers, and an answer that named them was dropped.
+
+    The comma is the English way, and how speech recognition writes "one thousand
+    francs" said in English: 1,000. It counts only between groups of exactly three
+    digits, so 1370,50 keeps its decimals. Read as 1.0, the bill was not among the
+    person's own amounts and nothing was calculated.
     """
+    text = re.sub(r"(?<![\d.,'’])\d{1,3}(?:,\d{3})+(?![\d])", lambda found: found.group().replace(",", ""), text)
     return re.sub(r"(?<=\d)(?<![.,]\d)(?<![.,]\d\d)['’\u202f\u00a0 ](?=\d{3})", "", text)
 
 
