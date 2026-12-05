@@ -765,6 +765,14 @@ _GOODBYES = {
     "au revoir": "fr", "arrivederci": "it", "goodbye": "en", "bye": "en", "adieu": None,
 }
 _ADDRESSEE = r"(?: (?:salus|zusammen|miteinander))?"
+# An acknowledgement before a thanks or goodbye ("Ok, merci"). Alone it goes to the model:
+# after "Möchten Sie ein Beispiel?" an "ok" means yes.
+_ACKS = (
+    "ok", "okay", "oke", "ah", "aha", "ah ok", "super", "gut", "sehr gut", "perfekt", "alles klar", "klar",
+    "d accord", "parfait", "très bien", "tres bien", "va bene", "perfetto", "ottimo", "great", "perfect",
+    "alright", "all right", "cool",
+)
+_ACK = rf"(?:(?:{'|'.join(re.escape(a) for a in sorted(_ACKS, key=len, reverse=True))}) )?"
 
 
 def _alternatives(phrases: dict) -> str:
@@ -772,8 +780,8 @@ def _alternatives(phrases: dict) -> str:
 
 
 _GREETING_RE = re.compile(rf"^(?:(?P<greet>{_alternatives(_GREETINGS)}){_ADDRESSEE})? ?(?P<help>{_alternatives(_HELP)})?$")
-_GOODBYE_RE = re.compile(rf"^(?:(?P<thanks>{_alternatives(_THANKS)}) (?:und )?)?(?P<bye>{_alternatives(_GOODBYES)}){_ADDRESSEE}$")
-_THANKS_RE = re.compile(rf"^(?P<thanks>{_alternatives(_THANKS)}){_ADDRESSEE}(?P<rest>(?: \S+){{0,5}})$")
+_GOODBYE_RE = re.compile(rf"^{_ACK}(?:(?P<thanks>{_alternatives(_THANKS)}) (?:und )?)?(?P<bye>{_alternatives(_GOODBYES)}){_ADDRESSEE}$")
+_THANKS_RE = re.compile(rf"^{_ACK}(?P<thanks>{_alternatives(_THANKS)}){_ADDRESSEE}(?P<rest>(?: \S+){{0,5}})$")
 # After a thanks, only a short remark like "das hat mir geholfen": not a "but" or a new question.
 _NOT_JUST_THANKS = re.compile(r"\b(aber|nicht|nein|mais|pas|non|ma|but|not|no|was|wie|wieso|warum|que|quoi|cosa|what|how)\b")
 

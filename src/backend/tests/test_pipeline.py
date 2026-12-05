@@ -2097,6 +2097,11 @@ def test_a_date_is_not_cut_in_two_while_the_answer_is_written():
         ("Grazie mille!", None, "thanks", "it"),
         ("Danke und tschüss", None, "goodbye", "de"),
         ("Au revoir", None, "goodbye", "fr"),
+        ("Ok, merci", "fr", "thanks", "fr"),
+        ("D'accord, merci beaucoup !", None, "thanks", "fr"),
+        ("Alles klar, danke!", None, "thanks", "de"),
+        ("Va bene, grazie", None, "thanks", "it"),
+        ("Ok, tschüss", None, "goodbye", "de"),
     ],
 )
 def test_greeting_thanks_and_goodbye_get_a_fixed_reply_without_the_model(kb, monkeypatch, message, language, kind, expected_language):
@@ -2116,6 +2121,9 @@ def test_greeting_thanks_and_goodbye_get_a_fixed_reply_without_the_model(kb, mon
         "Ich habe heute eine Rechnung bekommen.",
         "500",
         "Ja",
+        "Ok",
+        "D'accord",
+        "Ok, mais je ne comprends pas la quote-part.",
     ],
 )
 def test_messages_with_content_still_go_to_the_model(kb, monkeypatch, message):
