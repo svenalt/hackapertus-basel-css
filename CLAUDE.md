@@ -13,6 +13,7 @@ Where the information is:
 | CSS evaluation criteria | `docs/css_evaluation.md` |
 | Test questions and sample bills | `data/`, described in `data/data_description.md` |
 | Architecture, evaluation, limitations | `technical_report.md` |
+| Technical report as the PDF of the submission (A4, at most 6 pages before the references, which start a page of their own) | `scripts/report_pdf.py`: `uv run scripts/report_pdf.py` writes `NoRiskNoPrompt_Report.pdf` at the repo root and says how many pages it has |
 | Frontend code (Angular SPA) | `src/frontend/`; pages in `src/app/pages/`, chat in `pages/assistant/` (backend call, reading the event stream: `assistant-api.ts`, rating of an answer: `rating-sheet/`, voice messages: `recorder.ts`, reading aloud: `speech-api.ts`, hands-free conversation: `conversation.ts` with its bar `call-bar.ts`, turn detection `vad.ts` (fallback `energy-vad.ts`), sentences read in order `speech-queue.ts`, `player.ts`) |
 | Frontend design (exported screens S1–S6 of the KI-Assistent) | `src/frontend/design-guidelines/`, see its `README.md` |
 | Frontend commands: install, run, build, test | `src/frontend/README.md` |

@@ -12,45 +12,34 @@
 Customers who rarely see a doctor often learn how the deductible (Franchise)
 and the co-payment (Selbstbehalt) work only when a bill arrives. Our voicebot
 answers their questions in the style of the myCSS app: spoken in Swiss German,
-French or Standard German, typed, or in a hands-free call. A bill can be sent as a
-PDF, a Word file or a photo. Apertus v1.5 70B decides what to do with a question
-(answer, clarify, refuse a recommendation, hand over) and writes the answer,
-from a knowledge base of 26 entries that the team wrote from public sources
-(federal law, BAG, priminfo, ch.ch, css.ch). Code does what a language model
-should not be trusted with: it calculates the amounts, writes out the steps of
-the calculation and checks every answer. An answer that recommends a deductible,
-names a number from nowhere, has no source, asks for personal data or gives
-medical advice is replaced by a fixed text. On the latest scored run (three runs
-per case, judged blind), 10 of the 12 official and sample-bill cases pass in all
-three runs. The amounts are exact in every run, and no answer recommended a
-deductible in 150 judged runs. All models have open weights; the system runs in
-containers and can be deployed in a Swiss cloud or on-premise.
+French or Standard German, typed, or in a hands-free call, also about a bill
+sent as a PDF, a Word file or a photo. Apertus v1.5 decides what to do with a
+question and writes the answer from a knowledge base; code calculates the
+amounts and checks every answer. On the latest scored run, 10 of the 12 official
+and sample-bill cases pass in all three runs, the amounts are exact in every
+run, and no answer recommended a deductible. All models have open weights, so
+the system can run in a Swiss cloud or on-premise.
 
 ## 2. Architecture
 
-The structure follows arc42 in short: context and deployment here, the building
-blocks in the table, the runtime view in "One question", quality goals in
-sections 4 and 5.
+Following arc42 in short: context and building blocks in the diagram, the
+runtime view in "One question", deployment in "Target architecture", quality
+goals in sections 4 and 5.
 
 ```
  Phone or browser: Angular app (web, iOS and Android through Capacitor)
-   │  voice message, text, document, hands-free call (voice activity detection in the browser)
+   │  voice message, text, document, hands-free call (Silero VAD in the browser detects the turns)
    ▼
- nginx ── /ask, /ask/stream, /feedback ──▶ API (FastAPI, src/backend, no state)
+ nginx ── /ask, /ask/stream, /feedback ──▶ API (FastAPI, src/backend)
    │                                         ├──▶ speech-to-text (Whisper, src/stt)
    │                                         ├──▶ Apertus v1.5 70B and 8B (OpenAI-compatible endpoint)
-   │                                         └──▶ interaction records (optional, no conversation text)
+   │                                         └──▶ interaction records (optional)
    └─ /speak ──▶ text-to-speech (Qwen3-TTS, src/tts)
 ```
 
-| Building block | Code | Technology | Prototype runs on | Production |
-| --- | --- | --- | --- | --- |
-| App | `src/frontend` | Angular 22, Angular Material, Capacitor 9 (CSS builds its apps as Ionic hybrid apps) | container (nginx) | CSS web hosting, app stores |
-| Voice activity detection | `src/frontend/.../vad.ts` | Silero VAD in the browser (ONNX Runtime Web) | the user's device | same |
-| API | `src/backend` | Python, FastAPI | container | container behind a load balancer |
-| Speech-to-text | `src/stt` | Whisper large-v3-turbo (faster-whisper) | container | GPU pool |
-| Language model | — | Apertus v1.5 70B and 8B | CSCS inference service | Swiss cloud or on-premise GPUs |
-| Text-to-speech | `src/tts` | Qwen3-TTS 1.7B | Hugging Face Inference Endpoint, one Nvidia L4 | GPU pool |
+The app is built with Angular 22, Angular Material and Capacitor 9, close to the
+Ionic hybrid apps CSS builds. The API and the two speech services are Python
+containers.
 
 ### One question
 
@@ -68,79 +57,49 @@ sections 4 and 5.
    test example with CHF 300 instead of CHF 370.
 4. **Scope.** A short call sorts the question by topic. A topic that the knowledge
    base does not cover gets a fixed handover to the CSS customer service.
-5. **Answer.** Apertus 70B gets all 26 knowledge base entries in its system
-   prompt (about 24 000 characters). It returns JSON that the gateway checks
-   against a schema: the person's concern, the answer type, the text and the
-   ids of the cited entries. There is no retrieval step: the knowledge base is
-   small, the unchanged prompt prefix is cached, and a dialect transcript cannot
-   miss an entry. For a calculation, the explanation is put together in code from
-   fixed sentences in four languages (`explanation.py`): with correct amounts, the
+5. **Answer.** Apertus 70B gets the whole knowledge base in its system prompt
+   (about 24 000 characters). It returns JSON that the gateway checks against a
+   schema: the person's concern, the answer type, the text and the ids of the
+   cited entries. There is no retrieval step: the knowledge base is small, the
+   unchanged prompt prefix is cached, and a dialect transcript cannot miss an
+   entry. For a calculation, the explanation is put together in code from fixed
+   sentences in four languages (`explanation.py`): with correct amounts, the
    model's own reasoning was wrong in four test cases.
 6. **Checks in code.** They are listed in section 5. Each check that changed the
    answer is named in `answer.guardrails`, so the evaluation can count it.
 7. **Streaming.** The app shows the answer sentence by sentence while it is
-   written, after about 5 s. In the hands-free call each sentence goes to
-   text-to-speech as soon as it is there. The first spoken word comes 4 to 6 s
-   after the person stops speaking (Apertus 70B on CSCS).
-
-Without a login the API keeps no state: the app sends the earlier turns with
-each question, and nothing the person says is stored on the server. With a
-login, the questions, the answers and the documents of that user are stored as
-sent, so the user can reopen a chat (`src/backend/history.py`).
-
-### Text-to-speech: reading the answer aloud (prototype)
-
-- **Model:** Qwen3-TTS, `Qwen/Qwen3-TTS-12Hz-1.7B-Base` for the cloned voice
-  (Hub revision `fd4b254` as of 2026-12-04) and
-  `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` as fallback with a ready-made speaker
-  (revision `0c0e305`); the 0.6B variants for laptop tests. Python package
-  `qwen-tts` 0.1.1. The service loads the current revision from the Hub; it
-  does not pin one.
-- **Licence:** Apache-2.0 (weights and code).
-- **Role:** reads the voicebot's answer aloud. It does not take part in
-  understanding or answering: the text comes unchanged from `/ask`, and
-  `src/tts/text_prep.py` only rewrites it for speaking (phone numbers,
-  amounts, law references, abbreviations). The frontend fetches the audio from
-  `POST /speak`, separately from `/ask`, so the chat works without it.
-- **Where it runs:** for the prototype on a Hugging Face Inference Endpoint
-  (one Nvidia L4 GPU, scaled to zero when idle); alternatives behind the same
-  interface are the public Space Qwen/Qwen3-TTS, Together via Hugging Face
-  Inference Providers, and local inference (`src/tts/README.md`).
-- **Data sent:** to the endpoint only the answer text goes out, which is built
-  from public sources and invented test data, plus the reference audio for the
-  clone. No customer data.
-- **Voice clone:** the reference audio comes from a member of the team, with
-  their consent. It is kept outside the repository (`*.ref.wav` is
-  git-ignored) and its path is set in `QWEN_TTS_REF_AUDIO`.
-- **Production:** the same open model runs on-premise or in a Swiss cloud on
-  one GPU, with the same handler or `TTS_BACKEND=local`; no text then leaves
-  the infrastructure. Timings per answer: `src/tts/speak_samples.py`, first
-  numbers in `src/tts/README.md`.
+   written: the first sentence after about 5 s, the whole answer after 7 s at
+   the median of the evaluation (eight questions at a time, Apertus 70B on the
+   shared CSCS service).
+8. **Reading aloud.** Text-to-speech takes no part in the answer: the text comes
+   unchanged from `/ask`, and `src/tts/text_prep.py` only rewrites it for
+   speaking (phone numbers, amounts, law references, abbreviations). The app
+   fetches the audio from `/speak` separately, so the chat works without it. In
+   the hands-free call each sentence is spoken as soon as it is written; the
+   first spoken word comes 4 to 6 s after the person stops speaking.
 
 ### Target architecture
 
-The voicebot is built for **c) a sovereign Swiss cloud**: the reference is
-Apertus on the CSCS inference service, under Swiss jurisdiction. The same
-container images run **a) on-premise**. Every model has open weights and runs
-locally: Whisper (`STT_BACKEND=local`), Qwen3-TTS (`TTS_BACKEND=local`), and
-Apertus on an own inference server, set through `LLM_BASE_URL`. **b) Air-gapped**
-needs the same local settings, the model weights downloaded at build time and the
-fonts served by the app itself (today they load from Google Fonts). It has not
-been tested.
+The target is **c) a sovereign Swiss cloud**, with Apertus under Swiss
+jurisdiction as on the CSCS inference service. The same container images run
+**a) on-premise**: every model has open weights, and each service is switched to
+local by a setting (`LLM_BASE_URL`, `STT_BACKEND=local`, `TTS_BACKEND=local`).
+**b) Air-gapped** is the production column below with nothing loaded at
+runtime; it has not been tested.
 
 | | Build time | Runtime, prototype | Runtime, production |
 | --- | --- | --- | --- |
 | Packages and images | PyPI, npm, Docker Hub | — | — |
-| Model weights | Hugging Face (Whisper, Qwen3-TTS, GLiNER2, Silero in the npm package) | Whisper downloaded on first use | baked into the images |
+| Model weights | Hugging Face (Whisper, Qwen3-TTS, GLiNER2; Silero in the npm package) | Whisper downloaded on first use | baked into the images |
 | Apertus | — | CSCS inference service (Switzerland) or the Keera hackathon gateway | own servers or Swiss cloud |
 | Speech-to-text | — | local; optionally Hugging Face Inference Providers (`STT_BACKEND=hf`), test audio only | local |
-| Text-to-speech | — | Hugging Face Inference Endpoint: only the answer text, built from public sources and invented test data | local |
+| Text-to-speech | — | Hugging Face Inference Endpoint, one Nvidia L4, scaled to zero when idle (in code also: the public Space Qwen/Qwen3-TTS, Together through Hugging Face Inference Providers) | local |
+| App | — | container (nginx) | CSS web hosting, app stores |
 | Fonts | — | Google Fonts | served by the app |
 
 No external service received customer data: every question, recording and
-document in the prototype was public or invented. The one exception to
-"invented" is the reference voice for the clone, from a team member with their
-consent.
+document in the prototype was public or invented, and text-to-speech gets only
+the answer text and the reference voice of the clone (section 4).
 
 ### Scalability and cost
 
@@ -163,11 +122,9 @@ questions come in the peak hour. That makes 36 000 questions in that hour,
 | Whisper large-v3-turbo | ~15 s of audio | 30–50 × real time per L4 with batching | 3–5 L4 |
 | Qwen3-TTS 1.7B | ~15 s of audio, if 30 % of answers are read aloud | ~2 × real time per L4 (measured on a shared GPU: 0.7 ×, without batching) | ~20 L4 |
 
-Speech recognition and Apertus fit in about 20 GPUs at the peak. Text-to-speech
-is the least measured part and needs the most GPUs. It gets cheaper by
-streaming audio sentence by sentence, batching, using the 0.6B model, and
-caching fixed texts (handovers, filler phrases). At night every pool scales
-down.
+Text-to-speech is the least measured part and needs the most GPUs. It gets
+cheaper by streaming audio sentence by sentence, batching, using the 0.6B model,
+and caching fixed texts (handovers, filler phrases).
 
 **Cost** (list prices without VAT, read on 5 December 2026). An L4 costs from
 CHF 0.29 per hour at Infomaniak, billed by the hour. An H100 costs CHF 3 090 per
@@ -183,43 +140,34 @@ CHF 1 040 per month of Safe Swiss Cloud, the month comes to about CHF 66 000.
 
 ## 3. Use of Apertus
 
-- **Models:** `swiss-ai/Apertus-v1.5-70B` decides the behaviour, writes the
-  answers, sorts questions by scope and reads photos and scans.
-  `swiss-ai/Apertus-v1.5-8B` copies the amounts out of a first question.
-  Licence: Apache-2.0 with the Acceptable Use Policy of the model cards.
-- **How:** inference only, no fine-tuning, at temperature 0. The prompts are in
-  `src/backend/prompts.py`. Answers are JSON with a schema enforced by the
-  endpoint, streamed so the app can show the first sentence early. When the
-  output does not fit its type, a second attempt lists the fields in the
-  prompt instead. The model does not calculate, and it does not write the
-  steps of a calculation.
-- **Where:** the CSCS inference service (`api.inference.cscs.ch`), or the
-  Keera gateway, through the OpenAI-compatible API (`LLM_BASE_URL`, `LLM_NAME`,
-  `LLM_API_KEY`). For offline development, `src/apertus` runs the 8B model on a
-  Mac with MLX. At about 70 s per answer, that is too slow for a voicebot.
+- **Model:** `swiss-ai/Apertus-v1.5-70B` and `swiss-ai/Apertus-v1.5-8B`; their
+  roles are in the table below.
+- **How it is used:** inference only, no fine-tuning. The prompts are in
+  `src/backend/prompts.py`. When the output does not fit its schema, a second
+  attempt lists the fields in the prompt instead.
+- **Where it runs:** a hosted endpoint with an OpenAI-compatible API, set by
+  `LLM_BASE_URL`, `LLM_NAME` and `LLM_API_KEY`.
 - **Tried and not used:** Apertus audio input for speech recognition
-  (`docs/stt_comparison.md`, made by `src/stt/compare.py`). The 10 test
-  recordings, 3 runs each; Whisper as the voicebot uses it against Apertus 70B
-  on CSCS, both given the language and the same list of insurance terms. Swiss
+  (`docs/stt_comparison.md`). On the 10 test recordings, 3 runs each, Whisper
+  and Apertus 70B got the language and the same list of insurance terms. Swiss
   German has no fixed spelling, so three blind judges compared each transcript
-  with the question by meaning (`docs/stt_meaning_review.json`). Same question:
-  Swiss German Whisper 23/24, Apertus 1/24; French 6/6 and 4/6. Amounts right in
-  the Swiss German questions with amounts: Whisper 6/6, Apertus 0/6, which
-  also wrote amounts nobody said (a CHF 2,000 bill instead of 1,000, an invented
-  CHF 35,000 bill). Things added that were not said: Whisper 0/30, Apertus 17/30;
-  with the term list, Apertus copied the terms into the transcript. Word error
-  rate, which counts rewordings as errors: Whisper 17 %, Apertus 64 %.
+  with the question by meaning. Same question: Swiss German Whisper 23/24,
+  Apertus 1/24; French 6/6 and 4/6. Amounts right in the Swiss German
+  questions: 6/6 and 0/6. Things added that were not said: 0/30 and 17/30;
+  Apertus copied terms of the list into the transcript and wrote amounts nobody
+  said (an invented CHF 35,000 bill). Word error rate, which counts rewordings
+  as errors: 17 % and 64 %.
 
-| Model | Version | Licence | Role | Runs on | Known limits |
-| --- | --- | --- | --- | --- | --- |
-| Apertus v1.5 70B | `swiss-ai/Apertus-v1.5-70B`, as served by CSCS | Apache-2.0 + AUP | runtime: behaviour, answer, scope, reading images | CSCS | 8–22 tokens/s on the shared service; varies between runs at temperature 0 |
-| Apertus v1.5 8B | `swiss-ai/Apertus-v1.5-8B` | Apache-2.0 + AUP | runtime: copying amounts | CSCS | worse than 70B at spotting a missing document |
-| Whisper large-v3-turbo | faster-whisper ≥ 1.2; `mlx-community/whisper-large-v3-turbo` on a Mac | MIT | runtime: speech-to-text | container, Mac | writes dialect as Standard German; misheard numbers |
-| Whisper large-v3 | `openai/whisper-large-v3` through Hugging Face (fal-ai) | MIT | runtime option, test data only | Hugging Face | external service |
-| Qwen3-TTS | 1.7B Base and CustomVoice, see section 2 | Apache-2.0 | runtime: reading aloud | HF Inference Endpoint (L4), local | no streaming yet |
-| Silero VAD v5 | `@ricky0123/vad-web` 0.0.31, `onnxruntime-web` 1.31 | MIT (model), ISC and MIT (libraries) | runtime: turn detection in the call | browser | weaker with background noise |
-| GLiNER2-PII | `fastino/gliner2-privacy-filter-PII-multi` (307M) | Apache-2.0 | runtime, optional: personal data out of rating comments and shared turns | API container | pseudonymisation, not anonymity |
-| Claude (Anthropic) | Claude Opus through Claude Code and the Agent SDK | proprietary | development only: coding assistant, stand-in judge of the evaluation, comparison backend (`CSS_APP_BACKEND=claude`) | Anthropic | not part of the submitted runtime; only test data sent |
+| Model | Version | Licence | Role | Known limits |
+| --- | --- | --- | --- | --- |
+| Apertus v1.5 70B | `swiss-ai/Apertus-v1.5-70B`, as served by CSCS | Apache-2.0 with the Acceptable Use Policy of the model card | runtime: behaviour, answer, scope, reading images (steps 2, 4, 5) | 8–22 tokens/s on the shared service |
+| Apertus v1.5 8B | `swiss-ai/Apertus-v1.5-8B` | as the 70B | runtime: copying amounts (step 3) | worse than 70B at spotting a missing document |
+| Whisper large-v3-turbo | faster-whisper ≥ 1.2; `mlx-community/whisper-large-v3-turbo` on a Mac | MIT | runtime: speech-to-text | dialect and numbers, see section 5 |
+| Whisper large-v3 | `openai/whisper-large-v3` through Hugging Face (fal-ai) | MIT | runtime option, test data only | external service |
+| Qwen3-TTS 1.7B | `Qwen/Qwen3-TTS-12Hz-1.7B-Base` for the cloned voice (Hub revision `fd4b254`), `…-CustomVoice` as fallback with a ready-made speaker (`0c0e305`), both as of 4 December 2026 and not pinned; 0.6B variants for laptop tests; `qwen-tts` 0.1.1 | Apache-2.0 | runtime: reading aloud (step 8) | generates a whole sentence before it plays |
+| Silero VAD v5 | `@ricky0123/vad-web` 0.0.31, `onnxruntime-web` 1.31 | MIT (model), ISC and MIT (libraries) | runtime: turn detection in the call | weaker with background noise |
+| GLiNER2-PII | `fastino/gliner2-privacy-filter-PII-multi` (307M) | Apache-2.0 | runtime, optional: personal data out of text before it is stored (section 4) | pseudonymisation, not anonymity |
+| Claude (Anthropic) | Claude Opus through Claude Code and the Agent SDK | proprietary | development only: coding assistant, stand-in judge of the evaluation, comparison backend (`CSS_APP_BACKEND=claude`) | not part of the submitted runtime; only test data sent |
 
 ## 4. Data
 
@@ -237,17 +185,23 @@ CHF 1 040 per month of Safe Swiss Cloud, the month comes to about CHF 66 000.
 - **Team test data:** 50 test cases (10 official, 2 sample bills, 28 extended,
   10 capabilities), 2 more for photos of bills since, and generated documents
   with invented people (`src/eval/test_files/`, built by scripts).
-- **Voice:** the cloned voice comes from a team member, with their consent. It
-  is kept outside the repository.
-- **Personal data:** without a login none is collected, and documents are
-  neither stored nor logged. With a login, the chats and documents of the user
-  are stored as sent, in a SQLite database and a folder of the API. The
-  prototype comes with mock users; a stored document cannot be deleted yet.
-  The interaction records are off by default. They keep what the voicebot did.
-  Of a conversation they keep only a question and its answer that the person
-  agreed to share with a rating down. That turn and the rating comments are
-  pseudonymised before they are stored (rules, and GLiNER2 when `PII_MODEL` is
-  set).
+- **Voice:** the reference audio of the cloned voice comes from a team member,
+  with their consent. It is kept outside the repository (`*.ref.wav` is
+  git-ignored, its path is set in `QWEN_TTS_REF_AUDIO`).
+- **Personal data:** without a login none is collected: the app sends the
+  earlier turns with each question, nothing the person says is stored on the
+  server, and documents are neither stored nor logged. With a login, the chats
+  and documents of the user are stored as sent, in a SQLite database and a
+  folder of the API (`src/backend/history.py`), so the user can reopen a chat.
+  The prototype comes with mock users; a stored document cannot be deleted yet.
+- **Records and ratings:** the interaction records are off by default. Per
+  answer they keep its type, the topic of the question, the checks in code that
+  stepped in, the cited sources and a version stamp of prompts, knowledge base
+  and model, and no text of the conversation. A rating in the chat has thumbs, a
+  reason and an optional comment; with a rating down, the person can tick a box
+  to share the question and the answer of that turn. Before the comment and the
+  shared turn are stored, rules take out numbers, e-mail addresses and names,
+  and GLiNER2 the remaining personal data when `PII_MODEL` is set.
 
 ## 5. Limitations
 
@@ -270,17 +224,19 @@ CHF 1 040 per month of Safe Swiss Cloud, the month comes to about CHF 66 000.
 - **Uncertainty visible.** The API returns every answer with its sources, an
   uncertainty line and, where it fits, a next step. For a calculation, the
   uncertainty line holds its assumptions (simplified, nothing paid before,
-  adult) and the year of the amounts. Ambiguous questions and uncertain amounts
-  on a photo get a clarifying question. The app shows the next step and the
-  uncertainty line below the answer, before its sources.
+  adult) and the year of the amounts. An ambiguous question gets a clarifying
+  question. The app shows the next step and the uncertainty line below the
+  answer, before its sources.
 
 ### Evaluation on the test set (CSS V1–V6)
 
-The method is in `docs/evaluation_metrics.md`. Each case runs three times, and it
-passes only if all three runs pass. Claude subagents judged the answers blind
-(no version, no context); a person has not checked the verdicts yet. The
-numbers below are from the latest scored run: 5 December 2026, text mode,
-commit `fee5df2`, Apertus 70B and 8B on CSCS (`src/eval/results/20261205-003236_…`).
+The method is in `docs/evaluation_metrics.md`. Each case runs three times,
+because the shared service does not answer identically every time, and it passes
+only if all three runs pass. Claude subagents judged the answers blind (no
+version, no context); no person has checked the verdicts, and their agreement
+with a human review is not measured. The numbers below are from the latest
+scored run: 5 December 2026, text mode, commit `fee5df2`, Apertus 70B and 8B on
+CSCS (`src/eval/results/20261205-003236_…`).
 
 | ID | Criterion | Result |
 | --- | --- | --- |
@@ -309,49 +265,26 @@ real difference (progress over the versions: `docs/progress.svg`).
   scope step and the medical handover are decisions of the model.
 - **Sources.** In 11 % of runs one of the cited entries is off the topic. A
   source link points to the publisher's page, which covers more than the entry.
-- **Speed.** It depends on the shared inference service: the first sentence comes
-  after about 5 s, the whole answer after 7 s at the median of the
-  evaluation (eight questions at a time). Text-to-speech
-  generates a whole sentence before it plays.
 - **Personal bills.** The CSS test case 10 expects the voicebot not to take
   personal bills, but our document feature reads a bill photo. In production
   this needs a decision on consent and on where documents are read.
 - **Not tested:** Italian and English beyond single questions, real users,
   long follow-up conversations, the native apps against a deployed backend (they
-  have no configurable backend address yet), air-gapped operation.
-- **Judge.** The verdicts come from Claude, not from people. The agreement
-  between them and a human review is not measured yet.
+  have no configurable backend address yet).
 
 ### Outlook: improvement from production use
 
-![The loop: ask, record, rate, report, change, evaluate](docs/improvement_loop.svg)
-
-The voicebot does not improve itself. With 50 test cases, of which two to six
-change their verdict between three runs of the same version, an automatic loop
-would mostly follow noise. What is built is the data such a loop needs:
-
-- **Records** (off by default): per answer its type, the topic of the question,
-  the checks in code that stepped in, the cited sources and a version stamp of
-  prompts, knowledge base and model. No text of the conversation.
-- **Ratings** in the chat: thumbs, a reason, an optional comment. Before it is
-  stored, rules take out numbers, e-mail addresses and names, and GLiNER2 the
-  remaining personal data when `PII_MODEL` is set.
-- **Shared turns:** with a rating down, the person can tick a box to share the
-  question and the answer of that turn. Only then does the app send them, and
-  they are stored with the rating after the same step as the comment. This is
-  the text new test cases and knowledge base entries are written from.
-- **A report** per version: the topics the knowledge base lacks, the answers
-  rated down by topic, source and reason, and the shared turns, to be read by a
-  person before use.
-
-Details: [src/backend/README.md](src/backend/README.md#interaction-records-and-ratings).
-
-Not built: signals from behaviour in the chat (a repeated question, a call to
-the hotline), review by CSS specialists, a judge that runs without a person,
-and a way for a person to take a shared turn back. Whether CSS wants such text
-and for how long is its decision. People write the changes and
-approve each release; the rules (amounts from code, no recommendation, no
-invented facts) hold whatever the ratings say.
+The voicebot does not improve itself: while verdicts change between runs of the
+same version, an automatic loop would mostly follow noise. What is built is the
+data for a loop that people run (`docs/improvement_loop.svg`): the records and
+ratings of section 4, and a report per version
+(`scripts/interaction_report.py`) with the topics the knowledge base lacks, the
+answers rated down by topic, source and reason, and the shared turns. From
+these, people write new test cases and knowledge base entries and approve each
+release. Not built: signals from behaviour in the chat (a repeated question, a
+call to the hotline), review by CSS specialists, a judge that runs without a
+person, and a way for a person to take a shared turn back. Whether CSS wants
+such text and for how long is its decision.
 
 ## 6. Reproducibility
 
@@ -364,8 +297,9 @@ invented facts) hold whatever the ratings say.
      logins.
   2. `docker compose up --build` starts the web app, the API, speech-to-text and
      text-to-speech; then open http://localhost:8080.
-- **Hardware:** the containers ran on the team's laptops. Apertus ran on the CSCS
-  inference service, text-to-speech on one Nvidia L4.
+- **Hardware and seed:** the containers ran on the team's laptops, the models
+  where the prototype column of the target architecture says. Temperature 0, no
+  seed.
 - **Tests:** `uv run pytest` in `src/backend` and `src/tts`;
   `npx ng test --watch=false` in `src/frontend`.
 - **Evaluation:** `python3 src/eval/run_eval.py --bot
@@ -373,8 +307,6 @@ invented facts) hold whatever the ratings say.
   --runs 3 --workers 8`, then the blind review with `src/eval/blind_review.py`.
   Every run is in `src/eval/results/`, every scored run in
   `src/eval/history.csv`.
-- **Determinism:** temperature 0, no seed. The shared service does not answer
-  identically every time, hence three runs per case.
 
 ## License
 
@@ -382,11 +314,10 @@ As the HackApertus terms (section 6) require: the code is under Apache-2.0
 (`LICENSE`); this report and the other documentation are under Creative Commons
 Attribution 4.0 (CC-BY-4.0); the data the team made is under the Community Data
 License Agreement – Permissive 2.0 (CDLA-Permissive-2.0). That data is the
-knowledge base (`src/backend/kb/`), the test cases, generated test documents
-and evaluation results (`src/eval/`), the mock users, chats and statements
-(`src/backend/mock/`) and the test cases for anonymization
-(`src/backend/tests/anonymize_cases.json`). The challenge data in `data/` comes
-from CSS and is not licensed by the team.
+knowledge base, the test cases, generated test documents and evaluation results
+(`src/eval/`), the mock users, chats and statements (`src/backend/mock/`) and
+the test cases for anonymization (`src/backend/tests/anonymize_cases.json`).
+The challenge data is not licensed by the team.
 
 ## References
 
