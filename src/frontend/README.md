@@ -65,7 +65,7 @@ in `src/tts`.
   (`pages/assistant/speech-api.ts`). While the voice starts (an Inference Endpoint
   scaled to zero), the chat says to try again in a minute.
 - **Gespräch.** "Gespräch starten" in the header replaces the composer with the call bar
-  (`call-bar.ts`: who is speaking, "Fertig", "Gespräch beenden"). The microphone stays
+  (`call-bar.ts`: who is speaking, "Fertig", mute, "Gespräch beenden"). The microphone stays
   on, and `conversation.ts` runs the turns: a voice activity detector hears when the
   caller starts and stops (700 ms of silence ends a turn), the turn goes to
   `POST /ask/stream` with `spoken=true` (a short spoken answer, see the API's README),
