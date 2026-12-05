@@ -35,17 +35,16 @@ set_var() {
     rm -f "$tmp"
 }
 
-# Ask to pick one of the options and print the answer; Enter takes the default.
+# Ask to pick one of the options and print the answer.
 # The question goes to stderr, so answer="$(choose ...)" works.
-# Usage: choose "question" default option...
+# Usage: choose "question" option...
 choose() {
-    local question="$1" default="$2" answer option
-    shift 2
+    local question="$1" answer option
+    shift
     while true; do
-        read -r -p "$question [$(IFS=/; echo "$*")] (Enter = $default): " answer || {
+        read -r -p "$question [$(IFS=/; echo "$*")]: " answer || {
             echo >&2; echo "No answer: stopping. Settings saved so far stay in .env." >&2; exit 1
         }
-        answer="${answer:-$default}"
         for option in "$@"; do
             if [[ "$answer" == "$option" ]]; then
                 echo "$answer"
@@ -78,27 +77,23 @@ else
 fi
 chmod 600 "$ENV_FILE"
 
-current="$(get_var CSS_APP_BACKEND)"
 backend="$(choose "What answers the questions: scripted demo, Apertus or Claude (development only)?" \
-    "${current:-dummy}" dummy apertus claude)"
+    dummy apertus claude)"
 set_var CSS_APP_BACKEND "$backend"
 case "$backend" in
     apertus) ask_secret LLM_API_KEY "Apertus gateway key (LLM_API_KEY)" ;;
     claude) ask_secret ANTHROPIC_API_KEY "Anthropic API key (ANTHROPIC_API_KEY)" ;;
 esac
 
-current="$(get_var STT_BACKEND)"
 stt="$(choose "Speech-to-text: Whisper in the container (local) or on Hugging Face (hf)?" \
-    "${current:-local}" local hf)"
+    local hf)"
 set_var STT_BACKEND "$stt"
 if [[ "$stt" == "hf" ]]; then
     ask_secret HF_TOKEN "Hugging Face token (HF_TOKEN)"
 fi
 
-current=no
-[[ "$(get_var BIND_ADDRESS)" == "0.0.0.0" ]] && current=yes
 network="$(choose "docker compose: open the app to other devices on the network, e.g. a phone?" \
-    "$current" no yes)"
+    no yes)"
 if [[ "$network" == "yes" ]]; then
     set_var BIND_ADDRESS 0.0.0.0
 else
