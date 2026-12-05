@@ -44,6 +44,10 @@ Guardrail = Literal[
     "personal_data_question",
     "uncertain_document_amount",
     "conflicting_document_amount",
+    "dialect_rewritten",
+    "no_usable_answer",
+    "personal_identifier",
+    "bill_question_fixed",
 ]
 
 
