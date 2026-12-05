@@ -40,8 +40,11 @@ Claude.
 The chat asks with `POST /ask/stream`: the transcript of a voice message shows as soon
 as the speech is recognised, and the answer types itself sentence by sentence while the
 API still writes it. The finished answer is the valid one. Where it differs from what
-was typed (a check in the API changed the text), it is typed again from there. Sources,
-the hotline button and the thumbs show once the answer is finished.
+was typed (a check in the API changed the text), it is typed again from there. Once the
+answer is finished, the next step (`answer.next_step`) and a note on the limits of the
+answer (`answer.uncertainty`: general information, not advice; for a calculation its
+assumptions) show below it, then the sources, the hotline button and the thumbs. In a
+call they are shown, not read aloud.
 
 Below each answer from the API are two thumbs. A thumb is sent at once (`POST /feedback`
 with the answer's `turn_id`). A thumb down also opens a sheet
@@ -53,9 +56,37 @@ Below an answer, the chat links the pages the answer rests on (`answer.sources` 
 API): one link per page, opened in a new tab, with who publishes the page as its text.
 The demo script has no sources, so it shows no links.
 
-To run the frontend together with the API and speech-to-text in containers, run this
-from the repo root and open http://localhost:8080. In the container, nginx serves the
-built app and forwards `/ask`, `/ask/stream` and `/feedback` to the API (`nginx.conf`):
+### Reading aloud and the hands-free conversation
+
+Both use the text-to-speech service (`src/tts`, see its README) through `POST /speak`,
+separately from `/ask`: when it is down, the chat still works and only the voice is
+missing. The development server forwards `/speak` to `http://localhost:8002`
+(`proxy.conf.json`); start the service there with `uv run uvicorn api:app --port 8002`
+in `src/tts`.
+
+- **Vorlesen.** The speaker button below an answer reads it aloud
+  (`pages/assistant/speech-api.ts`). While the voice starts (an Inference Endpoint
+  scaled to zero), the chat says to try again in a minute.
+- **Gespräch.** "Gespräch starten" in the header replaces the composer with the call bar
+  (`call-bar.ts`: who is speaking, "Fertig", mute, "Gespräch beenden"). The microphone stays
+  on, and `conversation.ts` runs the turns: a voice activity detector hears when the
+  caller starts and stops (700 ms of silence ends a turn), the turn goes to
+  `POST /ask/stream` with `spoken=true` (a short spoken answer, see the API's README),
+  and each sentence is sent to `/speak` as soon as it is written and played in order
+  (`speech-queue.ts`, `player.ts`), so the voice starts before the answer is complete.
+  Speaking over the bot makes it quieter, then stops it once the speech is confirmed.
+  While the answer is not there yet, short filler phrases fill the silence.
+- **Voice activity detection** runs in the browser, so the audio for it never leaves the
+  device: Silero VAD with ONNX Runtime Web (`vad.ts`), loaded only when a call starts.
+  The build copies its model, worklet and WebAssembly files to `/vad/` (`angular.json`).
+  If they cannot load, a simple loudness detector takes over (`energy-vad.ts`), which
+  works with headphones in a quiet room but is weaker with background noise.
+
+To run the frontend together with the API, speech-to-text and text-to-speech in
+containers, run this from the repo root and open http://localhost:8080. In the container,
+nginx serves the built app, forwards `/ask`, `/ask/stream` and `/feedback` to the API and
+`/speak` to the text-to-speech service, and serves the voice activity detection files
+under `/vad/` with their types (`nginx.conf`):
 
 ```bash
 docker compose up --build

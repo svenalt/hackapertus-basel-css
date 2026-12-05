@@ -126,6 +126,10 @@ interface AiMessage {
   restored?: boolean;
   /** The pages the answer rests on, linked below the text once it is written out. */
   sources: SourceLink[];
+  /** What the person can do next, below the text once it is written out. */
+  nextStep?: string;
+  /** The limits of the answer (assumptions of a calculation), below the next step. */
+  uncertainty?: string;
   /** The backend's id of the answer; without it (an error reply) there is nothing to rate. */
   turnId?: string;
   /** The person's rating, shown on the thumbs. */
@@ -872,7 +876,10 @@ export class Assistant implements OnDestroy {
   /** The first reply has been given, with its greeting. */
   private greeted = false;
 
-  /** The answer is written out: what belongs below it (sources, hotline, thumbs) may show. */
+  /**
+   * The answer is written out: what belongs below it (next step, limits, sources, hotline,
+   * thumbs) may show.
+   */
   protected written(m: AiMessage): boolean {
     return !m.working && !m.streaming && m.shown >= m.text.length;
   }
@@ -940,6 +947,8 @@ export class Assistant implements OnDestroy {
       shown: m.kind === 'ai' ? Math.min(m.shown, sameStart(m.text, text)) : 0,
       hotline: reply.offerHotline,
       sources: reply.sources,
+      nextStep: reply.nextStep,
+      uncertainty: reply.uncertainty,
       turnId: reply.turnId,
     }));
     this.ensureStream();
@@ -1086,12 +1095,15 @@ export class Assistant implements OnDestroy {
       for (const part of sentencesOf(reply.answer)) sentence(part);
     }
     // Its sources and turn id come with it: links below it, and it can be rated like any other.
+    // The next step and the limits are shown, not read: the spoken answer is kept short.
     show({
       working: false,
       streaming: false,
       text,
       hotline: reply.offerHotline,
       sources: reply.sources,
+      nextStep: reply.nextStep,
+      uncertainty: reply.uncertainty,
       turnId: reply.turnId,
     });
     return { id: aiId, text };

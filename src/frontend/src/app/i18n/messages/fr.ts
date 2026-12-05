@@ -110,13 +110,13 @@ export const fr: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Pour vos questions d’assurance',
+  'assistant.tagline': 'Pour vos questions sur votre assurance-maladie',
   'assistant.back': 'Retour',
   'assistant.emptyText':
     'Maintenez le micro ci-dessous appuyé et dites ce qui vous préoccupe. Ou touchez-le une fois pour parler en mains libres.',
   'assistant.preferWriting': 'Plutôt écrire',
   'assistant.file': 'Fichier',
-  'assistant.disclaimer': 'Informations générales, pas de diagnostic. En cas d’urgence : 144.',
+  'assistant.disclaimer': 'Informations générales, pas de conseil personnalisé.',
   'assistant.type': 'Écrire',
   'assistant.soundOn': 'Activer les sons d’enregistrement',
   'assistant.soundOff': 'Désactiver les sons d’enregistrement',
@@ -129,6 +129,8 @@ export const fr: Messages = {
   'chat.showText': 'Afficher le texte',
   'chat.hideText': 'Masquer le texte',
   'chat.sources': 'Sources',
+  'chat.nextStep': 'Prochaine étape',
+  'chat.note': 'Remarque',
   'chat.error': 'Désolé, cela n’a pas fonctionné. Veuillez réessayer.',
   'chat.loadFailed': 'La conversation n’a pas pu être chargée.',
   'chat.rate.label': 'Évaluer la réponse',
@@ -254,6 +256,8 @@ export const fr: Messages = {
   'call.intro':
     'Parlez simplement. Je réponds dès que vous faites une courte pause, et vous pouvez m’interrompre à tout moment. Idéalement avec des écouteurs.',
   'call.start': 'Démarrer une conversation',
+  'call.mute': 'Couper le micro',
+  'call.unmute': 'Réactiver le micro',
   'call.hangUp': 'Terminer la conversation',
   'call.done': 'Terminé',
   'call.noMic': 'Pas d’accès au microphone',

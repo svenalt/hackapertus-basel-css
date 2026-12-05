@@ -68,6 +68,11 @@ export class Conversation implements OnDestroy {
   private readonly t = inject(I18n).t;
 
   readonly state = signal<CallState>('off');
+  /**
+   * The caller muted the microphone: nothing it hears counts, so talk in the background
+   * is not taken for a question. A question already asked is still answered and read.
+   */
+  readonly muted = signal(false);
   /** Recent microphone loudness, 0 to 1, for the live bars. */
   readonly levels = signal<number[]>(new Array(LEVEL_BARS).fill(0));
 
@@ -93,6 +98,8 @@ export class Conversation implements OnDestroy {
   private ignoring = false;
   private ducked = false;
   private talking = false;
+  /** The current speech started while muted: it is dropped, whatever comes of it. */
+  private unheard = false;
 
   get active(): boolean {
     return this.state() !== 'off';
@@ -112,7 +119,9 @@ export class Conversation implements OnDestroy {
       onSpeechConfirmed: () => this.speechConfirmed(),
       onSpeechEnd: (audio) => this.speechEnded(audio),
       onMisfire: () => this.misfire(),
-      onLevel: (level) => this.levels.update((bars) => [...bars.slice(1), level]),
+      onLevel: (level) => {
+        if (!this.muted()) this.levels.update((bars) => [...bars.slice(1), level]);
+      },
     });
     this.vad = vad;
     try {
@@ -136,7 +145,8 @@ export class Conversation implements OnDestroy {
     this.pending = undefined;
     this.vad?.destroy();
     this.vad = undefined;
-    this.ignoring = this.ducked = this.talking = false;
+    this.ignoring = this.ducked = this.talking = this.unheard = false;
+    this.muted.set(false);
     this.state.set('off');
     this.levels.set(new Array(LEVEL_BARS).fill(0));
   }
@@ -144,6 +154,31 @@ export class Conversation implements OnDestroy {
   /** "Fertig": the caller is done, no need to wait for the pause. */
   endTurn(): void {
     if (this.state() === 'userSpeaking') this.vad?.endTurn();
+  }
+
+  /**
+   * Mutes or unmutes the microphone. Muted in the middle of a question, what was said
+   * until then goes out as after a pause; nothing after it is used. Unmuted while the
+   * detector still follows speech that began muted, that speech is ended and dropped,
+   * so the caller is heard from the tap on.
+   */
+  setMuted(muted: boolean): void {
+    if (!this.active || muted === this.muted()) return;
+    this.muted.set(muted);
+    if (muted) {
+      this.levels.set(new Array(LEVEL_BARS).fill(0));
+      if (this.ducked) {
+        this.player.setVolume(1); // speech over the bot that was not confirmed yet
+        this.ducked = false;
+      }
+      if (this.talking && !this.ignoring) this.vad?.endTurn();
+    } else if (this.unheard) {
+      this.vad?.endTurn();
+    }
+  }
+
+  toggleMute(): void {
+    this.setMuted(!this.muted());
   }
 
   ngOnDestroy(): void {
@@ -156,6 +191,10 @@ export class Conversation implements OnDestroy {
 
   private speechStarted(): void {
     if (!this.listeningAtAll()) return;
+    if (this.muted()) {
+      this.unheard = true;
+      return;
+    }
     if (this.player.playing) {
       if (Date.now() - this.playStartedAt < CALL_SETTINGS.echoGuardMs) {
         this.ignoring = true;
@@ -169,7 +208,7 @@ export class Conversation implements OnDestroy {
   }
 
   private speechConfirmed(): void {
-    if (!this.listeningAtAll() || this.ignoring) return;
+    if (!this.listeningAtAll() || this.ignoring || this.unheard) return;
     this.talking = true;
     this.ducked = false;
     // Over the bot or while waiting for the answer: the caller has more to say.
@@ -182,8 +221,8 @@ export class Conversation implements OnDestroy {
 
   private speechEnded(audio: Float32Array): void {
     clearTimeout(this.turnTimer);
-    if (this.ignoring) {
-      this.ignoring = false;
+    if (this.ignoring || this.unheard) {
+      this.ignoring = this.unheard = false;
       return;
     }
     if (!this.listeningAtAll()) return;
@@ -194,8 +233,8 @@ export class Conversation implements OnDestroy {
   }
 
   private misfire(): void {
-    if (this.ignoring) {
-      this.ignoring = false;
+    if (this.ignoring || this.unheard) {
+      this.ignoring = this.unheard = false;
       return;
     }
     this.talking = false;

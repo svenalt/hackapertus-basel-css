@@ -27,6 +27,9 @@ function fakeBackend(
     transcript?: string;
     language?: string;
     sources?: object[];
+    guardrails?: string[];
+    next_step?: string | null;
+    uncertainty?: string | null;
     preview?: string[];
   }[],
 ) {
@@ -53,6 +56,9 @@ function fakeBackend(
             type: next.type ?? 'answer',
             language: next.language ?? 'de',
             sources: next.sources ?? [],
+            guardrails: next.guardrails ?? [],
+            next_step: next.next_step ?? null,
+            uncertainty: next.uncertainty ?? null,
           },
           timings: {},
         },
@@ -215,9 +221,38 @@ describe('AssistantApi', () => {
     ]);
   });
 
-  it('offers the hotline for a handover', async () => {
-    fakeBackend([{ text: 'Lassen Sie sich beraten.', type: 'refer' }]);
+  it('passes on the next step and the limits of an answer, when there are any', async () => {
+    fakeBackend([
+      {
+        text: 'Sie zahlen 370 Franken.',
+        next_step: 'Rechnung in der myCSS-App prüfen. ',
+        uncertainty: 'Vereinfachtes Beispiel. Der Höchstbetrag gilt für Erwachsene.',
+      },
+      { text: 'Gern geschehen.', next_step: null, uncertainty: '  ' },
+    ]);
+    const bill = await api.ask({ text: 'Rechnung 1000, Franchise 300' });
+    expect(bill.nextStep).toBe('Rechnung in der myCSS-App prüfen.');
+    expect(bill.uncertainty).toBe('Vereinfachtes Beispiel. Der Höchstbetrag gilt für Erwachsene.');
+    const thanks = await api.ask({ text: 'Danke' });
+    expect(thanks.nextStep).toBeUndefined();
+    expect(thanks.uncertainty).toBeUndefined();
+  });
+
+  it('offers the medical advice line for the medical handover only', async () => {
+    fakeBackend([
+      { text: 'Lassen Sie sich beraten.', type: 'refer', guardrails: ['medical_referral'] },
+      {
+        text: 'Wenden Sie sich an das Kundenservice-Center.',
+        type: 'refer',
+        guardrails: ['out_of_scope'],
+      },
+      { text: 'Wenden Sie sich an das Kundenservice-Center.', type: 'refer' },
+    ]);
     expect((await api.ask({ text: 'Halsschmerzen' })).offerHotline).toBe(true);
+    expect(
+      (await api.ask({ text: 'Zahlt die Grundversicherung eine Zahnspange?' })).offerHotline,
+    ).toBe(false);
+    expect((await api.ask({ text: 'Was steht in meiner Police?' })).offerHotline).toBe(false);
   });
 
   it('starts a new session without history after newConversation', async () => {

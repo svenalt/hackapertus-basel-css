@@ -14,6 +14,7 @@ import json
 import logging
 import os
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 
@@ -100,12 +101,19 @@ def _check(result: object, schema: dict) -> dict:
     return result
 
 
-def _parse_json(content: str, schema: dict) -> dict:
-    """The JSON object in the model's text, checked against the schema; raises ValueError."""
-    return _check(json.loads(content[content.index("{") : content.rindex("}") + 1]), schema)
+def _parse_json(content: str, schema: dict, parse: Callable[[dict], Any] | None = None) -> Any:
+    """The JSON object in the model's text, checked against the schema or by parse; raises ValueError."""
+    found = json.loads(content[content.index("{") : content.rindex("}") + 1])
+    if parse is None:
+        return _check(found, schema)
+    if not isinstance(found, dict):
+        raise ValueError("not a JSON object")
+    return parse(found)
 
 
-async def _claude_json(system: str, user: str, schema: dict, name: str) -> dict:
+async def _claude_json(
+    system: str, user: str, schema: dict, name: str, parse: Callable[[dict], Any] | None = None
+) -> Any:
     """The same request answered by Claude through the Claude Agent SDK (CSS_APP_BACKEND=claude).
 
     For development and comparison only: the submission must answer with
@@ -136,12 +144,12 @@ async def _claude_json(system: str, user: str, schema: dict, name: str) -> dict:
     except ClaudeSDKError as error:
         raise LLMError(f"{name}: {error!r}") from error
     try:
-        return _parse_json(content or "", schema)
+        return _parse_json(content or "", schema, parse)
     except (TypeError, ValueError) as error:
         raise LLMError(f"{name}: unusable Claude output: {error!r}") from error
 
 
-async def _stream(url: str, body: dict, headers: dict, early: Callable[[str], dict | None]) -> tuple[dict | None, dict]:
+async def _stream(url: str, body: dict, headers: dict, early: Callable[[str], Any]) -> tuple[Any, dict]:
     """A streamed chat completion, read only until early() has what it needs.
 
     early() gets the text so far after every chunk. Once it returns a result,
@@ -177,9 +185,14 @@ async def chat_json(
     name: str,
     max_tokens: int,
     model: str,
-    early: Callable[[str], dict | None] | None = None,
-) -> dict:
+    early: Callable[[str], Any] | None = None,
+    parse: Callable[[dict], Any] | None = None,
+) -> Any:
     """One chat completion whose answer is JSON that fits the schema.
+
+    With parse, the JSON object goes to parse instead of the generic schema check,
+    and what parse returns is the result: a ValueError from it (a pydantic
+    ValidationError is one) makes the output unusable like a schema mismatch.
 
     The first attempt lets the gateway enforce the schema. If its output is
     unusable, the second attempt lists the fields in the prompt instead and
@@ -192,7 +205,7 @@ async def chat_json(
     With CSS_APP_BACKEND=claude, Claude answers instead and model and early are ignored.
     """
     if backend() == "claude":
-        return await _claude_json(system, user, schema, name)
+        return await _claude_json(system, user, schema, name, parse)
     base_url = os.environ["LLM_BASE_URL"].rstrip("/")
     headers = {"Authorization": f"Bearer {os.environ.get('LLM_API_KEY', '')}"}
     enforced = {"response_format": {"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}}}
@@ -224,7 +237,7 @@ async def chat_json(
             choice = (completion if early else response.json())["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ValueError(f"output cut off at {max_tokens} tokens")
-            return _parse_json(choice["message"]["content"] or "", schema)
+            return _parse_json(choice["message"]["content"] or "", schema, parse)
         except (KeyError, IndexError, TypeError, ValueError) as error:
             problem = error
             log.warning("%s: unusable model output with the %s: %r", name, mode, error)

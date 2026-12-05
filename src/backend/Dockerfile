@@ -18,7 +18,11 @@ COPY pyproject.toml uv.lock ./
 # The claude extra (Claude Agent SDK) makes CSS_APP_BACKEND=claude available;
 # it needs ANTHROPIC_API_KEY, as the container cannot use a Claude Code login.
 # Without the key, CSS_APP_IN_CONTAINER makes the API use apertus (with LLM_API_KEY) or dummy.
-RUN uv sync --frozen --no-dev --no-install-project --extra claude
+# ANONYMIZE=true adds the anonymize extra (GLiNER2 with PyTorch, several GB): the model
+# of anonymize.py, switched on with PII_MODEL. docker-compose.yml passes it from .env.
+ARG ANONYMIZE=false
+RUN uv sync --frozen --no-dev --no-install-project --extra claude \
+    $([ "$ANONYMIZE" = true ] && echo --extra anonymize)
 
 COPY *.py ./
 COPY kb ./kb
@@ -31,6 +35,9 @@ RUN mkdir /app/storage && chown api /app/storage
 # Where INTERACTION_LOG_DIR=/data/interactions writes (docker-compose.yml mounts a volume
 # here); owned by the user the API runs as, and a new volume takes that over.
 RUN install -d -o api /data/interactions
+# Hugging Face cache for the PII_MODEL download (docker-compose.yml mounts a volume here).
+RUN install -d -o api /data/pii-models
+ENV HF_HOME=/data/pii-models
 USER api
 
 EXPOSE 8000

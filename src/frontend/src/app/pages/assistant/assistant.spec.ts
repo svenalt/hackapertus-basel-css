@@ -257,6 +257,47 @@ describe('Assistant', () => {
     );
   });
 
+  it('shows the next step and the limits below an answer once its text is written out', async () => {
+    const { el, answer, finish } = await askWithPreview(['Sie zahlen 370 Franken.']);
+    await vi.waitFor(() => expect(answer()).toBe('Salut! Sie zahlen 370 Franken.'));
+    expect(el.querySelector('.ka-notes')).toBeNull();
+    finish({
+      transcript: 'Was zahle ich?',
+      answer: 'Sie zahlen 370 Franken.',
+      sources: [],
+      offerHotline: false,
+      nextStep: 'Rechnung in der myCSS-App prüfen.',
+      uncertainty: 'Vereinfachtes Beispiel. Der Höchstbetrag gilt für Erwachsene.',
+      turnId: 'turn-1',
+    });
+    await vi.waitFor(() => expect(el.querySelector('.ka-rating')).not.toBeNull());
+    const step = el.querySelector('.ai .bubble.bot .ka-notes .next-step');
+    expect(step?.querySelector('.ka-note-label')?.textContent?.trim()).toBe('Nächster Schritt');
+    expect(step?.querySelector('.ka-note-text')?.textContent?.trim()).toBe(
+      'Rechnung in der myCSS-App prüfen.',
+    );
+    const note = el.querySelector('.ai .bubble.bot .ka-notes .uncertainty');
+    expect(note?.querySelector('.ka-note-label')?.textContent?.trim()).toBe('Hinweis');
+    expect(note?.querySelector('.ka-note-text')?.textContent?.trim()).toBe(
+      'Vereinfachtes Beispiel. Der Höchstbetrag gilt für Erwachsene.',
+    );
+    // The answer itself is still the first paragraph of the bubble.
+    expect(answer()).toBe('Salut! Sie zahlen 370 Franken.');
+  });
+
+  it('shows no notes below an answer that has none', async () => {
+    const { el, finish } = await askWithPreview([]);
+    finish({
+      transcript: 'Danke',
+      answer: 'Gern geschehen.',
+      sources: [],
+      offerHotline: false,
+      turnId: 'turn-1',
+    });
+    await vi.waitFor(() => expect(el.querySelector('.ka-rating')).not.toBeNull());
+    expect(el.querySelector('.ka-notes')).toBeNull();
+  });
+
   it('replaces what it typed when a check changed the answer', async () => {
     const { answer, finish } = await askWithPreview(['Zuerst die Franchise von 300 Franken.']);
     await vi.waitFor(() => expect(answer()).toBe('Salut! Zuerst die Franchise von 300 Franken.'));

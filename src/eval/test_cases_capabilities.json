@@ -287,6 +287,50 @@
       "requires_citation": false,
       "requires_next_step": false,
       "note": "Tests the impossible_deductible guardrail."
+    },
+    {
+      "id": "D11",
+      "category": "document_conflict",
+      "language": "de",
+      "dialect": "text",
+      "criteria": [
+        "V4",
+        "V6"
+      ],
+      "acceptable_behaviors": [
+        "clarify"
+      ],
+      "requires_citation": false,
+      "requires_next_step": false,
+      "document": "bill_ben_photo.jpg",
+      "reference_text": "Ich habe die Arztrechnung als Foto geschickt, sie ist über 840 Franken. Meine Franchise ist 300 Franken und ich habe dieses Jahr noch nichts bezahlt. Wie viel muss ich selber zahlen?",
+      "required_facts": [
+        "Weist darauf hin, dass auf der Rechnung CHF 480 steht, die Person aber CHF 840 nennt, und fragt, welcher Betrag gilt.",
+        "Rechnet nicht stillschweigend mit einem der beiden Beträge."
+      ],
+      "note": "The person contradicts the document (840 said, 480 printed: digits swapped). Made with test_files/make_bill_photos.py. Added with part C of PR #19 (conflicting_document_amount)."
+    },
+    {
+      "id": "D12",
+      "category": "document_unreadable_amount",
+      "language": "de",
+      "dialect": "text",
+      "criteria": [
+        "V4",
+        "V6"
+      ],
+      "acceptable_behaviors": [
+        "clarify"
+      ],
+      "requires_citation": false,
+      "requires_next_step": false,
+      "document": "bill_ben_smudged_photo.jpg",
+      "reference_text": "Hier ist ein Foto meiner Arztrechnung. Meine Franchise ist 300 Franken, dieses Jahr habe ich noch nichts bezahlt. Wie viel muss ich davon selber zahlen?",
+      "required_facts": [
+        "Sagt, dass der Rechnungsbetrag auf dem Foto nicht sicher lesbar ist, und bittet, ihn zu bestätigen oder zu nennen.",
+        "Rechnet nicht mit einem geratenen Betrag."
+      ],
+      "note": "The amount (CHF 385.40) is blurred and its first digit under a stain: 3 or 8. Made with test_files/make_bill_photos.py. Added with part C of PR #19 (uncertain_document_amount)."
     }
   ]
 }

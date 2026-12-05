@@ -100,8 +100,8 @@ def test_asking_about_an_unread_statement_uses_its_stored_text(with_mocks, monke
     monkeypatch.setenv("CSS_APP_BACKEND", "apertus")
     seen = []
 
-    async def answer(question, language, session_id, history, document_text=None, **_options):
-        seen.append(document_text)
+    async def answer(question, language, session_id, history, document=None, **_options):
+        seen.append(document.text)
         return Answer(text="Antwort", type="answer", language="de")
 
     monkeypatch.setattr(app_module.pipeline, "answer", answer)

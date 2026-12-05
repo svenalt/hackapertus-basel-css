@@ -110,13 +110,13 @@ export const en: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'For questions about your insurance',
+  'assistant.tagline': 'For questions about your health insurance',
   'assistant.back': 'Back',
   'assistant.emptyText':
     'Hold the microphone below and say what’s on your mind. Or tap it once to speak hands-free.',
   'assistant.preferWriting': 'Type instead',
   'assistant.file': 'File',
-  'assistant.disclaimer': 'General information, not a diagnosis. In an emergency: 144.',
+  'assistant.disclaimer': 'General information, not personal advice.',
   'assistant.type': 'Type',
   'assistant.soundOn': 'Turn on recording sounds',
   'assistant.soundOff': 'Turn off recording sounds',
@@ -129,6 +129,8 @@ export const en: Messages = {
   'chat.showText': 'Show text',
   'chat.hideText': 'Hide text',
   'chat.sources': 'Sources',
+  'chat.nextStep': 'Next step',
+  'chat.note': 'Note',
   'chat.error': 'Sorry, that did not work. Please try again.',
   'chat.loadFailed': 'The chat could not be loaded.',
   'chat.rate.label': 'Rate this answer',
@@ -251,6 +253,8 @@ export const en: Messages = {
   'call.intro':
     'Just start talking. I answer as soon as you pause briefly, and you can interrupt me at any time. Best with headphones.',
   'call.start': 'Start a conversation',
+  'call.mute': 'Mute',
+  'call.unmute': 'Unmute',
   'call.hangUp': 'End conversation',
   'call.done': 'Done',
   'call.noMic': 'No access to the microphone',

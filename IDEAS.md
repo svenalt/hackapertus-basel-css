@@ -6,7 +6,7 @@ Not developed yet.
   (repeated questions, irritated wording, tone of voice), the assistant offers to book an
   appointment or to call a human, e.g. the customer service center.
 - **Build the container images in CI.** A workflow (GitHub Actions, or GitLab CI on a
-  GitLab mirror) that builds the `api`, `stt` and `frontend` images from their folders on
+  GitLab mirror) that builds the `api`, `stt`, `tts` and `frontend` images from their folders on
   every push and publishes them to a container registry (ghcr.io or the GitLab registry),
   tagged with the commit SHA and `latest` on main.
 - **Improve the voicebot from its use.** The data is collected (answer records and
@@ -25,6 +25,15 @@ Not developed yet.
 - **Dark mode.** A setting in the settings page (light, dark, as the device), stored on
   the device. Needs a dark version of every page first: today the colours are fixed
   (`color-scheme: light`, white and navy written into the styles).
+- **Backend address for the iOS and Android apps.** `API_URL`
+  (`src/frontend/src/app/shared/api-url.ts`) is empty, and neither
+  `app.config.ts` nor `capacitor.config.ts` sets it, so in the native apps `/ask`,
+  `/feedback` (and, with the voice call, `/ask/stream` and `/speak`) go to the app's own
+  bundle, where no backend answers. Needs a configurable base URL for native builds
+  (and `/speak` on the TTS service, which the web app reaches through nginx). CORS is
+  already configurable (`CORS_ORIGINS` in the backend and the TTS service), but
+  `.env.example` sets it empty, which allows no origin: set it to the app's origins
+  (`capacitor://localhost` on iOS, `https://localhost` on Android, Capacitor's defaults).
 - Enhance the examples with generation?
 - **Documents from CSS for real.** "My documents" already tells what CSS sent
   (`origin` `insurer`) from what the user sent, but only the mock statements are from

@@ -23,6 +23,9 @@ dependencies = [
 claude = [
     "claude-agent-sdk>=0.2.189",
 ]
+anonymize = [
+    "gliner2[local]>=2.2",
+]
 
 [dependency-groups]
 dev = ["pytest>=8"]

@@ -111,13 +111,13 @@ export const de = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Für Fragen zu Ihrer Versicherung',
+  'assistant.tagline': 'Für Fragen rund um Ihre Krankenversicherung',
   'assistant.back': 'Zurück',
   'assistant.emptyText':
     'Halten Sie das Mikrofon unten gedrückt und sagen Sie, was Sie beschäftigt. Oder tippen Sie es einmal an und sprechen Sie freihändig.',
   'assistant.preferWriting': 'Lieber schreiben',
   'assistant.file': 'Datei',
-  'assistant.disclaimer': 'Allgemeine Informationen, keine Diagnose. Im Notfall: 144.',
+  'assistant.disclaimer': 'Allgemeine Informationen, keine persönliche Beratung.',
   'assistant.type': 'Tippen',
   'assistant.soundOn': 'Töne beim Aufnehmen einschalten',
   'assistant.soundOff': 'Töne beim Aufnehmen ausschalten',
@@ -130,6 +130,8 @@ export const de = {
   'chat.showText': 'Text anzeigen',
   'chat.hideText': 'Text ausblenden',
   'chat.sources': 'Quellen',
+  'chat.nextStep': 'Nächster Schritt',
+  'chat.note': 'Hinweis',
   'chat.error': 'Entschuldigung, das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
   'chat.loadFailed': 'Der Chat konnte nicht geladen werden.',
   'chat.rate.label': 'Antwort bewerten',
@@ -256,6 +258,8 @@ export const de = {
   'call.intro':
     'Sprechen Sie einfach los. Ich antworte, sobald Sie eine kurze Pause machen, und Sie können mich jederzeit unterbrechen. Am besten mit Kopfhörern.',
   'call.start': 'Gespräch starten',
+  'call.mute': 'Stummschalten',
+  'call.unmute': 'Stummschaltung aufheben',
   'call.hangUp': 'Gespräch beenden',
   'call.done': 'Fertig',
   'call.noMic': 'Kein Zugriff auf das Mikrofon',

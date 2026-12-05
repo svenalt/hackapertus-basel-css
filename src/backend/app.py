@@ -48,6 +48,7 @@ from sqlmodel import Session
 
 load_dotenv()  # .env at the repo root; in a container, pass variables with --env-file
 
+import anonymize  # noqa: E402
 import auth  # noqa: E402
 import db  # noqa: E402
 import demo  # noqa: E402
@@ -73,6 +74,7 @@ from schemas import (  # noqa: E402
 log = logging.getLogger(__name__)
 
 pipeline.backend()  # fail at startup, not on the first question, when CSS_APP_BACKEND is wrong
+anonymize.load()  # the same for PII_MODEL, and the first rating does not wait for the model
 
 MAX_AUDIO_BYTES = int(os.environ.get("MAX_AUDIO_MB", "15")) * 1024 * 1024
 MAX_DOCUMENT_BYTES = int(os.environ.get("MAX_DOCUMENT_MB", "30")) * 1024 * 1024  # a raw photo (DNG) has 15 to 25 MB
@@ -304,7 +306,7 @@ async def _stored_turn(asked: Asked, emit: Callable[[AskEvent], None] | None, se
                 language,
                 session_id,
                 turns,
-                read.text if read else (earlier_documents[0].extracted_text if earlier_documents else None),
+                read or next((chat_history.document_text(d) for d in earlier_documents if d.extracted_text), None),
                 **({"preview": preview} if emit else {}),
                 **({"spoken": True} if asked.spoken else {}),
             )

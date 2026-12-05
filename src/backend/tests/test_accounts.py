@@ -33,8 +33,16 @@ def recorded_answers(monkeypatch):
     monkeypatch.delenv("API_KEY", raising=False)
     calls = []
 
-    async def answer(question, language, session_id, history, document_text=None, **_options):
-        calls.append({"question": question, "session_id": session_id, "history": history, "document_text": document_text})
+    async def answer(question, language, session_id, history, document=None, **_options):
+        calls.append(
+            {
+                "question": question,
+                "session_id": session_id,
+                "history": history,
+                "document": document,
+                "document_text": document.text if document is not None else None,
+            }
+        )
         return Answer(text=f"Antwort auf: {question}", type="answer", language="de")
 
     monkeypatch.setattr(app_module.pipeline, "answer", answer)
@@ -534,3 +542,29 @@ def test_deleting_a_chat_with_several_documents_keeps_them(read_by_name):
     assert client.delete(f"/chats/{chat_id}", headers=headers(token)).status_code == 204
     documents = client.get("/documents", headers=headers(token)).json()
     assert sorted((d["filename"], d["chat_id"]) for d in documents) == [("a.pdf", None), ("b.pdf", None)]
+
+
+def test_a_stored_photo_keeps_where_its_text_came_from(monkeypatch, recorded_answers):
+    from schemas import DocumentPart, DocumentText
+
+    async def read(data, filename):
+        return DocumentText(
+            filename=filename,
+            kind="image",
+            pages=1,
+            text="Total CHF 245.30",
+            truncated=False,
+            parts=[DocumentPart(label="image", method="image", text="Total CHF 245.30")],
+        )
+
+    monkeypatch.setattr(app_module.documents, "read", read)
+    token = register()["access_token"]
+    chat_id = str(uuid.uuid4())
+    ask(token, "Was muss ich zahlen?", chat_id, files={"document": ("foto.jpg", b"jpg", "image/jpeg")})
+    ask(token, "Und warum?", chat_id)
+    document_id = client.get("/documents", headers=headers(token)).json()[0]["id"]
+    ask(token, "Nochmals", data_extra={"document_id": document_id})
+    for call in recorded_answers[1:]:
+        document = call["document"]
+        assert document.kind == "image"
+        assert [(part.label, part.method) for part in document.parts] == [("image", "image")]

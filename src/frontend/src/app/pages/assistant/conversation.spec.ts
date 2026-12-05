@@ -344,6 +344,74 @@ describe('Conversation', () => {
     expect(player.played).toEqual(['blob:Entschuldigung, das hat nicht geklappt.']);
   });
 
+  // --- Muted microphone ------------------------------------------------------------
+
+  it('hears nothing while muted: talk in the background is no question', async () => {
+    await started();
+    call.setMuted(true);
+    vad.callbacks.onLevel(0.8);
+    expect(call.levels().every((level) => level === 0)).toBe(true);
+    vad.say();
+    expect(host.turns).toHaveLength(0);
+    expect(call.state()).toBe('listening');
+
+    // Unmuted: the caller is heard again.
+    call.setMuted(false);
+    vad.say();
+    expect(host.turns).toHaveLength(1);
+  });
+
+  it('sends what was said until muting, as after a pause', async () => {
+    await started();
+    vad.callbacks.onSpeechStart();
+    vad.callbacks.onSpeechConfirmed();
+    call.setMuted(true);
+    expect(vad.endTurn).toHaveBeenCalledTimes(1);
+    // The detector hands over the speech so far.
+    vad.callbacks.onSpeechEnd(new Float32Array(1600).fill(0.1));
+    expect(host.turns).toHaveLength(1);
+    expect(call.state()).toBe('thinking');
+  });
+
+  it('answers and reads a question asked before muting, without being interrupted', async () => {
+    await started();
+    vad.say();
+    call.setMuted(true);
+    await answered('Die Franchise beträgt 300 Franken.');
+    // Someone talks in the background while the bot speaks: no barge-in.
+    vad.callbacks.onSpeechStart();
+    vad.callbacks.onSpeechConfirmed();
+    expect(player.volume).toBe(1);
+    expect(call.state()).toBe('botSpeaking');
+    vad.callbacks.onSpeechEnd(new Float32Array(1600).fill(0.1));
+    expect(host.turns).toHaveLength(1);
+    player.end();
+    await flush();
+    expect(call.state()).toBe('listening');
+    expect(call.muted()).toBe(true);
+  });
+
+  it('drops speech that began muted when unmuted, and hears the caller from then on', async () => {
+    await started();
+    call.setMuted(true);
+    vad.callbacks.onSpeechStart(); // talk in the background, still going
+    call.setMuted(false);
+    expect(vad.endTurn).toHaveBeenCalledTimes(1);
+    vad.callbacks.onSpeechEnd(new Float32Array(1600).fill(0.1)); // what endTurn hands over
+    expect(host.turns).toHaveLength(0);
+    vad.say();
+    expect(host.turns).toHaveLength(1);
+  });
+
+  it('starts every call unmuted', async () => {
+    await started();
+    call.setMuted(true);
+    call.stop();
+    expect(call.muted()).toBe(false);
+    call.setMuted(true); // no call: nothing to mute
+    expect(call.muted()).toBe(false);
+  });
+
   it('reports a missing microphone and stays off', async () => {
     vad.start.mockRejectedValueOnce(
       Object.assign(new Error('denied'), { name: 'NotAllowedError' }),

@@ -5,7 +5,7 @@ import { MatRippleModule } from '@angular/material/core';
 import { I18n } from '../../i18n/i18n';
 import { CallState } from './conversation';
 
-/** In place of the composer during a call: who is speaking, "Fertig" and "Auflegen". */
+/** In place of the composer during a call: who is speaking, "Fertig", mute and "Auflegen". */
 @Component({
   selector: 'app-call-bar',
   imports: [MatButtonModule, MatIconModule, MatRippleModule],
@@ -26,6 +26,16 @@ import { CallState } from './conversation';
         </button>
       }
       <button
+        class="ka-round mute"
+        matRipple
+        [class.is-on]="muted()"
+        [attr.aria-label]="t(muted() ? 'call.unmute' : 'call.mute')"
+        [attr.aria-pressed]="muted()"
+        (click)="mute.emit()"
+      >
+        <mat-icon>{{ muted() ? 'mic_off' : 'mic' }}</mat-icon>
+      </button>
+      <button
         class="ka-round hang-up"
         matRipple
         [attr.aria-label]="t('call.hangUp')"
@@ -40,7 +50,11 @@ import { CallState } from './conversation';
 export class CallBar {
   readonly state = input.required<CallState>();
   readonly levels = input<number[]>([]);
+  /** The microphone is muted (Conversation.muted). */
+  readonly muted = input(false);
   readonly hangUp = output<void>();
+  /** Tapped the mute button: mute, or unmute. */
+  readonly mute = output<void>();
   readonly done = output<void>();
 
   protected readonly t = inject(I18n).t;

@@ -112,7 +112,7 @@ export const it: Messages = {
 
   // Assistant: header and start screen
   'assistant.name': 'Salus',
-  'assistant.tagline': 'Per domande sulla sua assicurazione',
+  'assistant.tagline': 'Per domande sulla vostra assicurazione malattie',
   'assistant.back': 'Indietro',
   'assistant.emptyText':
     'Tenete premuto il microfono qui sotto e dite cosa vi preoccupa. Oppure toccatelo una volta e parlate a mani libere.',
@@ -130,6 +130,8 @@ export const it: Messages = {
   'chat.transcribing': 'Trascrizione in corso',
   'chat.showText': 'Mostrare il testo',
   'chat.hideText': 'Nascondere il testo',
+  'chat.nextStep': 'Prossimo passo',
+  'chat.note': 'Nota',
   'chat.error': 'Ci scusiamo, qualcosa non ha funzionato. Riprovate.',
   'chat.loadFailed': 'Non è stato possibile caricare la chat.',
   'chat.sources': 'Fonti',
@@ -256,6 +258,8 @@ export const it: Messages = {
   'call.intro':
     'Iniziate semplicemente a parlare. Rispondo appena fate una breve pausa, e potete interrompermi in qualsiasi momento. Meglio con le cuffie.',
   'call.start': 'Iniziare una conversazione',
+  'call.mute': 'Disattivare il microfono',
+  'call.unmute': 'Riattivare il microfono',
   'call.hangUp': 'Terminare la conversazione',
   'call.done': 'Fine',
   'call.noMic': 'Nessun accesso al microfono',

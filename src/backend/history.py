@@ -8,6 +8,7 @@ ever sees their own: anything else answers 404, as if it did not exist.
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
@@ -23,7 +24,7 @@ import db
 from auth import CurrentUser
 from db import SessionDep
 from models import Chat, Document, Message, MessageDocument, User, now
-from schemas import Answer, DocumentText, Language, Turn
+from schemas import Answer, DocumentPart, DocumentText, Language, Turn
 
 TITLE_CHARS = 80
 
@@ -92,17 +93,30 @@ def own_document(session: Session, user: User, document_id: int) -> Document:
 
 
 def document_text(document: Document) -> DocumentText:
-    """The text read from a stored document when it arrived, as the answer step expects it."""
+    """The text read from a stored document when it arrived, as the answer step expects it.
+
+    With the origin of each part (text layer or read off an image), so the prompts treat
+    the digits of a photo as possibly misread, as when the document was sent.
+    """
     if document.extracted_text is None:
         raise HTTPException(422, "no text was read from this document")
-    if document.content_type.startswith("image/"):
-        kind = "image"
-    elif document.content_type == "application/pdf":
-        kind = "pdf"
-    else:
-        kind = "word"
+    kind = document.kind
+    if kind is None:  # stored without it (the mock statements): judged by the content type
+        if document.content_type.startswith("image/"):
+            kind = "image"
+        elif document.content_type == "application/pdf":
+            kind = "pdf"
+        else:
+            kind = "word"
+    parts = [DocumentPart.model_validate(part) for part in json.loads(document.parts_json)] if document.parts_json else []
     return DocumentText(
-        filename=document.filename, kind=kind, pages=document.pages or 1, text=document.extracted_text, truncated=False
+        filename=document.filename,
+        kind=kind,
+        pages=document.pages or 1,
+        pages_total=document.pages_total,
+        text=document.extracted_text,
+        truncated=document.truncated,
+        parts=parts,
     )
 
 
@@ -150,6 +164,10 @@ def store_document(
         storage_path=relative.as_posix(),
         extracted_text=read.text if read else None,
         pages=read.pages if read else None,
+        pages_total=read.pages_total if read else None,
+        kind=read.kind if read else None,
+        truncated=read.truncated if read else False,
+        parts_json=json.dumps([part.model_dump() for part in read.parts]) if read and read.parts else None,
     )
     session.add(document)
     session.flush()

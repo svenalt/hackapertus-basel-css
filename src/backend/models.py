@@ -58,6 +58,12 @@ class Document(SQLModel, table=True):
     storage_path: str = Field(description="Path relative to DOCUMENTS_DIR")
     extracted_text: str | None = Field(default=None, description="The text the API read from it")
     pages: int | None = Field(default=None, description="Pages read, as in DocumentText")
+    pages_total: int | None = Field(default=None, description="Pages of a PDF in all, as in DocumentText")
+    kind: str | None = Field(default=None, description="pdf, word or image, as in DocumentText")
+    truncated: bool = Field(default=False, description="Pages or text beyond the limits were left out")
+    parts_json: str | None = Field(
+        default=None, description="DocumentText.parts as JSON: where each part's text came from, for the prompts"
+    )
     created_at: datetime = Field(default_factory=now)
 
 

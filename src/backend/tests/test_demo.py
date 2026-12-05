@@ -79,9 +79,11 @@ def test_script_question_gets_the_script_answer():
     assert answer["type"] == "answer"
 
 
-def test_hotline_answer_is_a_handover():
+def test_hotline_answer_is_the_medical_handover():
     response = post({"text": demo.DEMO_SCRIPT[0].question})
     assert response.json()["answer"]["type"] == "refer"
+    # The frontend offers the medical advice line only for this guardrail.
+    assert response.json()["answer"]["guardrails"] == ["medical_referral"]
 
 
 def test_other_question_gets_the_fallback_answer():
@@ -130,6 +132,7 @@ def test_document_is_acknowledged_not_read(monkeypatch, upload, kind):
         "filename": upload[0],
         "kind": kind,
         "pages": 1,
+        "pages_total": None,
         "text": demo.DOCUMENT_PLACEHOLDER,
         "truncated": False,
     }
